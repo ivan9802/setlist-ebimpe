@@ -1,0 +1,390 @@
+// Seul endroit où un code d'erreur devient un texte affiché (architecture §4.2, ADR-008),
+// et source unique des textes de l'interface (définition de « terminé », point 6).
+// Ton de la DA §1.3 : tutoiement, phrases courtes, « set-list », vocabulaire de souhaits.
+import type { ErrorCode } from '../../shared/errors.ts'
+
+/** Contexte d'affichage : la même panne ne se dit pas pareil au chargement et à l'envoi. */
+export type MessageContext = 'default' | 'load' | 'submit'
+
+const TECHNICAL = 'Un problème technique est survenu. Tes choix sont gardés, réessaie.'
+
+const ERRORS: Record<ErrorCode, string> = {
+  validation: 'Quelque chose ne va pas dans ta set-list. Vérifie-la puis réessaie.',
+  nickname_blocked: "Ce pseudo n'est pas accepté. Choisis-en un autre.",
+  verification: "On n'a pas pu vérifier ta participation. Réessaie dans un instant.",
+  closed: 'Les set-lists sont closes. Découvre les résultats.',
+  inactive_items: 'Certains choix ne sont plus disponibles. Retire-les puis valide à nouveau.',
+  notice_outdated: 'Les conditions ont été mises à jour. Relis-les avant de valider.',
+  payload_too_large: TECHNICAL,
+  forbidden_origin: TECHNICAL,
+  not_found: "Cette set-list n'est plus disponible.",
+  unavailable: 'Le service est momentanément saturé. Tes choix sont gardés, réessaie.',
+  network: 'Pas de réseau. Ta set-list est gardée ici, réessaie quand ça revient.',
+  internal: TECHNICAL,
+}
+
+const TRANSIENT: ReadonlySet<ErrorCode> = new Set(['network', 'unavailable', 'internal'])
+
+export function messageFor(code: ErrorCode, context: MessageContext = 'default'): string {
+  if (context === 'submit' && TRANSIENT.has(code)) {
+    return "Ta set-list n'est pas partie. Elle est gardée ici."
+  }
+  if (context === 'load' && TRANSIENT.has(code)) {
+    return code === 'network'
+      ? 'Pas de réseau. Réessaie quand ça revient.'
+      : 'Impossible de charger les données pour le moment.'
+  }
+  return ERRORS[code]
+}
+
+const plural = (n: number, one: string, many: string) => (n <= 1 ? one : many)
+
+/** Textes de l'interface, regroupés par écran. */
+export const t = {
+  independence:
+    "Initiative indépendante de fans, sans lien officiel avec HIMRA ni avec l'organisation du concert.",
+  skipLink: 'Aller au contenu',
+  loading: 'Chargement…',
+  retry: 'Réessayer',
+  backHome: "Retour à l'accueil",
+
+  /** Version courte de la mention, sous le bouton de l'ouverture (maquettes 01 et 01c). */
+  independenceShort: 'Initiative indépendante de fans, sans lien officiel avec HIMRA.',
+
+  header: {
+    brand: 'HIMRA ULTRA',
+    brandLabel: "HIMRA Ultra Tracklist Experience, retour à l'accueil",
+    results: 'Résultats',
+    nav: 'Navigation principale',
+  },
+
+  footer: {
+    legalNav: 'Informations légales',
+    legal: 'Mentions légales',
+    privacy: 'Confidentialité',
+    terms: 'Conditions de participation',
+    termsShort: 'Conditions',
+    fullName: 'HIMRA ULTRA TRACKLIST EXPERIENCE',
+  },
+
+  steps: {
+    nav: 'Étapes de la composition',
+    label: (current: number, total: number, name: string) => `${current} / ${total} · ${name}`,
+    names: ['Morceaux', 'Guests', 'Récap'] as const,
+    counter: (current: number, total: number) => `${current} / ${total}`,
+    srCurrent: (current: number, total: number, name: string) =>
+      `Étape ${current} sur ${total} : ${name}`,
+    back: 'Retour',
+    backTo: (name: string) => `Retour : ${name}`,
+  },
+
+  counter: {
+    sr: (value: number, max: number, noun: string) => `${value} sur ${max} ${noun}`,
+  },
+
+  search: {
+    clear: 'Effacer la recherche',
+    results: (n: number) => (n === 0 ? 'Aucun titre' : `${n} ${plural(n, 'titre', 'titres')}`),
+  },
+
+  sheet: {
+    open: 'Ouvrir ma set-list',
+    collapse: 'Réduire la set-list',
+    expand: 'Agrandir la set-list',
+    close: 'Fermer la set-list',
+  },
+
+  button: {
+    sending: 'Envoi…',
+  },
+
+  errorBoundary: {
+    title: 'Un problème technique est survenu.',
+    text: 'Recharge la page. Si tu composais une set-list, tes choix sont gardés sur ce téléphone.',
+    action: 'Recharger',
+  },
+
+  notFound: {
+    title: "Cette page n'est pas sur la set-list.",
+    text: "Le lien est peut-être incomplet. Repars de l'accueil ou va voir ce que réclament les ULTRA.",
+  },
+
+  home: {
+    // Séquence 1 · Ouverture (maquette 01)
+    eventLabel: "26.12 · Stade d'Ebimpé",
+    title: 'EBIMPÉ SE PRÉPARE.',
+    promise: 'LES ULTRA DÉCIDENT.',
+    hook: 'Le 26 décembre, Ebimpé chante. Dis ce que tu veux entendre.',
+    cta: 'Composer ma set-list',
+    results: 'Voir les résultats',
+    counterLabel: (n: number) =>
+      plural(n, 'set-list déposée par les ULTRA', 'set-lists déposées par les ULTRA'),
+    counterSr: (count: string, n: number) =>
+      `${count} ${plural(n, 'set-list déposée', 'set-lists déposées')} par les ULTRA`,
+    // Séquence 2 · La feuille
+    sheetEyebrow: 'Le principe',
+    sheetTitle: ['TA FEUILLE.', 'TON ORDRE.'] as const,
+    sheetLabel: 'EXEMPLE',
+    sheetNote: "Jusqu'à 20 titres, dans l'ordre où tu veux les entendre. Jusqu'à 5 guests rêvés.",
+    // Séquence 3 · La tribune
+    tribuneEyebrow: 'La tribune',
+    tribuneTitle: 'CE QUE LES ULTRA RÉCLAMENT',
+    tribuneTracks: 'Titres les plus demandés',
+    tribuneGuests: 'Guests les plus demandés',
+    tribuneLine: (selections: string, n: number, percent: string) =>
+      `${selections} ${plural(n, 'set-list', 'set-lists')} · ${percent}`,
+    tribuneNote: 'Classements mis à jour chaque minute. Visibles à partir de 10 set-lists.',
+    tribuneWaiting: 'Les premières set-lists arrivent. Sois dans les premiers.',
+    // Séquence 4 · Le casting
+    castingEyebrow: 'Le casting',
+    castingTitle: 'TON CASTING RÊVÉ',
+    castingNote: 'Des souhaits de fans, pas une annonce de programmation.',
+    castingSr: (names: string) => `Guests proposés : ${names}.`,
+    castingCta: 'Choisir mes guests',
+    // Séquence 5 · Rappel et barre collante (maquette 01b)
+    recallTitle: ['À TOI DE', 'COMPOSER.'] as const,
+    stickyCta: 'Composer',
+    stickyLabel: 'set-lists',
+    // Campagne close (maquette 01c)
+    closedTitle: 'LES SET-LISTS SONT CLOSES.',
+    closedHook: 'Merci aux ULTRA. Voici ce que la communauté a réclamé.',
+    closedCounterLabel: (n: number) => plural(n, 'set-list déposée', 'set-lists déposées'),
+  },
+
+  playlist: {
+    castingLabel: 'Mon casting',
+    feat: (artists: string) => `feat. ${artists}`,
+    title: 'Ma set-list',
+    castingNext: 'Étape suivante',
+    help: "Glisse une ligne pour changer l'ordre, ou utilise les flèches.",
+    helpDesktop:
+      "Glisse une ligne pour changer l'ordre. Au clavier : Espace pour saisir, flèches pour déplacer.",
+    empty: 'Ta set-list est vide. Ajoute des titres depuis la liste.',
+    full: 'Ta set-list est pleine. Retire un titre pour en mettre un autre.',
+    needOne: 'Ajoute au moins un titre pour continuer.',
+    continue: 'Continuer',
+    collapse: 'Réduire la set-list',
+    open: 'Ouvrir ma set-list',
+    moveUp: (title: string) => `Monter ${title}`,
+    moveDown: (title: string) => `Descendre ${title}`,
+    remove: (title: string) => `Retirer ${title}`,
+    dragHandle: (title: string) => `Déplacer ${title}`,
+    moved: (title: string, position: number, total: number) =>
+      `${title} déplacé en position ${position} sur ${total}.`,
+    removed: (title: string) => `${title} retiré de ta set-list.`,
+    // Annonces du glisser-déposer (dnd-kit), en français (DA §10).
+    dnd: {
+      instructions:
+        'Pour déplacer un titre, appuie sur Espace ou Entrée, utilise les flèches haut et bas, puis Espace ou Entrée pour le déposer. Échap annule.',
+      start: (title: string, position: number, total: number) =>
+        `${title} saisi, en position ${position} sur ${total}.`,
+      over: (title: string, position: number, total: number) =>
+        `${title} amené en position ${position} sur ${total}.`,
+      end: (title: string, position: number, total: number) =>
+        `${title} déposé en position ${position} sur ${total}.`,
+      cancel: (title: string, position: number) =>
+        `Déplacement annulé. ${title} reste en position ${position}.`,
+    },
+  },
+
+  tracks: {
+    title: 'CHOISIS TES TITRES',
+    search: 'Chercher un titre',
+    searchPlaceholder: 'Chercher un titre…',
+    filters: 'Filtrer les titres',
+    all: 'Tous',
+    clearFilters: 'Effacer les filtres',
+    types: { solo: 'Solo', collaboration: 'Collaboration', freestyle: 'Freestyle', autre: 'Autre' },
+    add: 'Ajouter',
+    added: 'Ajouté',
+    full: 'Set-list pleine',
+    noResult: (query: string) => `Aucun titre ne correspond à « ${query} ».`,
+    noResultHelp: "Vérifie l'orthographe ou cherche un autre mot du titre.",
+    noResultFiltered: 'Aucun titre ne correspond à ces filtres.',
+    clearSearch: 'Effacer la recherche',
+    loadError: 'Impossible de charger les titres.',
+    // Le brouillon ne garde que des identifiants : un titre retiré du catalogue n'a plus de nom.
+    unavailable: (tracks: number, guests: number) => {
+      const parts = [
+        tracks === 1 ? 'Un titre' : tracks > 1 ? `${tracks} titres` : '',
+        guests === 1 ? 'un guest' : guests > 1 ? `${guests} guests` : '',
+      ].filter(Boolean)
+      const many = tracks + guests > 1
+      const subject = parts.join(' et ')
+      return `${subject.charAt(0).toUpperCase()}${subject.slice(1)} ${many ? 'ne sont plus disponibles. Ils ont été retirés' : "n'est plus disponible. Il a été retiré"} de ta set-list.`
+    },
+    coverAlt: (project: string) => `Pochette de ${project}`,
+  },
+
+  guests: {
+    title: 'Les guests que je veux voir sur scène',
+    note: 'Ce sont des souhaits de fans, pas une annonce.',
+    list: 'Guests proposés',
+    noun: 'guests',
+    inCasting: 'Dans mon casting',
+    add: 'Ajouter',
+    full: 'Casting complet',
+    fullHelp: 'Ton casting est complet. Retire un guest pour en choisir un autre.',
+    skip: 'Passer cette étape',
+    continue: 'Continuer',
+    /** Arrivée directe depuis l'accueil, set-list encore vide : la suite, ce sont les titres. */
+    needTracks: 'Choisir mes titres',
+    loadError: 'Impossible de charger les guests.',
+  },
+
+  recap: {
+    title: 'Signe ta set-list',
+    sheetLabel: 'Ta set-list',
+    editTracks: 'Modifier les titres',
+    editGuests: 'Modifier les guests',
+    nickname: 'Ton pseudo',
+    nicknameHelp: 'Ce nom sera public sur ta carte. Pas de nom complet ni de numéro.',
+    consent: {
+      before: 'En déposant, tu acceptes les ',
+      terms: 'conditions de participation',
+      between: ' et la ',
+      privacy: 'notice de confidentialité',
+      after: '.',
+    },
+    submit: 'Déposer ma set-list',
+    /** Champ piège (RT-6) : invisible, ignoré par les lecteurs d'écran, laissé vide. */
+    honeypot: 'Laisse ce champ vide',
+    empty: 'Ta set-list est vide. Ajoute au moins un titre avant de la déposer.',
+    chooseTracks: 'Choisir mes titres',
+    removeAndRetry: 'Retirer et réessayer',
+    results: 'Voir les résultats',
+    readTerms: 'Relire les conditions',
+    loadError: 'Impossible de charger ta set-list.',
+    inactive: (names: string[]) =>
+      names.length === 1
+        ? `${names[0]} n'est plus disponible. Retire-le puis valide à nouveau.`
+        : `${names.join(', ')} ne sont plus disponibles. Retire-les puis valide à nouveau.`,
+  },
+
+  confirmation: {
+    eyebrow: "C'est déposé",
+    title: 'Ta set-list est sur scène.',
+    sheetHeading: (nickname: string) => `La set-list de ${nickname}`,
+    moreTracks: (n: number) => (n === 1 ? '+ 1 autre titre' : `+ ${n} autres titres`),
+    lessTracks: 'Réduire',
+    codeLabel: 'Code',
+    copyCode: 'Copier',
+    copyCodeLabel: (code: string) => `Copier le code ${code}`,
+    codeCopied: 'Code copié.',
+    results: 'Voir les résultats',
+    restart: 'Recommencer une set-list',
+    loadError: 'Impossible de charger ta set-list.',
+    unavailable: "Cette set-list n'est plus disponible.",
+    /** Maquette 07b. */
+    unavailableText:
+      'Elle a été retirée par son auteur ou par la modération. Compose la tienne : il suffit de deux minutes.',
+    compose: 'Composer ma set-list',
+  },
+
+  /** Bandeau hors connexion (maquette 11). */
+  offline: 'Hors connexion. Ta set-list reste gardée ici.',
+
+  /** Résultats, /resultats (maquettes 08, 08b et 11 ; UC-09 ; RG-RES-01 à 07). */
+  results: {
+    eyebrow: 'Résultats',
+    title: 'La tribune',
+    participations: (n: number) => plural(n, 'set-list', 'set-lists'),
+    trackSelections: (n: number) => plural(n, 'titre choisi', 'titres choisis'),
+    tabs: 'Classements',
+    tracksTab: 'Titres',
+    guestsTab: 'Guests',
+    tracksList: 'Titres les plus demandés',
+    guestsList: 'Guests les plus demandés',
+    line: (selections: string, percent: string) => `${selections} · ${percent}`,
+    lineSr: (selections: string, n: number, percent: string) =>
+      `${selections} ${plural(n, 'set-list', 'set-lists')}, ${percent}`,
+    updated: (time: string) => `Mis à jour à ${time}`,
+    refresh: 'Actualiser',
+    offline: (time: string) => `Hors connexion · mis à jour à ${time}`,
+    refreshFailed: (time: string) => `Actualisation impossible · mis à jour à ${time}`,
+    stale: 'Les derniers chiffres restent affichés.',
+    /** RG-RES-07. */
+    transparency:
+      "Ces classements reflètent les set-lists déposées ici, pas l'avis de tous les fans.",
+    openers: "Titres d'ouverture · top 5 en position 1",
+    openerSr: (title: string, count: string) => `${title}, ${count} fois en ouverture`,
+    byProject: 'Par projet',
+    projectSelections: (count: string, n: number) =>
+      `${count} ${plural(n, 'sélection', 'sélections')}`,
+    guestsNote:
+      'Pourcentage des set-lists qui ont choisi ce guest. Ce sont des souhaits de fans, pas une annonce de programmation.',
+    waitingTitle: 'Les premiers résultats arrivent bientôt.',
+    waitingText: (count: string, n: number) =>
+      `${count} ${plural(n, 'set-list déposée', 'set-lists déposées')}. Le classement s'affiche dès la 10e.`,
+    compose: 'Composer',
+    composeLong: 'Composer ma set-list',
+    share: 'Partager',
+    shareTitle: 'La tribune des ULTRA',
+    shareText: (url: string) => `Ce que les ULTRA réclament pour Ebimpé : ${url}`,
+    loadError: 'Impossible de charger les résultats.',
+  },
+
+  /** Set-list partagée, /t/:code (maquette 07, UC-10, RG-PUB-01). */
+  publicPlaylist: {
+    eyebrow: 'Set-list partagée',
+    title: (nickname: string) => `La set-list de ${nickname}`,
+    date: (date: string) => `Déposée le ${date}`,
+    /** RG-GST-05 : les guests sont des souhaits, jamais des participants annoncés. */
+    guestsNote: (nickname: string) =>
+      `Guests souhaités par ${nickname} : des souhaits de fan, pas une annonce.`,
+    compose: 'Composer ma set-list',
+    share: 'Partager',
+    shareText: (nickname: string, url: string) =>
+      `La set-list de ${nickname} pour HIMRA à Ebimpé. Compose la tienne : ${url}`,
+    loadError: 'Impossible de charger cette set-list.',
+  },
+
+  share: {
+    whatsapp: 'Partager sur WhatsApp',
+    native: 'Partager',
+    image: 'Image',
+    imageLabel: "Télécharger l'image de ma set-list",
+    imageBusy: 'Image…',
+    link: 'Lien',
+    linkLabel: 'Copier le lien de ma set-list',
+    linkCopied: 'Lien copié.',
+    copyFailed: 'Impossible de copier. Appuie longuement sur le lien pour le copier.',
+    imageFailed: "L'image n'a pas pu être créée. Partage le lien à la place.",
+    /** RG-PAR-02 : le lien et une invitation à composer la sienne. */
+    text: (url: string) =>
+      `Ma set-list pour HIMRA à Ebimpé est déposée. Compose la tienne : ${url}`,
+    title: (nickname: string) => `La set-list de ${nickname}`,
+    fileName: (code: string) => `ma-set-list-${code}.png`,
+  },
+
+  /** Carte 1 080 × 1 350 (maquette 09, RG-PAR-01). */
+  card: {
+    eyebrow: "HIMRA ULTRA · 26.12 · Stade d'Ebimpé",
+    title: 'La set-list de',
+    compose: 'Compose la tienne :',
+  },
+
+  /** RG-PSE-02, 03 et 07 : clés renvoyées par shared/nickname.ts et par le Worker. */
+  nickname: {
+    required: 'Choisis un pseudo pour signer ta set-list.',
+    too_short: 'Ton pseudo doit faire au moins 2 caractères.',
+    too_long: 'Ton pseudo doit faire 24 caractères au plus.',
+    charset: "Utilise seulement des lettres, des chiffres, des espaces et _ - . '",
+    no_alnum: 'Ton pseudo doit contenir au moins une lettre ou un chiffre.',
+    phone: 'Ne mets pas de numéro de téléphone dans ton pseudo : il sera public.',
+    link: 'Les liens ne sont pas acceptés dans le pseudo.',
+    email: "Ne mets pas d'adresse e-mail dans ton pseudo : il sera public.",
+  },
+
+  pages: {
+    tracks: 'CHOISIS TES TITRES',
+    guests: 'Les guests que je veux voir sur scène',
+    recap: 'Signe ta set-list',
+    confirmation: 'Ta set-list est déposée',
+    publicPlaylist: 'La set-list partagée',
+    results: 'La tribune',
+    legal: 'Mentions légales',
+    privacy: 'Notice de confidentialité',
+    terms: 'Conditions de participation',
+  },
+} as const

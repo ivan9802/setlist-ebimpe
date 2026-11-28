@@ -1,0 +1,113 @@
+// Fixture Playwright : les appels à Supabase (build `npm run build:mock`, URL relative /__mock__)
+// sont interceptés et servis avec les données fictives de tests/fixtures. Un test peut changer
+// les réponses avec `mockApi(page, { get_stats: … })` : la dernière interception l'emporte.
+// Le script Turnstile est remplacé par un widget factice, et /api/submit (Worker, pas encore
+// écrit) répond un code fictif ; `mockSubmit(page, …)` change cette réponse.
+import { test as base, type Page, type Request } from '@playwright/test'
+import type { SubmitRequest } from '../../shared/api-types.ts'
+import type { ApiErrorBody } from '../../shared/errors.ts'
+import { makeCatalog } from '../fixtures/catalog.ts'
+import { FIXTURE_CODE, publicPlaylist, statsFull } from '../fixtures/stats.ts'
+import { FAKE_TURNSTILE_SCRIPT } from '../fixtures/turnstile.ts'
+
+type Rpc = 'get_catalog' | 'get_stats' | 'get_public_playlist' | 'increment_share'
+type Answers = Partial<Record<Rpc, unknown>>
+
+export async function mockApi(page: Page, overrides: Answers = {}): Promise<void> {
+  const answers: Answers = {
+    get_catalog: makeCatalog(),
+    get_stats: statsFull(),
+    ...overrides,
+  }
+  await page.route('**/__mock__/rest/v1/rpc/*', async (route) => {
+    const fn = new URL(route.request().url()).pathname.split('/').pop() as Rpc
+    if (fn === 'increment_share') return route.fulfill({ status: 204 })
+    if (fn === 'get_public_playlist' && !('get_public_playlist' in overrides)) {
+      const code = (route.request().postDataJSON() as { p_code?: string } | null)?.p_code
+      return route.fulfill({ json: code === FIXTURE_CODE ? publicPlaylist() : null })
+    }
+    const answer = answers[fn]
+    if (answer instanceof Error) return route.fulfill({ status: 503, body: '' })
+    return route.fulfill({ json: answer ?? null })
+  })
+}
+
+const DRAFT_KEY = 'hute:draft:v1'
+
+/** Brouillon déjà commencé (reprise, UC-08), posé une seule fois avant le premier chargement. */
+export async function seedDraft(
+  page: Page,
+  {
+    trackIds,
+    guestIds = [],
+    nickname = '',
+  }: { trackIds: number[]; guestIds?: number[]; nickname?: string },
+): Promise<void> {
+  await page.addInitScript(
+    ([key, value]) => {
+      if (window.sessionStorage.getItem('graine')) return
+      window.sessionStorage.setItem('graine', '1')
+      window.localStorage.setItem(key, value)
+    },
+    [
+      DRAFT_KEY,
+      JSON.stringify({
+        v: 1,
+        trackIds,
+        guestIds,
+        nickname,
+        idempotencyKey: '3f2b8c1e-9d4a-4b6f-8a2e-1c5d7e9f0a3b',
+        startedAt: 1,
+        updatedAt: 1,
+        keyUsed: false,
+      }),
+    ] as const,
+  )
+}
+
+export type SubmitAnswer =
+  | { status: 200 | 201; code: string }
+  | { status: number; error: Omit<ApiErrorBody['error'], 'requestId'> }
+  | 'abort'
+
+/**
+ * Réponses successives de /api/submit (la dernière se répète), et corps reçus.
+ * `delayMs` retarde chaque réponse, pour voir le bouton « Envoi… » ou tester le double appui.
+ */
+export async function mockSubmit(
+  page: Page,
+  answers: SubmitAnswer[] = [{ status: 201, code: FIXTURE_CODE }],
+  { delayMs = 0 }: { delayMs?: number } = {},
+): Promise<{ bodies: () => SubmitRequest[] }> {
+  const requests: Request[] = []
+  await page.route('**/api/submit', async (route) => {
+    requests.push(route.request())
+    const answer = answers[Math.min(requests.length - 1, answers.length - 1)] ?? 'abort'
+    if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs))
+    if (answer === 'abort') return route.abort('internetdisconnected')
+    if ('code' in answer)
+      return route.fulfill({ status: answer.status, json: { code: answer.code } })
+    return route.fulfill({
+      status: answer.status,
+      json: { error: { ...answer.error, requestId: 'e2e' } },
+    })
+  })
+  return { bodies: () => requests.map((r) => r.postDataJSON() as SubmitRequest) }
+}
+
+/** `test` avec les données fictives, Turnstile factice et un dépôt qui réussit, d'office. */
+export const test = base.extend<{ api: undefined }>({
+  api: [
+    async ({ page }, use) => {
+      await page.route('https://challenges.cloudflare.com/**', (route) =>
+        route.fulfill({ contentType: 'text/javascript', body: FAKE_TURNSTILE_SCRIPT }),
+      )
+      await mockApi(page)
+      await mockSubmit(page)
+      await use(undefined)
+    },
+    { auto: true },
+  ],
+})
+
+export { expect } from '@playwright/test'

@@ -1,24 +1,78 @@
-// Contrôle des budgets de taille compressée (architecture §4.6, CA-NF-02).
-// Au sprint 0, seul le chunk d'entrée existe. Les autres chunks seront nommés au fil des sprints.
-import { readdirSync, readFileSync } from 'node:fs'
+// Contrôle des budgets de taille (architecture §4.6, CA-NF-02). Le build échoue en cas de dépassement.
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
 const ASSETS = join('dist', 'assets')
+const HTML = join('dist', 'index.html')
+
+/** Fichiers JS chargés par index.html : `<script src>` et `<link rel="modulepreload">`. */
+function initialScripts(): Set<string> {
+  if (!existsSync(HTML)) return new Set()
+  const html = readFileSync(HTML, 'utf8')
+  const names = [...html.matchAll(/\/assets\/([\w.-]+\.js)/g)].map((m) => m[1] ?? '')
+  return new Set(names.filter(Boolean))
+}
+const INITIAL_FILES = initialScripts()
+const INITIAL = { test: (name: string) => INITIAL_FILES.has(name) }
+const FONTS = join('dist', 'fonts')
 const KB = 1024
 
-/** Budget du chunk d'entrée (JS) et de la feuille de style initiale, compressés. */
-const BUDGETS: { label: string; match: RegExp; maxKb: number }[] = [
-  { label: 'entry (JS)', match: /^index-.*\.js$/, maxKb: 110 },
-  { label: 'styles (CSS)', match: /^index-.*\.css$/, maxKb: 30 },
+type Budget = {
+  label: string
+  dir: string
+  match: { test: (name: string) => boolean }
+  maxKb: number
+  /** Les fichiers déjà compressés (WOFF2) sont mesurés tels quels. */
+  measure: 'gzip' | 'raw'
+}
+
+const BUDGETS: Budget[] = [
+  // Chargement initial : le script d'entrée ET les chunks qu'il précharge (modulepreload). Le
+  // découpage du bundler peut sortir du code partagé de l'entrée : il reste chargé d'emblée.
+  { label: 'chargement initial (JS)', dir: ASSETS, match: INITIAL, maxKb: 110, measure: 'gzip' },
+  { label: 'styles (CSS)', dir: ASSETS, match: /^index-.*\.css$/, maxKb: 30, measure: 'gzip' },
+  // Parcours de composition : étapes chargées à la demande, avec dnd-kit (architecture §4.6).
+  {
+    label: 'compose (JS)',
+    dir: ASSETS,
+    match: /^(TracksStep|GuestsStep|RecapStep)-.*\.js$/,
+    maxKb: 60,
+    measure: 'gzip',
+  },
+  // Partage (architecture §4.6) : html-to-image, chargé seulement pour créer l'image.
+  { label: 'carte PNG (JS)', dir: ASSETS, match: /^renderPng-.*\.js$/, maxKb: 15, measure: 'gzip' },
+  // Confirmation : feuille, souche, barre de partage et carte hors écran.
+  {
+    label: 'confirmation (JS)',
+    dir: ASSETS,
+    match: /^ConfirmationPage-.*\.js$/,
+    maxKb: 15,
+    measure: 'gzip',
+  },
+  // Résultats (architecture §4.6) : onglets, barres, sondage de 60 s.
+  {
+    label: 'résultats (JS)',
+    dir: ASSETS,
+    match: /^ResultsPage-.*\.js$/,
+    maxKb: 15,
+    measure: 'gzip',
+  },
+  { label: 'polices (WOFF2)', dir: FONTS, match: /\.woff2$/, maxKb: 120, measure: 'raw' },
 ]
 
+const sizeOf = (path: string, measure: Budget['measure']) =>
+  measure === 'gzip' ? gzipSync(readFileSync(path)).length : statSync(path).size
+
 let failed = false
-const names = readdirSync(ASSETS)
-for (const { label, match, maxKb } of BUDGETS) {
-  const total = names
-    .filter((n) => match.test(n))
-    .reduce((sum, n) => sum + gzipSync(readFileSync(join(ASSETS, n))).length, 0)
+for (const { label, dir, match, maxKb, measure } of BUDGETS) {
+  const names = existsSync(dir) ? readdirSync(dir).filter((n) => match.test(n)) : []
+  if (names.length === 0) {
+    failed = true
+    console.log(`KO  ${label} : aucun fichier trouvé dans ${dir}`)
+    continue
+  }
+  const total = names.reduce((sum, n) => sum + sizeOf(join(dir, n), measure), 0)
   const ok = total <= maxKb * KB
   if (!ok) failed = true
   console.log(`${ok ? 'OK ' : 'KO '} ${label} : ${(total / KB).toFixed(1)} Ko / ${maxKb} Ko`)

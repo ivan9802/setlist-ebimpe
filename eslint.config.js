@@ -54,7 +54,7 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.strict,
   {
-    files: ['src/**/*.{ts,tsx}', 'tests/unit/**/*.{ts,tsx}'],
+    files: ['src/**/*.{ts,tsx}', 'tests/unit/**/*.{ts,tsx}', 'tests/fixtures/**/*.ts'],
     languageOptions: { globals: globals.browser },
     plugins: { 'react-hooks': reactHooks, 'jsx-a11y': jsxA11y },
     rules: {
@@ -101,7 +101,7 @@ export default tseslint.config(
             },
             {
               // Tout paquet autre que Zod (les imports relatifs internes restent permis).
-              regex: '^(?!zod$|\\.{1,2}/)',
+              regex: '^(?!zod(/mini)?$|\\.{1,2}/)',
               message: 'shared/ n’importe que Zod.',
             },
           ],

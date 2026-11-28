@@ -1,0 +1,38 @@
+// Schéma de la soumission (architecture §4.7 et §5.6), compilé dans le navigateur ET le Worker.
+// Zod mini : mêmes règles que Zod, découpable, pour tenir le budget du chunk du parcours.
+// Les limites sont les plafonds absolus (20 et 5) ; la base vérifie les limites réglées par
+// l'admin, les éléments actifs, la campagne ouverte et la version de notice (RG-VAL-01).
+import * as z from 'zod/mini'
+import type { SubmitRequest } from './api-types.ts'
+import { MAX_GUESTS, MAX_TRACKS, MIN_TRACKS } from './constants.ts'
+import { nicknameIssue } from './nickname.ts'
+
+const unique = (ids: number[]) => new Set(ids).size === ids.length
+const id = z.int().check(z.positive())
+
+/** Le Worker accepte jusqu'à un jour ; la base arrondit à 5 s et plafonne à 3 600 s (D-2). */
+export const COMPOSE_DURATION_ACCEPTED_MAX_S = 86_400
+
+export const SubmissionSchema = z.strictObject({
+  // La saisie brute est bornée ; le détail de la règle enfreinte vient de nicknameIssue().
+  nickname: z.string().check(
+    z.maxLength(64),
+    z.refine((v) => nicknameIssue(v) === null, 'nickname'),
+  ),
+  trackIds: z
+    .array(id)
+    .check(z.minLength(MIN_TRACKS), z.maxLength(MAX_TRACKS), z.refine(unique, 'trackIds')),
+  guestIds: z.array(id).check(z.maxLength(MAX_GUESTS), z.refine(unique, 'guestIds')),
+  noticeVersion: z.string().check(z.regex(/^\d{1,3}(\.\d{1,3}){0,2}$/)),
+  idempotencyKey: z.uuidv4(),
+  composeDurationS: z.nullable(z.int().check(z.gte(0), z.lte(COMPOSE_DURATION_ACCEPTED_MAX_S))),
+  turnstileToken: z.string().check(z.minLength(1), z.maxLength(2048)),
+  /** Champ piège : un robot qui remplit tout le remplit aussi. */
+  website: z.string().check(z.maxLength(0)),
+})
+
+export type Submission = z.infer<typeof SubmissionSchema>
+
+// Le schéma et le contrat normatif (api-types) ne peuvent pas diverger sans erreur de compilation.
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
+export const SCHEMA_MATCHES_CONTRACT: Same<Submission, SubmitRequest> = true

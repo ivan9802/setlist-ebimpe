@@ -8,6 +8,178 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 - CI et déploiement : la version de prévisualisation et le déploiement de préproduction sautent avec un avertissement tant que les secrets et variables de l'environnement GitHub `staging` sont absents, au lieu d'échouer.
 
+### Ajouté (front, phase 8 : page publique, résultats, pages légales)
+
+- Set-list partagée `/t/:code` conforme aux maquettes 07 et 07b (UC-10, RG-PUB-01 à 04) : « La set-list de {pseudo} », date de dépôt, feuille complète, guests présentés comme des souhaits (RG-GST-05), barre collante « Composer ma set-list » et « Partager » (partage natif, sinon copie du lien, compté par canal). Campagne close : « Voir les résultats ». Set-list exclue, inconnue ou code mal formé : « Cette set-list n'est plus disponible », avec les mêmes boutons que la confirmation.
+- Résultats `/resultats` conformes aux maquettes 08, 08b et 11 (UC-09, RG-RES-01 à 07) :
+  - tuiles « set-lists » et « titres choisis », onglets ARIA « Titres » et « Guests » (flèches, Début, Fin), gardés dans l'adresse (`?onglet=guests`) ;
+  - top 10 en barres, les 3 premiers mis en avant par la taille, barres proportionnelles au premier, chiffres écrits en clair ;
+  - titres d'ouverture (top 5 en position 1), classement par projet au-delà de 50 set-lists ;
+  - « Mis à jour à 21:42 » et « Actualiser » ; relecture toutes les 60 s tant que l'onglet est visible ; un rafraîchissement raté garde les derniers chiffres avec la mention « Hors connexion » ;
+  - sous 10 set-lists : « Les premiers résultats arrivent bientôt » avec le compteur ;
+  - phrase de transparence (RG-RES-07) et barre collante avec le compteur et « Composer » (« Partager » si la campagne est close).
+- Pages légales conformes aux maquettes 14, 15 et 16 : mentions légales, confidentialité, conditions. Les éléments que seul le porteur peut fournir (éditeur, directeur de la publication, adresses des hébergeurs, contact, date de mise à jour) restent en ambre. La version affichée est celle de la campagne (RG-JUR-02). Textes dans `lib/messages.legal.fr.ts`, chargés seulement avec ces pages.
+- 404 conforme à la maquette 12 ; bandeau « Hors connexion » (maquette 11) sur toutes les pages.
+- Carte de 11 à 20 titres alignée sur la maquette 18 : titre sur une ligne, 2 colonnes, corps réduit, sans halo.
+- Seconde vague des maquettes (page 2 de Figma) exportée dans `docs/maquettes/png/` (12 à 18).
+- `npm run dev:mock` sert `/t/:code` sans Worker.
+- Budgets : le contrôle mesure maintenant tout le chargement initial (script d'entrée et chunks préchargés) : 95,5 Ko sur 110 Ko ; résultats 3,0 Ko sur 15 Ko.
+- Tests : 18 tests unitaires de plus (245 au total) et 26 tests de bout en bout de plus (94 au total), dont axe sur la page publique, les résultats, les pages légales et la 404.
+
+### Décisions (front, phase 8, à valider)
+
+- La page hors ligne (maquette 13) et la carte story 1 080 × 1 920 (maquette 17) ne sont pas faites : elles arrivent avec la PWA (v1.1, D-7) et en priorité C.
+- « Résultats » est surligné dans l'en-tête quand on est sur la page (la maquette le laisse en gris).
+- Pourcentages arrondis à l'unité, comme sur les maquettes 08 et 08b (« 25 % »).
+- La maquette 08b ne montre pas les tuiles sur l'onglet Guests : elles restent affichées, au-dessus des deux onglets.
+
+### Ajouté (front, phase 6 : confirmation, carte et partage)
+
+- Page `/merci/:code` conforme à la maquette 06 (DA §7.5, UC-07) :
+  - « C'est déposé », « Ta set-list est sur scène. », halo de scène ;
+  - feuille « La set-list de {pseudo} » avec les 5 premiers titres, puis « + n autres titres », un bouton qui déplie toute la set-list (tout le contenu de la carte reste lisible en texte, DA §10) ;
+  - souche de billet avec le code et « Copier » ;
+  - séquence d'arrivée en CSS (feuille posée, gaffer, souche) : 860 ms, rien de bloqué ; fondus seuls en `motion-lite`, rien avec `prefers-reduced-motion` ;
+  - « Voir les résultats » et « Recommencer une set-list » (brouillon vide, nouvelle clé).
+- Juste après le dépôt, la feuille s'affiche sans attendre le réseau (état de navigation, qui survit au rechargement). Ouverte par l'adresse seule (autre appareil, lien copié), la page se charge par le code ; code inconnu, mal formé ou set-list exclue : « Cette set-list n'est plus disponible. » (RG-PUB-02).
+- Barre de partage (DA §5 « ShareBar ») : « Partager sur WhatsApp » avec le texte prérempli et le lien (RG-PAR-02), « Partager » seulement si le navigateur sait le faire (avec l'image quand c'est possible), « Image » et « Lien », toujours présent. Chaque appui est compté par canal, sans attendre (RG-PAR-03).
+- Carte 1 080 × 1 350 conforme à la maquette 09 (RG-PAR-01, RG-PAR-04, RG-JUR-01) : campagne, pseudo à taille ajustée (24 caractères tiennent sur une ligne), titres numérotés et « feat. », casting, lien court, mention d'indépendance. Au-delà de 10 titres, 2 colonnes. Rendue hors écran puis exportée en PNG par html-to-image, chargé à la demande ; préparée en arrière-plan après l'animation, pour que le partage natif reste dans le geste du fan (Safari).
+- `Button` : taille `compact` (44 px), pour la rangée de 3 boutons de la maquette 06. « feat. » en demi-gras sur la feuille compacte (maquettes 05 et 06).
+- Mode maquette : les set-lists déposées sont relues par `get_public_playlist` (rechargement de la confirmation, future page `/t/:code`).
+- Budgets : carte PNG 5,0 Ko sur 15 Ko, confirmation 4,1 Ko sur 15 Ko (contrôlés en CI).
+- Tests : 17 tests unitaires de plus (227 au total) et 10 tests de bout en bout de plus (68 au total), dont un vrai PNG décodé (1 080 × 1 350), le comptage par canal et axe.
+
+### À faire côté base (pour l'équipe back-end)
+
+- `get_public_playlist` : ajouter `featuredArtists` à chaque titre (`shared/api-types.ts`, ajouté le 28/11). Sans lui, la confirmation ouverte par le code et la page publique n'affichent pas les « feat. ».
+
+### Décisions (front, phase 6, à valider)
+
+- La carte imprime le vrai domaine du site (« hote/t/CODE ») là où la maquette 09 met « …/t/CODE » : un fan doit pouvoir taper le lien.
+- Nom du fichier : `ma-set-list-{code}.png` (le code ne contient que des caractères sûrs).
+- Texte WhatsApp : « Ma set-list pour HIMRA à Ebimpé est déposée. Compose la tienne : {lien} ».
+- La carte story 1 080 × 1 920 (priorité C, maquette 17) n'est pas faite.
+
+### Ajouté (front, phase 5 : étapes Guests et Récap, dépôt)
+
+- Étape Guests conforme aux maquettes 04 et 04b (UC-05) :
+  - grille de cartes (2 colonnes sur mobile, 3 sur tablette, 4 sur ordinateur), monogramme ou portrait autorisé, compteur `n / 5`, sous-titre « souhaits de fans » (RG-GST-05) ;
+  - carte choisie : contour rouge, bande de gaffer qui tombe, « Dans mon casting », `aria-pressed` ;
+  - casting complet : cartes restantes désactivées avec la raison écrite et liée (CA-06) ; on peut toujours retirer ;
+  - barre collante « Passer cette étape » et « Continuer » ; sans guest, la participation reste possible (CA-07) ;
+  - aucun guest actif : l'étape est sautée (UC-05, 1a), sans boucle quand on revient du récapitulatif ;
+  - arrivée directe depuis l'accueil avec une set-list vide : le bouton devient « Choisir mes titres ».
+- Étape Récap conforme aux maquettes 05 et 05b (UC-06) :
+  - feuille figée dans l'ordre choisi, « Mon casting », liens « Modifier les titres » et « Modifier les guests » ;
+  - champ « Ton pseudo » : seule donnée demandée (RG-JUR-03), compteur `9 / 24` dans le champ, aide, erreur jugée en quittant le champ puis à chaque frappe (architecture §4.7) ;
+  - phrase de consentement avec les liens vers les conditions et la notice ;
+  - champ piège invisible (RT-6) et Turnstile invisible, chargé seulement à cette étape ;
+  - bouton « Déposer ma set-list » collant, « Envoi… » pendant l'envoi, double appui ignoré (6f) ;
+  - refus traités sans perdre la set-list : pseudo refusé sous le champ avec le focus (6a), élément devenu inactif retiré d'un appui avant un nouvel envoi (6b), campagne close avec un lien vers les résultats (6c), vérification anti-robot (6d), réseau ou service indisponible avec « Réessayer » et la même clé d'idempotence (6e), notice mise à jour ;
+  - succès : brouillon effacé, nouvelle clé (RG-BRO-02), puis `/merci/:code`. Rien ne célèbre avant la réponse du serveur (RG-VAL-07).
+- `shared/nickname.ts` : nettoyage et règles du pseudo (RG-PSE-02, 03, 07), communs au navigateur et au Worker, avec des clés de message (`phone`, `link`, `email`…) que le Worker peut renvoyer dans `error.fields.nickname`.
+- `shared/schemas.ts` : `SubmissionSchema` (Zod mini), identique navigateur et Worker ; une erreur de compilation signale tout écart avec `SubmitRequest`.
+- `features/submit` : `sendSubmission` (vérification, jeton, clé marquée, envoi), `useSubmit`, chargeur Turnstile (jeton à usage unique, réinitialisé à chaque envoi).
+- Mode maquette : `/api/submit` simulé (schéma partagé, idempotence, « officiel » refusé), Turnstile factice, refus forcés avec `HUTE_MOCK_ENVOI` (`bloque`, `verification`, `inactif`, `clos`, `notice`, `indisponible`).
+- Chunk du parcours : 32,5 Ko compressés sur 60 Ko (Récap 11,3 Ko avec Zod mini et Turnstile).
+- Tests : 83 tests unitaires de plus (210 au total) et 16 tests de bout en bout de plus (58 au total), dont le parcours complet de l'accueil à la confirmation, le double appui, la reprise après coupure avec la même clé, et axe sur les deux étapes.
+
+### À faire côté Worker et base (pour l'équipe back-end)
+
+- Le Worker peut reprendre `shared/schemas.ts` et `shared/nickname.ts` tels quels. Pour un pseudo invalide, renvoyer `{ code: 'validation', fields: { nickname: nicknameIssue(…) } }` : le navigateur affiche le message précis.
+- `normalize_nickname` (SQL) doit aussi remplacer l'apostrophe typographique (’) par l'apostrophe droite, comme `normalizeNickname`. Le navigateur envoie déjà le pseudo nettoyé.
+- CSP (`shared/security-headers.ts`, pas encore écrit) : autoriser `https://challenges.cloudflare.com` en `script-src` et en `frame-src` pour Turnstile.
+- Le navigateur envoie `action: 'submit'` à Turnstile : le Worker doit vérifier cette action et le `hostname`.
+
+### Décisions (front, phase 5, à valider)
+
+- « Passer cette étape » vide le casting avant d'aller au récapitulatif (UC-05, 3a : « il continue sans guest »). « Continuer » garde le casting.
+- Monogramme des guests : les deux premières lettres du nom, comme la maquette 04 (« La Fouine » → « LA »).
+- RG-PSE-07 appliquée à la lettre : 8 chiffres ou plus, séparés ou non, sont refusés, y compris une date (« Ultra 2026-12-26 »).
+- Sur ordinateur, le récapitulatif passe sur 2 colonnes (feuille à gauche, pseudo et dépôt à droite) : pas de maquette dédiée.
+- Bouton en cours d'envoi à 85 % d'opacité (maquette 05b), distinct du bouton désactivé (40 %).
+
+### Ajouté (front, phase 4 : étape Morceaux et set-list)
+
+- Étape Morceaux conforme aux maquettes 02, 02b, 03 et 10 :
+  - recherche sans accents (CA-02), pastilles par projet, « Hors projet » et type, gardées dans l'adresse, « Effacer les filtres » ;
+  - liste groupée par projet avec intertitre collant, pochette ou monogramme, lignes « + Ajouter » et « ✓ Ajouté » (aria-pressed) ;
+  - états : silhouettes de chargement, recherche sans résultat, « Set-list pleine » (CA-03), erreur de chargement avec « Réessayer », titre devenu indisponible retiré du brouillon avec un message (UC-08).
+- Set-list réordonnable (UC-04, CA-05) : glisser-déposer tactile, souris et clavier (dnd-kit), boutons Monter, Descendre et Retirer, annonces en français, focus qui suit le titre déplacé ou retiré.
+- Mobile : tiroir « Ma set-list » (barre repliée avec compteur et « Continuer », panneau `<dialog>` avec « Réduire la set-list »). Ordinateur (≥ 1024 px) : feuille de papier collante à droite. Une seule des deux versions est rendue.
+- « Continuer » bloqué tant que la set-list est vide (CA-04), avec la raison écrite.
+- En-tête d'étape aligné sur la maquette : flèche retour, « 1 / 3 · MORCEAUX », « HIMRA ULTRA » sur ordinateur.
+- Chunk de l'étape : 21,8 Ko compressés (budget de composition de 60 Ko, contrôlé en CI).
+- Tests : 11 tests unitaires de l'étape et 12 tests de bout en bout (dont la réorganisation au clavier et sa conservation après rechargement, axe tiroir ouvert).
+
+### Décisions (front, phase 4, à valider)
+
+- Boutons Monter, Descendre et Retirer gardés sur la feuille de l'ordinateur, absents de la maquette 10 : ils sont l'alternative accessible au glisser-déposer exigée par UC-04 (1a).
+- Boutons du tiroir de 36 px, comme la maquette 03, en dessous des 48 px de la DA (§4) mais au-dessus du minimum WCAG 2.2 (24 px). Pastilles de 36 px avec une zone tactile étendue à 48 px.
+- Pastille sélectionnée en papier (maquette), et non en rouge comme le prévoyait la DA (§5).
+- Tablette (768 à 1023 px) : tiroir comme sur mobile, au lieu du panneau latéral décrit par la DA (§9).
+- Titre devenu indisponible : le message donne le nombre de titres retirés, pas leur nom, que le brouillon ne garde pas.
+
+### Ajouté (front, phase 3 : accueil)
+
+- Accueil conforme aux maquettes 01, 01b et 01c, mesurées au pixel sur la copie Figma :
+  - ouverture : date, titre de campagne à 88 px sur mobile (120 px sur ordinateur), promesse, accroche, compteur réel, bouton principal, lien vers les résultats, mention d'indépendance. Visible sans défiler à 360 × 640 (CA-01) ;
+  - feuille d'exemple tirée du catalogue réel (rien n'est inventé, RG-CAT-07) ;
+  - tribune : top 3 des titres en banderoles avec leur part, top 3 des guests, ou message d'attente sous 10 set-lists (RG-RES-04) ;
+  - casting en banderole sur deux lignes, avec la liste complète en texte pour les lecteurs d'écran, et le bouton « Choisir mes guests » ;
+  - rappel « À toi de composer » ;
+  - barre d'action collante, qui apparaît après l'ouverture et disparaît sur le pied de page ;
+  - variante campagne close : les résultats passent devant (RG-CAM-02).
+- Motion en CSS pur (D-7) : révélation du titre à la première visite de la session, titre et halo au défilement, entrée de la feuille et du gaffer, déroulé des barres, glissement du casting au rythme du défilement. Uniquement si `animation-timeline` est géré ; rien ne bouge avec `prefers-reduced-motion` ; fondus seuls en `motion-lite`.
+- Compteur animé une seule fois ; seule la valeur finale est annoncée (`aria-live`). Aucun faux chiffre : « … » tant que le serveur n'a pas répondu.
+- Composant `SetlistSheet` (feuille figée), réutilisable pour le récapitulatif, la confirmation, la carte et la page publique. Hook `useStats`.
+- En-tête (« HIMRA ULTRA », « Résultats » discret) et pied de page (fond Plateau, liens en ligne, nom complet) alignés sur la maquette.
+- Mode maquette : `npm run dev:mock` (données fictives servies par le serveur de dev, scénarios `HUTE_MOCK`) et `npm run build:mock`, utilisé par la CI de bout en bout, dont Playwright intercepte les appels.
+- Écrans de la première vague exportés en PNG dans `docs/maquettes/png/`.
+- Tests : 10 tests unitaires de l'accueil et 6 tests de bout en bout (CA-01, axe, barre collante, campagne close, attente, panne sans faux chiffre), sur mobile et ordinateur.
+
+### Décisions (front, phase 3, à valider)
+
+- Tailles relevées sur la maquette, plus grandes que l'échelle de la DA (§3.1) : titre de campagne 88 px, titres de séquence 44 et 52 px, rappel et titre « close » 64 px, compteur 44 px. Ajoutées comme tokens (`text-hero`, `text-section`, `text-recall`…).
+- Top 3 de l'accueil livré dès l'ouverture, alors que D-7 le reportait en v1.1 : il figure dans la maquette validée et réutilise la lecture `get_stats` du compteur. Il tient dans une section isolée, facile à retirer.
+- La révélation « par masque » du titre anime `clip-path` (annotation de la maquette), seule exception à la règle « transform et opacity » de la DA (§8.1) : une fois par session, sur 3 mots, 1 s au plus.
+- Milliers séparés par une espace insécable normale plutôt que l'espace fine du français, presque invisible en Instrument Sans à 13 px (la maquette affiche « 1 204 »).
+- Mention d'indépendance courte sous le bouton de l'ouverture, comme sur la maquette ; la mention complète (RG-JUR-01) reste dans le pied de la même page.
+- `.env.mock` est versionné : il ne contient que des valeurs fictives et publiques.
+
+### Ajouté (front, phase 2 : logique du catalogue et du brouillon)
+
+- `features/catalog` : recherche en mémoire insensible à la casse, aux accents et aux ligatures (« eclate » trouve « Éclaté », « coeur » trouve « Cœur »), tous les mots exigés ; filtres par projet (dont « Hors projet ») et par type, sérialisés dans l'adresse (`?projet=…&type=…`) ; regroupement par projet ; `useCatalog` et `useCampaign` (une seule requête `get_catalog` partagée, 10 min de validité), limites de la campagne, identifiants actifs.
+- `features/draft` : règles pures (ajout en fin de liste, doublon et 21e titre refusés, renumérotation, déplacement, 0 à 5 guests, continuer seulement avec 1 titre au moins), retrait des éléments devenus inactifs avec la liste de ce qui a été retiré ; persistance `hute:draft:v1` vérifiée à la lecture (un brouillon illisible est abandonné), écrite au plus toutes les 300 ms et forcée quand la page est quittée ; repli en mémoire en navigation privée ; `useDraft` et `useMarkDraftStarted` (D-2).
+- 47 tests unitaires (CA-02, CA-03, CA-04, CA-06, CA-07, UC-08, RG-BRO-01 à 03).
+
+### Décisions (front, phase 2, à valider)
+
+- Pas de `CampaignProvider` : le cache de `useResource` partage déjà une seule lecture du catalogue entre tous les écrans. `useCampaign()` donne l'état de la campagne.
+- Clé d'idempotence : elle reste la même pour un simple « Réessayer » (CA-12, CA-13), mais change si le brouillon est modifié après un envoi dont la réponse n'est pas arrivée. Sinon, le serveur renverrait le code de l'ancienne version. Champ `keyUsed` ajouté au brouillon v1, compatible (absent vaut faux).
+- Type `CampaignLimits` placé dans `shared/api-types.ts`, utilisé par les deux features sans import croisé.
+
+### Ajouté (front, phase 1 : fondations du parcours fan)
+
+- Contrats partagés `shared/api-types.ts` (`Catalog`, `Stats`, `PublicPlaylist`, `SubmitRequest`) et `shared/errors.ts` (catalogue unique des codes, statuts HTTP, codes `HUTE_*`), d'après l'architecture §5.5 et §5.7.
+- Données fictives conformes aux contrats (`tests/fixtures/`) : catalogue, résultats sous et au-dessus des seuils, set-list publique.
+- Design system en code : tokens de la DA (couleurs, échelle typographique mobile et ordinateur, rayons, ombre, courbes et durées), valeurs par défaut de Tailwind retirées, variante `motion-full` et classe `motion-lite` pour les appareils modestes.
+- Polices auto-hébergées Big Shoulders Display (800, 900) et Instrument Sans (400, 600), sous-ensemble latin, licence OFL : 61,4 Ko pour un budget de 120 Ko. Préchargement des deux polices du premier écran.
+- Matières : grain SVG inline, bandes de gaffer, bord perforé, halo unique.
+- `lib/` : client HTTP sans supabase-js (`rpc`, `apiPost`, délai de 10 s, `Result`), textes centralisés (`messages.fr.ts`), stockage local sûr, formats fr-CI, observabilité (Sentry chargé après le rendu), hook `useResource`.
+- Routeur et mises en page publique et parcours (lien d'évitement, en-tête d'étape, mention d'indépendance), focus sur le titre à chaque changement de page, écran de repli « Recharger », page 404. Les écrans encore à faire affichent une page provisoire.
+- Composants : Button, ButtonLink, Counter, FilterChips, SearchField, Field, Skeleton, EmptyState, Banner, Toast, StatTile, BottomSheet (`<dialog>` natif), Tape, Icon.
+- Tests : 59 tests unitaires et 18 tests de bout en bout (axe sur les nouvelles routes, clavier, focus, polices, aucun défilement horizontal à 360 px). Budget des polices contrôlé en CI.
+
+### Décisions (front, phase 1, à valider)
+
+- React Router en mode déclaratif (`<Routes>` et `React.lazy`) plutôt qu'en mode « données » : 18 Ko compressés de moins dans le chunk d'entrée (83,7 Ko contre 101,6 Ko). Aucun loader n'est nécessaire, les données passent par des hooks (architecture §4.4).
+- Sentry chargé par imports nommés : 31 Ko compressés au lieu de 143 Ko (Replay et Feedback écartés). Sentry 11 remplace `sendDefaultPii` par `dataCollection`, entièrement désactivé.
+- Big Shoulders Display n'a pas de chiffres tabulaires (vérifié). Les codes et les données s'affichent en Instrument Sans, qui en a. Les compteurs restent en Big Shoulders, sans ajouter JetBrains Mono (repli prévu par la DA §3).
+- Instrument Sans n'a pas de petites capitales : les libellés passent en capitales espacées, sans petites capitales simulées.
+- Champ `featuredArtists` ajouté au contrat `Catalog` (affichage « feat. … » des maquettes), absent du contrat §5.7.2 d'origine : `get_catalog` doit l'exposer.
+- La CSP devra autoriser `img-src data:` (grain du fond, et carte PNG à venir).
+
 ### Ajouté (sprint 0, socle)
 
 - Dépôt initialisé : React 19, TypeScript 6 strict, Vite 8, Tailwind 4, versions exactes épinglées.

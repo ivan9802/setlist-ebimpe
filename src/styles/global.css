@@ -1,20 +1,139 @@
 @import 'tailwindcss';
+@import './tokens.css';
+@import './fonts.css';
+@import './motion.css';
 
-/* Tokens provisoires : le système complet (tokens.css, polices) arrive au sprint 1. */
-@theme {
-  --color-night: #0e0d0c;
-  --color-paper: #f2ede3;
-  --color-muted: #a39b8f;
-  --color-signal: #ff4d3d;
-  --color-focus: #ffd23f;
+@layer base {
+  :root {
+    color-scheme: dark;
+    /* La page sombre se propage au canevas : le grain (body::before) passe derrière le contenu. */
+    background-color: var(--color-night);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    min-height: 100dvh;
+    color: var(--color-paper);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* DA §4 : grain SVG inline (~0,4 Ko), opacité .06, sur le fond seulement. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.06;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  }
+
+  /* DA §10 : anneau de 3 px Projecteur, décalé de 2 px, sur tout élément interactif. */
+  :focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  /* Les titres reçoivent le focus au changement d'étape (DA §10) sans anneau parasite. */
+  [tabindex='-1']:focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  ::selection {
+    background-color: var(--color-signal);
+    color: var(--color-ink);
+  }
+
+  /* Chiffres alignés dans les données (Instrument Sans possède tnum). */
+  table,
+  time,
+  data {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
-body {
-  background-color: var(--color-night);
-  color: var(--color-paper);
+/* §8.4 Filet de sécurité : aucune animation longue ni répétée si l'utilisateur les réduit. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 100ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 100ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
-:focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
+@layer components {
+  /* La feuille de papier (DA §1.1) : seul grand aplat clair. */
+  .paper {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    border-radius: var(--radius-paper);
+    box-shadow: var(--shadow-paper);
+  }
+
+  /* Halo unique du projecteur, derrière le titre (maquette 01 : rouge fumigène à 30 %, centré en
+     haut à droite, éteint à environ 17 rem). Supprimé en motion-lite. */
+  .spotlight {
+    background-image: radial-gradient(
+      circle 17rem at 70% 11rem,
+      rgb(255 77 61 / 0.3),
+      rgb(255 77 61 / 0.12) 55%,
+      transparent
+    );
+  }
+
+  /* Surtitre de séquence (« LE PRINCIPE », « 26.12 · STADE D'EBIMPÉ ») : capitales rouges. */
+  .eyebrow {
+    font-size: var(--text-eyebrow);
+    line-height: var(--text-eyebrow--line-height);
+    letter-spacing: var(--text-eyebrow--letter-spacing);
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--color-signal);
+  }
+
+  /* Halo centré derrière la feuille de la confirmation (maquette 06). */
+  .spotlight-center {
+    background-image: radial-gradient(
+      circle 15rem at 50% 15rem,
+      rgb(255 77 61 / 0.3),
+      rgb(255 77 61 / 0.1) 60%,
+      transparent
+    );
+  }
+  :root.motion-lite .spotlight,
+  :root.motion-lite .spotlight-center {
+    background-image: none;
+  }
+
+  /* Bord perforé de la souche de billet (DA §4), en haut de l'élément. */
+  .perforated {
+    --hole: 5px;
+    --pitch: 14px;
+    mask: radial-gradient(circle at 50% 0, transparent var(--hole), #000 calc(var(--hole) + 0.5px))
+      0 0 / var(--pitch) 100% repeat-x;
+  }
+
+  /* Libellés de boutons et de filtres (DA §3.1). Instrument Sans n'a pas de petites
+     capitales réelles : capitales espacées plutôt que des petites capitales simulées. */
+  .label-caps {
+    font-size: var(--text-label);
+    line-height: var(--text-label--line-height);
+    letter-spacing: var(--text-label--letter-spacing);
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+
+  /* Marges latérales de la grille (DA §4 et §9) : 16 px, 20 px puis 32 px, zones sûres
+     respectées, et contenu limité à 1 200 px avec des marges fluides au-delà. */
+  .gutter-x {
+    padding-inline: max(var(--gutter), env(safe-area-inset-left), (100% - 75rem) / 2)
+      max(var(--gutter), env(safe-area-inset-right), (100% - 75rem) / 2);
+  }
 }

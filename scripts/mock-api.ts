@@ -1,0 +1,165 @@
+// Serveur de données fictives pour `npm run dev:mock` : le front avance sans Supabase, avec les
+// mêmes contrats que la vraie API (shared/api-types.ts) et les données de tests/fixtures.
+// Actif seulement en développement (`vite --mode mock`), jamais dans un build.
+// HUTE_MOCK_ENVOI force un refus de /api/submit (maquette 05b) : bloque, verification, inactif,
+// clos, notice, indisponible. Un pseudo qui contient « officiel » est refusé comme par la base.
+import { randomInt } from 'node:crypto'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { Plugin } from 'vite'
+import type { PublicPlaylist, SubmitRequest } from '../shared/api-types.ts'
+import type { ApiErrorBody, ErrorCode } from '../shared/errors.ts'
+import { HTTP_STATUS } from '../shared/errors.ts'
+import { nicknameIssue } from '../shared/nickname.ts'
+import { SubmissionSchema } from '../shared/schemas.ts'
+import { catalogClosed, catalogWithoutGuests, makeCatalog } from '../tests/fixtures/catalog.ts'
+import {
+  FIXTURE_CODE,
+  publicPlaylist,
+  statsBelowThreshold,
+  statsFull,
+} from '../tests/fixtures/stats.ts'
+import { FAKE_TURNSTILE_SCRIPT } from '../tests/fixtures/turnstile.ts'
+
+export const MOCK_PREFIX = '/__mock__'
+
+/** Scénarios choisis par la variable HUTE_MOCK. */
+const SCENARIOS = {
+  complet: { catalog: makeCatalog, stats: statsFull },
+  attente: { catalog: makeCatalog, stats: statsBelowThreshold },
+  clos: { catalog: catalogClosed, stats: statsFull },
+  'sans-guests': { catalog: catalogWithoutGuests, stats: statsFull },
+} as const
+
+type Scenario = keyof typeof SCENARIOS
+
+/** Refus forcés de /api/submit, et l'erreur que le Worker renverrait. */
+const FORCED: Record<string, Omit<ApiErrorBody['error'], 'requestId'>> = {
+  bloque: { code: 'nickname_blocked' },
+  verification: { code: 'verification' },
+  inactif: { code: 'inactive_items', items: { trackIds: [1] } },
+  clos: { code: 'closed' },
+  notice: { code: 'notice_outdated' },
+  indisponible: { code: 'unavailable' },
+}
+
+const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+const publicCode = () => Array.from({ length: 10 }, () => CROCKFORD[randomInt(32)]).join('')
+
+function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  return new Promise((resolve) => {
+    let raw = ''
+    req.on('data', (chunk: Buffer) => (raw += chunk.toString()))
+    req.on('end', () => {
+      try {
+        resolve(raw ? (JSON.parse(raw) as Record<string, unknown>) : {})
+      } catch {
+        resolve({})
+      }
+    })
+  })
+}
+
+export function mockApi(): Plugin {
+  const name = (process.env.HUTE_MOCK ?? 'complet') as Scenario
+  const scenario = SCENARIOS[name] ?? SCENARIOS.complet
+  const forced = FORCED[process.env.HUTE_MOCK_ENVOI ?? '']
+  /** Idempotence (RG-VAL-03) : même clé, même code. */
+  const codes = new Map<string, string>()
+  /** Set-lists déposées pendant la session, relues par get_public_playlist (confirmation, /t/). */
+  const deposits = new Map<string, SubmitRequest & { createdAt: string }>()
+  const playlistOf = (code: string): PublicPlaylist | null => {
+    if (code === FIXTURE_CODE) return publicPlaylist()
+    const deposit = deposits.get(code)
+    if (!deposit) return null
+    const catalog = scenario.catalog()
+    const project = (id: number | null) => catalog.projects.find((p) => p.id === id)?.name ?? null
+    return {
+      nickname: deposit.nickname,
+      createdAt: deposit.createdAt,
+      tracks: deposit.trackIds.flatMap((id, i) => {
+        const track = catalog.tracks.find((tr) => tr.id === id)
+        return track
+          ? [
+              {
+                position: i + 1,
+                title: track.title,
+                projectName: project(track.projectId),
+                featuredArtists: track.featuredArtists,
+              },
+            ]
+          : []
+      }),
+      guests: deposit.guestIds.flatMap((id) => {
+        const guest = catalog.guests.find((g) => g.id === id)
+        return guest ? [{ name: guest.name }] : []
+      }),
+    }
+  }
+
+  return {
+    name: 'hute-mock-api',
+    apply: 'serve',
+    // Turnstile factice : le vrai script n'est jamais chargé en mode maquette.
+    transformIndexHtml: () => [
+      { tag: 'script', children: FAKE_TURNSTILE_SCRIPT, injectTo: 'head' },
+    ],
+    configureServer(server) {
+      server.middlewares.use('/api/submit', (req: IncomingMessage, res: ServerResponse) => {
+        void (async () => {
+          const body = await readBody(req)
+          const fail = (error: Omit<ApiErrorBody['error'], 'requestId'>) => {
+            res.statusCode = HTTP_STATUS[error.code as Exclude<ErrorCode, 'network'>]
+            res.setHeader('content-type', 'application/json')
+            res.end(JSON.stringify({ error: { ...error, requestId: 'mock' } }))
+          }
+          // Une demi-seconde, pour voir le bouton « Envoi… ».
+          await new Promise((resolve) => setTimeout(resolve, 500))
+          if (scenario.catalog().campaign.isOpen === false) return fail({ code: 'closed' })
+          if (forced) return fail(forced)
+          const parsed = SubmissionSchema.safeParse(body)
+          if (!parsed.success) {
+            if (parsed.error.issues.some((i) => i.path[0] === 'website')) {
+              return fail({ code: 'verification' })
+            }
+            const issue = nicknameIssue(String(body.nickname ?? ''))
+            return fail({ code: 'validation', ...(issue ? { fields: { nickname: issue } } : {}) })
+          }
+          if (/officiel/i.test(parsed.data.nickname)) return fail({ code: 'nickname_blocked' })
+          const known = codes.get(parsed.data.idempotencyKey)
+          const code = known ?? publicCode()
+          codes.set(parsed.data.idempotencyKey, code)
+          if (!known) deposits.set(code, { ...parsed.data, createdAt: new Date().toISOString() })
+          res.statusCode = known ? 200 : 201
+          res.setHeader('content-type', 'application/json')
+          res.end(JSON.stringify({ code }))
+        })()
+      })
+      server.middlewares.use(
+        `${MOCK_PREFIX}/rest/v1/rpc`,
+        (req: IncomingMessage, res: ServerResponse) => {
+          void (async () => {
+            const fn = (req.url ?? '').replace(/^\//, '').split('?')[0]
+            const args = await readBody(req)
+            const reply = (status: number, body: unknown) => {
+              res.statusCode = status
+              res.setHeader('content-type', 'application/json')
+              res.end(body === undefined ? '' : JSON.stringify(body))
+            }
+            switch (fn) {
+              case 'get_catalog':
+                return reply(200, scenario.catalog())
+              case 'get_stats':
+                return reply(200, scenario.stats())
+              case 'get_public_playlist':
+                return reply(200, playlistOf(String(args.p_code ?? '')))
+              case 'increment_share':
+                return reply(204, undefined)
+              default:
+                return reply(404, { code: 'PGRST202', message: 'fonction inconnue (mock)' })
+            }
+          })()
+        },
+      )
+    },
+  }
+}
