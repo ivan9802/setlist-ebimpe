@@ -4,6 +4,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Modifié
+
+- CI et déploiement : la version de prévisualisation et le déploiement de préproduction sautent avec un avertissement tant que les secrets et variables de l'environnement GitHub `staging` sont absents, au lieu d'échouer.
+
 ### Ajouté (sprint 0, socle)
 
 - Dépôt initialisé : React 19, TypeScript 6 strict, Vite 8, Tailwind 4, versions exactes épinglées.
