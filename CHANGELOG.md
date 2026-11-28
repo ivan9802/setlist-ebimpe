@@ -8,6 +8,33 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 - CI et déploiement : la version de prévisualisation et le déploiement de préproduction sautent avec un avertissement tant que les secrets et variables de l'environnement GitHub `staging` sont absents, au lieu d'échouer.
 
+### Recette du front (phase 9)
+
+- Cahier de recette `docs/recette/recette-front.md` :
+  - matrice des critères CA et CA-NF avec leur preuve ;
+  - mesures Lighthouse et budgets ;
+  - défauts corrigés ;
+  - plan de tests sur appareils réels, protocole du test avec 5 fans ;
+  - ce qui manque avant l'ouverture, et qui doit le fournir.
+- Tests de recette de bout en bout (`tests/e2e/recette.spec.ts`), 21 tests de plus (115 au total) :
+  - ordre réordonné au clavier égal à l'ordre déposé (CA-05) ;
+  - participation sans guest (CA-07) ;
+  - campagne close, côté catalogue et côté serveur (CA-11) ;
+  - coupure réseau puis rechargement, sélection intacte et même clé (CA-13) ;
+  - parcours complet au clavier seul (CA-NF-04) ;
+  - 12 pages sur 7 largeurs, de 320 à 1 440 px (CA-NF-08) ;
+  - animations réduites (CA-NF-10) ;
+  - stabilité de la mise en page, CLS (CA-NF-01).
+- `public/robots.txt` (sprint 3.3). `/t/` reste lisible par le robot d'aperçu de WhatsApp. Le sitemap et le retrait du `noindex` attendent l'adresse définitive.
+
+### Corrigé (front, phase 9)
+
+- Page partagée : débordement horizontal de 16 px à 360 px.
+- Décalages de mise en page à l'arrivée des données sur ordinateur : page partagée (CLS 0,33) et résultats (0,18).
+- `Button` : la taille `compact` garde la cible tactile de 48 px de la DA. `ButtonLink` accepte aussi `size`.
+- Le budget « chargement initial » compte les chunks préchargés par l'entrée.
+- Deux tests instables : appui sur Tab avant le premier rendu, clic avant la fin d'une navigation.
+
 ### Ajouté (front, phase 8 : page publique, résultats, pages légales)
 
 - Set-list partagée `/t/:code` conforme aux maquettes 07 et 07b (UC-10, RG-PUB-01 à 04) : « La set-list de {pseudo} », date de dépôt, feuille complète, guests présentés comme des souhaits (RG-GST-05), barre collante « Composer ma set-list » et « Partager » (partage natif, sinon copie du lien, compté par canal). Campagne close : « Voir les résultats ». Set-list exclue, inconnue ou code mal formé : « Cette set-list n'est plus disponible », avec les mêmes boutons que la confirmation.
