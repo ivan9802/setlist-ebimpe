@@ -4,6 +4,30 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (base de données, J1 : schéma, RLS, soumission, statistiques)
+
+- Migrations `0001_schema` à `0005_audit` (architecture §5.2 à §6, ADR-002 à 006) :
+  - tables du catalogue, de la campagne (une ligne, fermée par défaut), des participations (une ligne par set-list, tableaux d'identifiants), des statistiques, des partages et de l'administration ; RLS sur toutes les tables, aucun droit de table pour `anon` ;
+  - pseudo : normalisation et règles de format, miroir de `shared/nickname.ts` ; termes interdits en modes `word` et `substring` sur la forme comprimée, jeu initial chargé depuis `docs/moderation/termes-interdits.md` (105 termes) ;
+  - fonctions publiques `get_catalog`, `get_stats`, `get_public_playlist`, `increment_share` ; `submit_playlist` réservée à `service_role`, transactionnelle et idempotente ;
+  - statistiques par instantané : `refresh_stats` incrémental planifié chaque minute par pg_cron, recalcul complet après chaque exclusion ;
+  - administration : `is_admin()` (admin_users et aal2 par l'API), politiques RLS, `admin_set_playlist_status`, `admin_refresh_stats_full`, `admin_export_playlists`, interdiction de supprimer un élément déjà choisi, participations immuables, journal `admin_actions` alimenté par trigger.
+- Seed de développement fictif, identique à `tests/fixtures/catalog.ts`.
+- Tests SQL pgTAP : 174 assertions (droits et RLS, pseudo et termes interdits, soumission, statistiques et modération, garde-fous admin), couvrant CA-06 à CA-13, CA-16 à CA-18.
+- Test unitaire de cohérence entre les migrations et `shared/` (limites, seuils, codes d'erreur, règles du pseudo).
+
+### Décisions (base de données, à valider)
+
+- La clé d'idempotence est vérifiée **avant** les autres règles, et non après comme le décrit l'architecture §5.3 : une reprise après coupure renvoie le code déjà attribué même si la campagne a fermé ou si un titre a été désactivé entre-temps (CA-13).
+- `title_search` et la forme comprimée des termes sont remplis par trigger, pas par une colonne `GENERATED` : une colonne générée vérifie les droits sur la fonction de normalisation au moment de l'écriture, ce qui bloquerait l'admin passant par l'API.
+- `is_admin()` vaut aussi vrai pour une connexion SQL directe (éditeur Supabase), pour les opérations admin par console SQL du 17 au 22/12 (D-6). Par l'API, il faut `admin_users` et une session aal2.
+- Un titre dont le projet est désactivé n'est plus proposé ni accepté, même s'il est lui-même actif.
+- Le classement par projet nomme « Hors projet » les morceaux sans projet (RG-CAT-02) : seule chaîne destinée à l'humain produite par la base, imposée par le contrat `Stats`.
+- Les classements comptent aussi les titres et guests désactivés depuis (RG-RES-01 : toutes les set-lists valides).
+- Ligne de campagne créée fermée, avec le libellé provisoire « HIMRA ULTRA » : l'admin renseigne le vrai libellé et les dates avant l'ouverture.
+- Code `HUTE_IDEMPOTENCY_INVALID` ajouté à `SQL_ERROR_MAP` (traduit en `validation`).
+- Reportés : `admin_import_catalog` et `admin_dashboard` (interface admin, après l'ouverture), route `POST /api/submit` du Worker (tâche 1.7).
+
 ### Modifié
 
 - CI et déploiement : la version de prévisualisation et le déploiement de préproduction sautent avec un avertissement tant que les secrets et variables de l'environnement GitHub `staging` sont absents, au lieu d'échouer.
