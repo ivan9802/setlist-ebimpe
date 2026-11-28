@@ -4,6 +4,21 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (Worker, J1 : POST /api/submit)
+
+- Route `POST /api/submit` (architecture §5.1, §5.7.1 et §8.1, ADR-005) : gardes (`Content-Type` JSON, `Origin` en liste blanche, corps de 4 Ko au plus lu en flux, champ piège), puis Turnstile (`siteverify`, délai de 3 s, action `submit` et nom d'hôte vérifiés), puis le schéma Zod partagé, puis `submit_playlist` avec la clé secrète (délai de 5 s). Réponse `201 { code }` pour une création, `200 { code }` pour une répétition idempotente.
+- Modules `errors.ts` (corps `ApiErrorBody` unique, statut tiré de `HTTP_STATUS`), `db.ts` (client PostgREST, traduction des codes `HUTE_*` avec leurs champs et identifiants), `guards.ts`, `turnstile.ts`, `log.ts` (une ligne JSON par requête, sans IP, pseudo, corps ni secret).
+- En-têtes des réponses de l'API : `no-store`, `nosniff`, `no-referrer`, `same-origin`, `noindex`, et `x-request-id` (dérivé de `cf-ray`).
+- Les routes `/api/*` inconnues renvoient maintenant le corps d'erreur normalisé (`not_found`) ; `GET /api/submit` renvoie 405.
+- 31 tests de la route (succès, idempotence, gardes, Turnstile, schéma, traduction des refus SQL, journaux).
+
+### Décisions (Worker, à valider)
+
+- Turnstile injoignable renvoie `503 unavailable` (le fan peut réessayer), et non `403 verification` : rien n'est enregistré dans les deux cas.
+- L'adresse IP du fan n'est pas transmise à `siteverify` (paramètre facultatif), conformément à « aucune IP » (ADR-005).
+- Un jeton n'est accepté que pour le nom d'hôte du Worker ou d'une origine de `ALLOWED_ORIGINS`. Le widget Turnstile de préproduction doit donc être déclaré pour le nom de domaine de `hute-staging`.
+- La clé secrète Supabase récente (`sb_secret_…`) est envoyée dans `apikey` seul ; l'ancienne clé JWT `service_role` l'est aussi en `Authorization: Bearer`.
+
 ### Modifié
 
 - CI et déploiement : la version de prévisualisation et le déploiement de préproduction sautent avec un avertissement tant que les secrets et variables de l'environnement GitHub `staging` sont absents, au lieu d'échouer.
