@@ -2,6 +2,7 @@ import type { Env } from './env.ts'
 import { AppError, toResponse } from './errors.ts'
 import { logRequest } from './log.ts'
 import { health } from './routes/health.ts'
+import { playlistOg } from './routes/playlist-og.ts'
 import { submit } from './routes/submit.ts'
 
 /** Identifiant de corrélation : celui de Cloudflare (cf-ray) en production, sinon un UUID. */
@@ -24,7 +25,7 @@ function causeField(error: unknown): { cause?: string } {
 
 // Le Worker ne s'exécute que sur /api/* et /t/* (run_worker_first). Le reste est servi en statique.
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     const { pathname } = new URL(request.url)
 
     if (pathname === '/api/health' && request.method === 'GET') {
@@ -73,7 +74,10 @@ export default {
       }
     }
 
-    // /t/:code : l'injection des balises OG arrive au sprint 3. En attendant, la SPA répond.
+    // /t/:code : page de la SPA avec les balises d'aperçu (Open Graph) de la set-list.
+    if (pathname.startsWith('/t/') && (request.method === 'GET' || request.method === 'HEAD')) {
+      return playlistOg(request, env, ctx)
+    }
     return env.ASSETS.fetch(request)
   },
 } satisfies ExportedHandler<Env>

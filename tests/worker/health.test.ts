@@ -28,7 +28,7 @@ describe('Worker', () => {
     expect(body.error.requestId).toBeTruthy()
   })
 
-  it('laisse la SPA répondre sur /t/:code en attendant le sprint 3', async () => {
+  it('laisse la SPA répondre quand la page n’est pas du HTML', async () => {
     const res = await call('/t/K7QM2')
     expect(await res.text()).toBe('spa')
   })
