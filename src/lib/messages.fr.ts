@@ -218,6 +218,63 @@ export const t = {
     coverAlt: (project: string) => `Pochette de ${project}`,
   },
 
+  guests: {
+    title: 'Les guests que je veux voir sur scène',
+    note: 'Ce sont des souhaits de fans, pas une annonce.',
+    list: 'Guests proposés',
+    noun: 'guests',
+    inCasting: 'Dans mon casting',
+    add: 'Ajouter',
+    full: 'Casting complet',
+    fullHelp: 'Ton casting est complet. Retire un guest pour en choisir un autre.',
+    skip: 'Passer cette étape',
+    continue: 'Continuer',
+    /** Arrivée directe depuis l'accueil, set-list encore vide : la suite, ce sont les titres. */
+    needTracks: 'Choisir mes titres',
+    loadError: 'Impossible de charger les guests.',
+  },
+
+  recap: {
+    title: 'Signe ta set-list',
+    sheetLabel: 'Ta set-list',
+    editTracks: 'Modifier les titres',
+    editGuests: 'Modifier les guests',
+    nickname: 'Ton pseudo',
+    nicknameHelp: 'Ce nom sera public sur ta carte. Pas de nom complet ni de numéro.',
+    consent: {
+      before: 'En déposant, tu acceptes les ',
+      terms: 'conditions de participation',
+      between: ' et la ',
+      privacy: 'notice de confidentialité',
+      after: '.',
+    },
+    submit: 'Déposer ma set-list',
+    /** Champ piège (RT-6) : invisible, ignoré par les lecteurs d'écran, laissé vide. */
+    honeypot: 'Laisse ce champ vide',
+    empty: 'Ta set-list est vide. Ajoute au moins un titre avant de la déposer.',
+    chooseTracks: 'Choisir mes titres',
+    removeAndRetry: 'Retirer et réessayer',
+    results: 'Voir les résultats',
+    readTerms: 'Relire les conditions',
+    loadError: 'Impossible de charger ta set-list.',
+    inactive: (names: string[]) =>
+      names.length === 1
+        ? `${names[0]} n'est plus disponible. Retire-le puis valide à nouveau.`
+        : `${names.join(', ')} ne sont plus disponibles. Retire-les puis valide à nouveau.`,
+  },
+
+  /** RG-PSE-02, 03 et 07 : clés renvoyées par shared/nickname.ts et par le Worker. */
+  nickname: {
+    required: 'Choisis un pseudo pour signer ta set-list.',
+    too_short: 'Ton pseudo doit faire au moins 2 caractères.',
+    too_long: 'Ton pseudo doit faire 24 caractères au plus.',
+    charset: "Utilise seulement des lettres, des chiffres, des espaces et _ - . '",
+    no_alnum: 'Ton pseudo doit contenir au moins une lettre ou un chiffre.',
+    phone: 'Ne mets pas de numéro de téléphone dans ton pseudo : il sera public.',
+    link: 'Les liens ne sont pas acceptés dans le pseudo.',
+    email: "Ne mets pas d'adresse e-mail dans ton pseudo : il sera public.",
+  },
+
   pages: {
     tracks: 'CHOISIS TES TITRES',
     guests: 'Les guests que je veux voir sur scène',

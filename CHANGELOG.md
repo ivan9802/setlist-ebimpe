@@ -4,6 +4,45 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (front, phase 5 : étapes Guests et Récap, dépôt)
+
+- Étape Guests conforme aux maquettes 04 et 04b (UC-05) :
+  - grille de cartes (2 colonnes sur mobile, 3 sur tablette, 4 sur ordinateur), monogramme ou portrait autorisé, compteur `n / 5`, sous-titre « souhaits de fans » (RG-GST-05) ;
+  - carte choisie : contour rouge, bande de gaffer qui tombe, « Dans mon casting », `aria-pressed` ;
+  - casting complet : cartes restantes désactivées avec la raison écrite et liée (CA-06) ; on peut toujours retirer ;
+  - barre collante « Passer cette étape » et « Continuer » ; sans guest, la participation reste possible (CA-07) ;
+  - aucun guest actif : l'étape est sautée (UC-05, 1a), sans boucle quand on revient du récapitulatif ;
+  - arrivée directe depuis l'accueil avec une set-list vide : le bouton devient « Choisir mes titres ».
+- Étape Récap conforme aux maquettes 05 et 05b (UC-06) :
+  - feuille figée dans l'ordre choisi, « Mon casting », liens « Modifier les titres » et « Modifier les guests » ;
+  - champ « Ton pseudo » : seule donnée demandée (RG-JUR-03), compteur `9 / 24` dans le champ, aide, erreur jugée en quittant le champ puis à chaque frappe (architecture §4.7) ;
+  - phrase de consentement avec les liens vers les conditions et la notice ;
+  - champ piège invisible (RT-6) et Turnstile invisible, chargé seulement à cette étape ;
+  - bouton « Déposer ma set-list » collant, « Envoi… » pendant l'envoi, double appui ignoré (6f) ;
+  - refus traités sans perdre la set-list : pseudo refusé sous le champ avec le focus (6a), élément devenu inactif retiré d'un appui avant un nouvel envoi (6b), campagne close avec un lien vers les résultats (6c), vérification anti-robot (6d), réseau ou service indisponible avec « Réessayer » et la même clé d'idempotence (6e), notice mise à jour ;
+  - succès : brouillon effacé, nouvelle clé (RG-BRO-02), puis `/merci/:code`. Rien ne célèbre avant la réponse du serveur (RG-VAL-07).
+- `shared/nickname.ts` : nettoyage et règles du pseudo (RG-PSE-02, 03, 07), communs au navigateur et au Worker, avec des clés de message (`phone`, `link`, `email`…) que le Worker peut renvoyer dans `error.fields.nickname`.
+- `shared/schemas.ts` : `SubmissionSchema` (Zod mini), identique navigateur et Worker ; une erreur de compilation signale tout écart avec `SubmitRequest`.
+- `features/submit` : `sendSubmission` (vérification, jeton, clé marquée, envoi), `useSubmit`, chargeur Turnstile (jeton à usage unique, réinitialisé à chaque envoi).
+- Mode maquette : `/api/submit` simulé (schéma partagé, idempotence, « officiel » refusé), Turnstile factice, refus forcés avec `HUTE_MOCK_ENVOI` (`bloque`, `verification`, `inactif`, `clos`, `notice`, `indisponible`).
+- Chunk du parcours : 32,5 Ko compressés sur 60 Ko (Récap 11,3 Ko avec Zod mini et Turnstile).
+- Tests : 83 tests unitaires de plus (210 au total) et 16 tests de bout en bout de plus (58 au total), dont le parcours complet de l'accueil à la confirmation, le double appui, la reprise après coupure avec la même clé, et axe sur les deux étapes.
+
+### À faire côté Worker et base (pour l'équipe back-end)
+
+- Le Worker peut reprendre `shared/schemas.ts` et `shared/nickname.ts` tels quels. Pour un pseudo invalide, renvoyer `{ code: 'validation', fields: { nickname: nicknameIssue(…) } }` : le navigateur affiche le message précis.
+- `normalize_nickname` (SQL) doit aussi remplacer l'apostrophe typographique (’) par l'apostrophe droite, comme `normalizeNickname`. Le navigateur envoie déjà le pseudo nettoyé.
+- CSP (`shared/security-headers.ts`, pas encore écrit) : autoriser `https://challenges.cloudflare.com` en `script-src` et en `frame-src` pour Turnstile.
+- Le navigateur envoie `action: 'submit'` à Turnstile : le Worker doit vérifier cette action et le `hostname`.
+
+### Décisions (front, phase 5, à valider)
+
+- « Passer cette étape » vide le casting avant d'aller au récapitulatif (UC-05, 3a : « il continue sans guest »). « Continuer » garde le casting.
+- Monogramme des guests : les deux premières lettres du nom, comme la maquette 04 (« La Fouine » → « LA »).
+- RG-PSE-07 appliquée à la lettre : 8 chiffres ou plus, séparés ou non, sont refusés, y compris une date (« Ultra 2026-12-26 »).
+- Sur ordinateur, le récapitulatif passe sur 2 colonnes (feuille à gauche, pseudo et dépôt à droite) : pas de maquette dédiée.
+- Bouton en cours d'envoi à 85 % d'opacité (maquette 05b), distinct du bouton désactivé (40 %).
+
 ### Ajouté (front, phase 4 : étape Morceaux et set-list)
 
 - Étape Morceaux conforme aux maquettes 02, 02b, 03 et 10 :

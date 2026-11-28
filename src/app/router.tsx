@@ -17,9 +17,17 @@ import { PublicLayout } from './layouts/PublicLayout.tsx'
 const UpcomingPage = lazy(() =>
   import('../pages/UpcomingPage.tsx').then((m) => ({ default: m.UpcomingPage })),
 )
-/** Étape Morceaux : chunk du parcours (avec dnd-kit), chargé à la demande. */
+/** Étapes du parcours (Morceaux avec dnd-kit, Récap avec Zod et Turnstile), à la demande. */
 const TracksStep = lazy(() =>
   import('../pages/compose/TracksStep.tsx').then((m) => ({ default: m.TracksStep })),
+)
+
+const GuestsStep = lazy(() =>
+  import('../pages/compose/GuestsStep.tsx').then((m) => ({ default: m.GuestsStep })),
+)
+
+const RecapStep = lazy(() =>
+  import('../pages/compose/RecapStep.tsx').then((m) => ({ default: m.RecapStep })),
 )
 
 export function AppRoutes() {
@@ -38,8 +46,8 @@ export function AppRoutes() {
       <Route path="composer" element={<ComposeLayout />}>
         <Route index element={<Navigate to="morceaux" replace />} />
         <Route path="morceaux" element={<TracksStep />} />
-        <Route path="guests" element={<UpcomingPage title={t.pages.guests} />} />
-        <Route path="recap" element={<UpcomingPage title={t.pages.recap} />} />
+        <Route path="guests" element={<GuestsStep />} />
+        <Route path="recap" element={<RecapStep />} />
       </Route>
     </Routes>
   )

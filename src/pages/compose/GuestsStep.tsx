@@ -1,0 +1,149 @@
+// Étape 2 · Guests (maquettes 04 et 04b ; DA §7.3 ; UC-05 ; RG-GST-01 à 05).
+// Grille de cartes (2 colonnes sur mobile, 3 sur tablette, 4 sur ordinateur), compteur n / 5,
+// barre d'action collante « Passer cette étape » / « Continuer ». Étape facultative (CA-07).
+// La limite est appliquée avant l'action (architecture §4.7) : au-delà, les cartes non choisies
+// sont désactivées avec la raison écrite (CA-06).
+import { useEffect } from 'react'
+import { useLocation, useNavigate } from 'react-router'
+import { GuestCard, GuestCardSkeleton } from '../../components/guests/GuestCard.tsx'
+import { isBackNavigation } from '../../components/layout/StepHeader.tsx'
+import { Banner } from '../../components/ui/Banner.tsx'
+import { Button } from '../../components/ui/Button.tsx'
+import { Counter } from '../../components/ui/Counter.tsx'
+import { useToast } from '../../components/ui/Toast.tsx'
+import { activeIdsOf, useCatalog } from '../../features/catalog/useCatalog.ts'
+import { useDraft, useMarkDraftStarted } from '../../features/draft/useDraft.ts'
+import { messageFor, t } from '../../lib/messages.fr.ts'
+import { prefersRichMotion } from '../../lib/motion.ts'
+
+const FULL_REASON_ID = 'casting-complet'
+
+export function GuestsStep() {
+  useMarkDraftStarted()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const toast = useToast()
+  const { catalog, limits, error, reload } = useCatalog()
+  const { draft, store } = useDraft()
+
+  // UC-08 (1a) : ce qui n'est plus actif au catalogue quitte le brouillon, et le fan le sait.
+  useEffect(() => {
+    if (!catalog) return
+    const { removedTrackIds, removedGuestIds } = store.purge(activeIdsOf(catalog))
+    if (removedTrackIds.length + removedGuestIds.length > 0) {
+      toast.show(t.tracks.unavailable(removedTrackIds.length, removedGuestIds.length))
+    }
+  }, [catalog, store, toast])
+
+  // UC-05 (1a) : aucun guest actif, l'étape est sautée. En revenant du récapitulatif, on remonte
+  // jusqu'aux morceaux plutôt que de renvoyer le fan en avant.
+  const noGuests = catalog !== undefined && catalog.guests.length === 0
+  const back = isBackNavigation(location.state)
+  useEffect(() => {
+    if (noGuests) navigate(back ? '/composer/morceaux' : '/composer/recap', { replace: true })
+  }, [noGuests, back, navigate])
+
+  const count = draft.guestIds.length
+  const full = count >= limits.maxGuests
+  const hasTracks = draft.trackIds.length > 0
+  const next = hasTracks ? '/composer/recap' : '/composer/morceaux'
+
+  const toggle = (id: number) => {
+    const outcome = store.toggleGuest(id, limits.maxGuests)
+    if (outcome.ok && outcome.draft.guestIds.includes(id) && prefersRichMotion()) {
+      navigator.vibrate?.(10)
+    }
+  }
+  // UC-05 (3a) : passer, c'est continuer sans guest.
+  const skip = () => {
+    store.clearGuests()
+    navigate(next)
+  }
+
+  const loading = !catalog && !error
+
+  return (
+    <>
+      <div className="gutter-x pb-6">
+        <h1 className="font-display text-[2.125rem] leading-[0.95] font-black uppercase lg:text-[4.5rem]">
+          {t.guests.title}
+        </h1>
+        <div className="mt-1.5 flex items-start justify-between gap-4">
+          <p className="max-w-[17rem] pt-1 text-[0.875rem] leading-[1.25] text-muted lg:max-w-none lg:text-[1rem]">
+            {t.guests.note}
+          </p>
+          <Counter
+            value={count}
+            max={limits.maxGuests}
+            noun={t.guests.noun}
+            className="-mt-1 text-[2.125rem]"
+          />
+        </div>
+        <p
+          id={FULL_REASON_ID}
+          role="status"
+          className={full ? 'mt-2 text-[0.9375rem] text-paper' : 'sr-only'}
+        >
+          {full ? t.guests.fullHelp : ''}
+        </p>
+
+        <div className="mt-2.5">
+          {error && !catalog ? (
+            <Banner
+              blocking
+              title={t.guests.loadError}
+              action={
+                <Button variant="secondary" onClick={reload}>
+                  {t.retry}
+                </Button>
+              }
+            >
+              {messageFor(error.code, 'load')}
+            </Banner>
+          ) : loading ? (
+            <div role="status">
+              <span className="sr-only">{t.loading}</span>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-6">
+                {Array.from({ length: 4 }, (_, i) => (
+                  <GuestCardSkeleton key={i} />
+                ))}
+              </div>
+            </div>
+          ) : (
+            <ul
+              aria-label={t.guests.list}
+              className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-6"
+            >
+              {catalog?.guests.map((guest) => (
+                <li key={guest.id}>
+                  <GuestCard
+                    name={guest.name}
+                    imageUrl={guest.imageUrl}
+                    selected={draft.guestIds.includes(guest.id)}
+                    full={full}
+                    fullReasonId={FULL_REASON_ID}
+                    onToggle={() => toggle(guest.id)}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+
+      {/* Barre d'action collante (maquette 04) ; sur ordinateur, à la suite de la grille. */}
+      <div className="gutter-x fixed inset-x-0 bottom-0 z-20 grid grid-cols-2 items-center gap-3 bg-stage pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] lg:static lg:flex lg:justify-end lg:gap-8 lg:bg-transparent lg:pt-2">
+        <button
+          type="button"
+          onClick={skip}
+          className="min-h-12 justify-self-start text-[0.9375rem] font-semibold text-muted underline-offset-4 hover:text-paper hover:underline"
+        >
+          {t.guests.skip}
+        </button>
+        <Button onClick={() => navigate(next)} className="lg:min-w-[12rem]">
+          {hasTracks ? t.guests.continue : t.guests.needTracks}
+        </Button>
+      </div>
+    </>
+  )
+}

@@ -1,32 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
-import { expect, test } from './fixtures.ts'
-
-const DRAFT_KEY = 'hute:draft:v1'
-
-/** Brouillon déjà commencé (reprise, UC-08), posé avant le chargement de la page. */
-async function seedDraft(page: Page, trackIds: number[]) {
-  await page.addInitScript(
-    ([key, ids]) => {
-      if (window.sessionStorage.getItem('graine')) return
-      window.sessionStorage.setItem('graine', '1')
-      window.localStorage.setItem(
-        key as string,
-        JSON.stringify({
-          v: 1,
-          trackIds: ids,
-          guestIds: [],
-          nickname: '',
-          idempotencyKey: '3f2b8c1e-9d4a-4b6f-8a2e-1c5d7e9f0a3b',
-          startedAt: 1,
-          updatedAt: 1,
-          keyUsed: false,
-        }),
-      )
-    },
-    [DRAFT_KEY, trackIds] as const,
-  )
-}
+import { expect, seedDraft, test } from './fixtures.ts'
 
 /** Sur mobile, la set-list est dans le tiroir ; sur ordinateur, dans le panneau de droite. */
 async function playlist(page: Page) {
@@ -72,10 +46,7 @@ test.describe('étape Morceaux (maquettes 02, 03, 10)', () => {
   })
 
   test('CA-03 : le 21e titre est refusé, la raison est écrite', async ({ page }) => {
-    await seedDraft(
-      page,
-      Array.from({ length: 20 }, (_, i) => i + 1),
-    )
+    await seedDraft(page, { trackIds: Array.from({ length: 20 }, (_, i) => i + 1) })
     await page.goto('/composer/morceaux')
     const blocked = page.getByRole('button', { name: 'Set-list pleine Corniche' })
     await expect(blocked).toHaveAttribute('aria-disabled', 'true')
@@ -83,7 +54,7 @@ test.describe('étape Morceaux (maquettes 02, 03, 10)', () => {
   })
 
   test('CA-05 : réordonner au clavier, l’ordre est gardé après rechargement', async ({ page }) => {
-    await seedDraft(page, [1, 2, 3])
+    await seedDraft(page, { trackIds: [1, 2, 3] })
     await page.goto('/composer/morceaux')
     await playlist(page)
     expect(await order(page)).toEqual(['Éclaté', 'Nuit de stade', 'Gaffer au sol'])
@@ -111,7 +82,7 @@ test.describe('étape Morceaux (maquettes 02, 03, 10)', () => {
   })
 
   test('Monter, Descendre et Retirer, puis « Continuer » mène aux guests', async ({ page }) => {
-    await seedDraft(page, [1, 2])
+    await seedDraft(page, { trackIds: [1, 2] })
     await page.goto('/composer/morceaux')
     await playlist(page)
     await page.getByRole('button', { name: 'Monter Nuit de stade' }).click()
@@ -123,7 +94,7 @@ test.describe('étape Morceaux (maquettes 02, 03, 10)', () => {
   })
 
   test('aucune violation axe sérieuse, liste et set-list ouvertes', async ({ page }) => {
-    await seedDraft(page, [1, 2, 3])
+    await seedDraft(page, { trackIds: [1, 2, 3] })
     await page.goto('/composer/morceaux')
     await playlist(page)
     const { violations } = await new AxeBuilder({ page }).analyze()

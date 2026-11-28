@@ -93,6 +93,8 @@
   --animate-bump: bump 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-skeleton: skeleton 1.4s ease-in-out infinite;
   --animate-sheet-in: sheet-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* §8.3 « Choisir un guest » : la bande de gaffer tombe sur la carte (quick). */
+  --animate-tape-drop: tape-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 
   @keyframes sheet-in {
     from {

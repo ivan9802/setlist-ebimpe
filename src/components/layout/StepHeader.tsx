@@ -11,6 +11,13 @@ export const COMPOSE_STEPS = [
   { path: '/composer/recap', name: t.steps.names[2] },
 ] as const
 
+/** État de navigation posé par le bouton retour du parcours. */
+export const BACK_STATE = { back: true } as const
+
+export function isBackNavigation(state: unknown): boolean {
+  return typeof state === 'object' && state !== null && 'back' in state && state.back === true
+}
+
 /** `step` vaut 1, 2 ou 3. Le retour mène à l'étape précédente, ou à l'accueil depuis la 1. */
 export function StepHeader({ step }: { step: 1 | 2 | 3 }) {
   const total = COMPOSE_STEPS.length
@@ -23,6 +30,8 @@ export function StepHeader({ step }: { step: 1 | 2 | 3 }) {
       <div className="flex items-center gap-2">
         <Link
           to={previous ? previous.path : '/'}
+          // Une étape sautée d'office (aucun guest actif) sait qu'on revient en arrière.
+          state={BACK_STATE}
           aria-label={backLabel}
           className="-ml-3 grid size-12 place-items-center"
         >

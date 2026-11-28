@@ -101,7 +101,7 @@ export default tseslint.config(
             },
             {
               // Tout paquet autre que Zod (les imports relatifs internes restent permis).
-              regex: '^(?!zod$|\\.{1,2}/)',
+              regex: '^(?!zod(/mini)?$|\\.{1,2}/)',
               message: 'shared/ n’importe que Zod.',
             },
           ],

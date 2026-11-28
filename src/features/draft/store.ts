@@ -75,6 +75,10 @@ export function createDraftStore({
     moveTrack: (from: number, to: number) => commit(moveTrack(draft, from, to)),
     toggleGuest: (guestId: number, maxGuests: number) =>
       apply(toggleGuest(draft, guestId, maxGuests)),
+    /** UC-05 (3a) : « Passer cette étape », on continue sans guest. */
+    clearGuests: () => {
+      if (draft.guestIds.length > 0) commit({ ...draft, guestIds: [] })
+    },
     setNickname: (nickname: string) => {
       if (nickname !== draft.nickname) commit({ ...draft, nickname })
     },

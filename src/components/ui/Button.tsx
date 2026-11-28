@@ -12,7 +12,9 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'link'
 const BASE =
   'inline-flex items-center justify-center gap-2 rounded-control ' +
   'transition-transform duration-(--duration-instant) ease-out select-none ' +
-  'motion-safe:active:scale-[.98] aria-disabled:cursor-not-allowed aria-disabled:opacity-40'
+  'motion-safe:active:scale-[.98] aria-disabled:cursor-not-allowed aria-disabled:opacity-40 ' +
+  // En cours d'envoi, le bouton reste lisible (maquette 05b) : il attend, il n'est pas interdit.
+  'aria-busy:aria-disabled:cursor-progress aria-busy:aria-disabled:opacity-85'
 
 // Les marges internes sont propres à chaque variante : le lien texte s'aligne sur le texte voisin.
 const VARIANTS: Record<ButtonVariant, string> = {
