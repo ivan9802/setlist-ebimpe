@@ -4,6 +4,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Modifié
+
+- CI et déploiement : la version de prévisualisation et le déploiement de préproduction sautent avec un avertissement tant que les secrets et variables de l'environnement GitHub `staging` sont absents, au lieu d'échouer.
+
 ### Ajouté (front, phase 8 : page publique, résultats, pages légales)
 
 - Set-list partagée `/t/:code` conforme aux maquettes 07 et 07b (UC-10, RG-PUB-01 à 04) : « La set-list de {pseudo} », date de dépôt, feuille complète, guests présentés comme des souhaits (RG-GST-05), barre collante « Composer ma set-list » et « Partager » (partage natif, sinon copie du lien, compté par canal). Campagne close : « Voir les résultats ». Set-list exclue, inconnue ou code mal formé : « Cette set-list n'est plus disponible », avec les mêmes boutons que la confirmation.
