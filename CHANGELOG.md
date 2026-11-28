@@ -4,6 +4,33 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (front, phase 6 : confirmation, carte et partage)
+
+- Page `/merci/:code` conforme à la maquette 06 (DA §7.5, UC-07) :
+  - « C'est déposé », « Ta set-list est sur scène. », halo de scène ;
+  - feuille « La set-list de {pseudo} » avec les 5 premiers titres, puis « + n autres titres », un bouton qui déplie toute la set-list (tout le contenu de la carte reste lisible en texte, DA §10) ;
+  - souche de billet avec le code et « Copier » ;
+  - séquence d'arrivée en CSS (feuille posée, gaffer, souche) : 860 ms, rien de bloqué ; fondus seuls en `motion-lite`, rien avec `prefers-reduced-motion` ;
+  - « Voir les résultats » et « Recommencer une set-list » (brouillon vide, nouvelle clé).
+- Juste après le dépôt, la feuille s'affiche sans attendre le réseau (état de navigation, qui survit au rechargement). Ouverte par l'adresse seule (autre appareil, lien copié), la page se charge par le code ; code inconnu, mal formé ou set-list exclue : « Cette set-list n'est plus disponible. » (RG-PUB-02).
+- Barre de partage (DA §5 « ShareBar ») : « Partager sur WhatsApp » avec le texte prérempli et le lien (RG-PAR-02), « Partager » seulement si le navigateur sait le faire (avec l'image quand c'est possible), « Image » et « Lien », toujours présent. Chaque appui est compté par canal, sans attendre (RG-PAR-03).
+- Carte 1 080 × 1 350 conforme à la maquette 09 (RG-PAR-01, RG-PAR-04, RG-JUR-01) : campagne, pseudo à taille ajustée (24 caractères tiennent sur une ligne), titres numérotés et « feat. », casting, lien court, mention d'indépendance. Au-delà de 10 titres, 2 colonnes. Rendue hors écran puis exportée en PNG par html-to-image, chargé à la demande ; préparée en arrière-plan après l'animation, pour que le partage natif reste dans le geste du fan (Safari).
+- `Button` : taille `compact` (44 px), pour la rangée de 3 boutons de la maquette 06. « feat. » en demi-gras sur la feuille compacte (maquettes 05 et 06).
+- Mode maquette : les set-lists déposées sont relues par `get_public_playlist` (rechargement de la confirmation, future page `/t/:code`).
+- Budgets : carte PNG 5,0 Ko sur 15 Ko, confirmation 4,1 Ko sur 15 Ko (contrôlés en CI).
+- Tests : 17 tests unitaires de plus (227 au total) et 10 tests de bout en bout de plus (68 au total), dont un vrai PNG décodé (1 080 × 1 350), le comptage par canal et axe.
+
+### À faire côté base (pour l'équipe back-end)
+
+- `get_public_playlist` : ajouter `featuredArtists` à chaque titre (`shared/api-types.ts`, ajouté le 28/11). Sans lui, la confirmation ouverte par le code et la page publique n'affichent pas les « feat. ».
+
+### Décisions (front, phase 6, à valider)
+
+- La carte imprime le vrai domaine du site (« hote/t/CODE ») là où la maquette 09 met « …/t/CODE » : un fan doit pouvoir taper le lien.
+- Nom du fichier : `ma-set-list-{code}.png` (le code ne contient que des caractères sûrs).
+- Texte WhatsApp : « Ma set-list pour HIMRA à Ebimpé est déposée. Compose la tienne : {lien} ».
+- La carte story 1 080 × 1 920 (priorité C, maquette 17) n'est pas faite.
+
 ### Ajouté (front, phase 5 : étapes Guests et Récap, dépôt)
 
 - Étape Guests conforme aux maquettes 04 et 04b (UC-05) :

@@ -5,7 +5,7 @@
 // du serveur (RG-VAL-07). Le double appui est ignoré pendant l'envoi.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { isNicknameIssue, nicknameIssue } from '../../../shared/nickname.ts'
+import { isNicknameIssue, nicknameIssue, normalizeNickname } from '../../../shared/nickname.ts'
 import { NICKNAME_MAX } from '../../../shared/constants.ts'
 import { SetlistSheet, type SheetTrack } from '../../components/playlist/SetlistSheet.tsx'
 import { Banner } from '../../components/ui/Banner.tsx'
@@ -21,9 +21,7 @@ import { useSubmit } from '../../features/submit/useSubmit.ts'
 import type { ApiError } from '../../lib/api.ts'
 import { env } from '../../lib/env.ts'
 import { messageFor, t } from '../../lib/messages.fr.ts'
-
-/** Ce que la page de confirmation reçoit pour afficher la feuille sans attendre le réseau. */
-export type SubmittedState = { submitted: { trackIds: number[]; guestIds: number[] } }
+import type { ConfirmationState } from '../confirmation/state.ts'
 
 /** Refus du serveur qui concerne le pseudo : affiché sous le champ tant qu'il n'a pas changé. */
 function nicknameRefusal(error: ApiError | null): string | null {
@@ -86,8 +84,13 @@ export function RecapStep() {
   const onSuccess = useCallback(
     (code: string, sent: DraftContent) => {
       // RG-BRO-02 : brouillon effacé et nouvelle clé ; la page de confirmation prend le relais.
-      const state: SubmittedState = {
-        submitted: { trackIds: [...sent.trackIds], guestIds: [...sent.guestIds] },
+      // La confirmation affiche la feuille sans attendre le réseau (pages/confirmation/state.ts).
+      const state: ConfirmationState = {
+        submitted: {
+          nickname: normalizeNickname(sent.nickname),
+          trackIds: [...sent.trackIds],
+          guestIds: [...sent.guestIds],
+        },
       }
       store.reset()
       navigate(`/merci/${code}`, { replace: true, state })

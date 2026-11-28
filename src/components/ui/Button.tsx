@@ -8,6 +8,8 @@ import { cx } from '../../lib/cx.ts'
 import { t } from '../../lib/messages.fr.ts'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'link'
+/** `compact` : 44 px de haut, marges réduites (rangée de 3 boutons de la maquette 06). */
+export type ButtonSize = 'regular' | 'compact'
 
 const BASE =
   'inline-flex items-center justify-center gap-2 rounded-control ' +
@@ -18,16 +20,27 @@ const BASE =
 
 // Les marges internes sont propres à chaque variante : le lien texte s'aligne sur le texte voisin.
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'label-caps min-h-13 px-6 bg-signal text-ink',
-  secondary: 'label-caps min-h-13 px-6 border border-paper text-paper hover:bg-stage',
+  primary: 'label-caps bg-signal text-ink',
+  secondary: 'label-caps border border-paper text-paper hover:bg-stage',
   ghost:
     'label-caps min-h-12 text-paper underline underline-offset-4 decoration-muted hover:decoration-paper',
   // Lien texte en bas de casse (« Voir les résultats » sous le bouton principal, maquette 01).
   link: 'min-h-12 text-[0.9375rem] font-semibold text-paper underline-offset-4 hover:underline',
 }
 
-export function buttonClasses(variant: ButtonVariant = 'primary', fullWidth = false): string {
-  return cx(BASE, VARIANTS[variant], fullWidth && 'w-full')
+/** Hauteur et marges des boutons pleins ou à contour ; le texte seul garde les siennes. */
+const SIZES: Record<ButtonSize, string> = {
+  regular: 'min-h-13 px-6',
+  compact: 'min-h-11 px-3',
+}
+
+export function buttonClasses(
+  variant: ButtonVariant = 'primary',
+  fullWidth = false,
+  size: ButtonSize = 'regular',
+): string {
+  const boxed = variant === 'primary' || variant === 'secondary'
+  return cx(BASE, VARIANTS[variant], boxed && SIZES[size], fullWidth && 'w-full')
 }
 
 type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'disabled'> & {
@@ -39,12 +52,14 @@ type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'disabled'> & {
   disabled?: boolean
   /** Raison affichée sous le bouton quand il est désactivé. */
   disabledReason?: string
+  size?: ButtonSize
   children: ReactNode
 }
 
 export function Button({
   variant = 'primary',
   fullWidth = false,
+  size = 'regular',
   loading = false,
   loadingLabel = t.button.sending,
   disabled = false,
@@ -75,7 +90,7 @@ export function Button({
       aria-busy={loading || undefined}
       aria-describedby={showReason ? reasonId : rest['aria-describedby']}
       onClick={handleClick}
-      className={cx(buttonClasses(variant, fullWidth), className)}
+      className={cx(buttonClasses(variant, fullWidth, size), className)}
     >
       {loading ? (
         <>

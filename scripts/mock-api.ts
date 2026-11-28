@@ -6,6 +6,7 @@
 import { randomInt } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
+import type { PublicPlaylist, SubmitRequest } from '../shared/api-types.ts'
 import type { ApiErrorBody, ErrorCode } from '../shared/errors.ts'
 import { HTTP_STATUS } from '../shared/errors.ts'
 import { nicknameIssue } from '../shared/nickname.ts'
@@ -64,6 +65,36 @@ export function mockApi(): Plugin {
   const forced = FORCED[process.env.HUTE_MOCK_ENVOI ?? '']
   /** Idempotence (RG-VAL-03) : même clé, même code. */
   const codes = new Map<string, string>()
+  /** Set-lists déposées pendant la session, relues par get_public_playlist (confirmation, /t/). */
+  const deposits = new Map<string, SubmitRequest & { createdAt: string }>()
+  const playlistOf = (code: string): PublicPlaylist | null => {
+    if (code === FIXTURE_CODE) return publicPlaylist()
+    const deposit = deposits.get(code)
+    if (!deposit) return null
+    const catalog = scenario.catalog()
+    const project = (id: number | null) => catalog.projects.find((p) => p.id === id)?.name ?? null
+    return {
+      nickname: deposit.nickname,
+      createdAt: deposit.createdAt,
+      tracks: deposit.trackIds.flatMap((id, i) => {
+        const track = catalog.tracks.find((tr) => tr.id === id)
+        return track
+          ? [
+              {
+                position: i + 1,
+                title: track.title,
+                projectName: project(track.projectId),
+                featuredArtists: track.featuredArtists,
+              },
+            ]
+          : []
+      }),
+      guests: deposit.guestIds.flatMap((id) => {
+        const guest = catalog.guests.find((g) => g.id === id)
+        return guest ? [{ name: guest.name }] : []
+      }),
+    }
+  }
 
   return {
     name: 'hute-mock-api',
@@ -97,6 +128,7 @@ export function mockApi(): Plugin {
           const known = codes.get(parsed.data.idempotencyKey)
           const code = known ?? publicCode()
           codes.set(parsed.data.idempotencyKey, code)
+          if (!known) deposits.set(code, { ...parsed.data, createdAt: new Date().toISOString() })
           res.statusCode = known ? 200 : 201
           res.setHeader('content-type', 'application/json')
           res.end(JSON.stringify({ code }))
@@ -119,7 +151,7 @@ export function mockApi(): Plugin {
               case 'get_stats':
                 return reply(200, scenario.stats())
               case 'get_public_playlist':
-                return reply(200, args.p_code === FIXTURE_CODE ? publicPlaylist() : null)
+                return reply(200, playlistOf(String(args.p_code ?? '')))
               case 'increment_share':
                 return reply(204, undefined)
               default:

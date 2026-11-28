@@ -30,12 +30,19 @@ const RecapStep = lazy(() =>
   import('../pages/compose/RecapStep.tsx').then((m) => ({ default: m.RecapStep })),
 )
 
+/** Confirmation et partage ; html-to-image n'est chargé qu'au besoin, dans son propre chunk. */
+const ConfirmationPage = lazy(() =>
+  import('../pages/confirmation/ConfirmationPage.tsx').then((m) => ({
+    default: m.ConfirmationPage,
+  })),
+)
+
 export function AppRoutes() {
   return (
     <Routes>
       <Route element={<PublicLayout />}>
         <Route index element={<HomePage />} />
-        <Route path="merci/:code" element={<UpcomingPage title={t.pages.confirmation} />} />
+        <Route path="merci/:code" element={<ConfirmationPage />} />
         <Route path="t/:code" element={<UpcomingPage title={t.pages.publicPlaylist} />} />
         <Route path="resultats" element={<UpcomingPage title={t.pages.results} />} />
         <Route path="mentions-legales" element={<UpcomingPage title={t.pages.legal} />} />

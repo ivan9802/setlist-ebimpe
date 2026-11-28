@@ -163,3 +163,41 @@
     }
   }
 }
+
+/*
+ * Confirmation (DA §7.5 et §8.3, maquette 06) : la feuille se pose, deux bandes de gaffer la
+ * fixent, puis la souche du billet se détache. 860 ms en tout, au chargement de la page, sans
+ * rien bloquer : les boutons de partage ne sont pas animés et répondent tout de suite.
+ * `backwards` : la valeur de départ s'applique pendant le délai, puis les classes reprennent
+ * la main (la feuille garde sa rotation de 1°).
+ */
+@keyframes confirm-land {
+  from {
+    opacity: 0;
+    translate: 0 -1.5rem;
+    rotate: 4deg;
+  }
+}
+
+@keyframes stub-tear {
+  from {
+    opacity: 0;
+    translate: -1rem 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.motion-lite) .confirm-sheet {
+    animation: confirm-land 400ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  :root:not(.motion-lite) .confirm-tape {
+    animation: tape-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) 380ms backwards;
+  }
+  :root:not(.motion-lite) .confirm-stub {
+    animation: stub-tear 300ms cubic-bezier(0.2, 0.8, 0.2, 1) 560ms backwards;
+  }
+  :root.motion-lite .confirm-sheet,
+  :root.motion-lite .confirm-stub {
+    animation: fade-in 300ms ease-out backwards;
+  }
+}

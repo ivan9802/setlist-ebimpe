@@ -1,5 +1,5 @@
 // Contrôle des budgets de taille (architecture §4.6, CA-NF-02). Le build échoue en cas de dépassement.
-// Les chunks share et results recevront leur budget quand ils existeront (phases 6 et 8).
+// Le chunk results recevra son budget quand il existera (phase 8).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
@@ -26,6 +26,16 @@ const BUDGETS: Budget[] = [
     dir: ASSETS,
     match: /^(TracksStep|GuestsStep|RecapStep)-.*\.js$/,
     maxKb: 60,
+    measure: 'gzip',
+  },
+  // Partage (architecture §4.6) : html-to-image, chargé seulement pour créer l'image.
+  { label: 'carte PNG (JS)', dir: ASSETS, match: /^renderPng-.*\.js$/, maxKb: 15, measure: 'gzip' },
+  // Confirmation : feuille, souche, barre de partage et carte hors écran.
+  {
+    label: 'confirmation (JS)',
+    dir: ASSETS,
+    match: /^ConfirmationPage-.*\.js$/,
+    maxKb: 15,
     measure: 'gzip',
   },
   { label: 'polices (WOFF2)', dir: FONTS, match: /\.woff2$/, maxKb: 120, measure: 'raw' },

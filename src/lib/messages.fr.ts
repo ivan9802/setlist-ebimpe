@@ -263,6 +263,48 @@ export const t = {
         : `${names.join(', ')} ne sont plus disponibles. Retire-les puis valide à nouveau.`,
   },
 
+  confirmation: {
+    eyebrow: "C'est déposé",
+    title: 'Ta set-list est sur scène.',
+    sheetHeading: (nickname: string) => `La set-list de ${nickname}`,
+    moreTracks: (n: number) => (n === 1 ? '+ 1 autre titre' : `+ ${n} autres titres`),
+    lessTracks: 'Réduire',
+    codeLabel: 'Code',
+    copyCode: 'Copier',
+    copyCodeLabel: (code: string) => `Copier le code ${code}`,
+    codeCopied: 'Code copié.',
+    results: 'Voir les résultats',
+    restart: 'Recommencer une set-list',
+    loadError: 'Impossible de charger ta set-list.',
+    unavailable: "Cette set-list n'est plus disponible.",
+    compose: 'Composer ma set-list',
+  },
+
+  share: {
+    whatsapp: 'Partager sur WhatsApp',
+    native: 'Partager',
+    image: 'Image',
+    imageLabel: "Télécharger l'image de ma set-list",
+    imageBusy: 'Image…',
+    link: 'Lien',
+    linkLabel: 'Copier le lien de ma set-list',
+    linkCopied: 'Lien copié.',
+    copyFailed: 'Impossible de copier. Appuie longuement sur le lien pour le copier.',
+    imageFailed: "L'image n'a pas pu être créée. Partage le lien à la place.",
+    /** RG-PAR-02 : le lien et une invitation à composer la sienne. */
+    text: (url: string) =>
+      `Ma set-list pour HIMRA à Ebimpé est déposée. Compose la tienne : ${url}`,
+    title: (nickname: string) => `La set-list de ${nickname}`,
+    fileName: (code: string) => `ma-set-list-${code}.png`,
+  },
+
+  /** Carte 1 080 × 1 350 (maquette 09, RG-PAR-01). */
+  card: {
+    eyebrow: "HIMRA ULTRA · 26.12 · Stade d'Ebimpé",
+    title: 'La set-list de',
+    compose: 'Compose la tienne :',
+  },
+
   /** RG-PSE-02, 03 et 07 : clés renvoyées par shared/nickname.ts et par le Worker. */
   nickname: {
     required: 'Choisis un pseudo pour signer ta set-list.',

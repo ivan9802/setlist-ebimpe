@@ -73,6 +73,7 @@ export const publicPlaylist = (): PublicPlaylist => ({
     position: i + 1,
     title: t.title,
     projectName: t.projectId === 1 ? 'Album Fictif' : t.projectId === 2 ? 'EP Imaginaire' : null,
+    featuredArtists: t.featuredArtists,
   })),
   guests: fixtureGuests.slice(0, 2).map((g) => ({ name: g.name })),
 })

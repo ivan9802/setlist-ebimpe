@@ -98,7 +98,17 @@
     color: var(--color-signal);
   }
 
-  :root.motion-lite .spotlight {
+  /* Halo centré derrière la feuille de la confirmation (maquette 06). */
+  .spotlight-center {
+    background-image: radial-gradient(
+      circle 15rem at 50% 15rem,
+      rgb(255 77 61 / 0.3),
+      rgb(255 77 61 / 0.1) 60%,
+      transparent
+    );
+  }
+  :root.motion-lite .spotlight,
+  :root.motion-lite .spotlight-center {
     background-image: none;
   }
 

@@ -154,7 +154,7 @@ describe('dépôt (UC-06, architecture §8.1)', () => {
     expect(draftStore.getSnapshot().trackIds).toEqual([])
     expect(draftStore.getSnapshot().idempotencyKey).not.toBe(key)
     expect(JSON.parse(screen.getByTestId('lieu').dataset.state ?? 'null')).toEqual({
-      submitted: { trackIds: [3, 1, 2], guestIds: [2] },
+      submitted: { nickname: 'ULTRA_225', trackIds: [3, 1, 2], guestIds: [2] },
     })
   })
 

@@ -85,7 +85,16 @@ export type Stats = {
 export type PublicPlaylist = {
   nickname: string
   createdAt: string
-  tracks: { position: number; title: string; projectName: string | null }[]
+  tracks: {
+    position: number
+    title: string
+    projectName: string | null
+    /**
+     * « feat. … » de la feuille, de la carte et de la page publique (maquettes 06, 07, 09).
+     * Ajouté le 28/11 au contrat §5.7.2, comme `featuredArtists` du catalogue.
+     */
+    featuredArtists: string | null
+  }[]
   guests: { name: string }[]
 }
 
