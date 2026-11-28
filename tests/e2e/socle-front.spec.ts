@@ -9,13 +9,22 @@ async function expectNoSeriousViolations(page: Page) {
 }
 
 test.describe('socle front (phase 1)', () => {
-  for (const path of ['/composer/morceaux', '/resultats', '/page-inexistante']) {
+  for (const path of [
+    '/composer/morceaux',
+    '/resultats',
+    '/page-inexistante',
+    '/t/K7QM2XH9PA',
+    '/mentions-legales',
+    '/confidentialite',
+    '/conditions',
+  ]) {
     test(`${path} : un seul h1, mention d’indépendance, aucune violation axe sérieuse`, async ({
       page,
     }) => {
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
-      await expect(page.getByText(/initiative indépendante de fans/i)).toBeVisible()
+      // La mention est dans le pied de page, et parfois aussi dans la page (RG-JUR-01).
+      await expect(page.getByText(/initiative indépendante de fans/i).first()).toBeVisible()
       await expectNoSeriousViolations(page)
     })
   }

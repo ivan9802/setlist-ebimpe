@@ -7,16 +7,11 @@
 // elles tombent sur la 404.
 import { lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
-import { t } from '../lib/messages.fr.ts'
 import { HomePage } from '../pages/home/HomePage.tsx'
 import { NotFoundPage } from '../pages/NotFoundPage.tsx'
 import { ComposeLayout } from './layouts/ComposeLayout.tsx'
 import { PublicLayout } from './layouts/PublicLayout.tsx'
 
-/** Écran provisoire chargé à la demande, remplacé phase après phase par la page réelle. */
-const UpcomingPage = lazy(() =>
-  import('../pages/UpcomingPage.tsx').then((m) => ({ default: m.UpcomingPage })),
-)
 /** Étapes du parcours (Morceaux avec dnd-kit, Récap avec Zod et Turnstile), à la demande. */
 const TracksStep = lazy(() =>
   import('../pages/compose/TracksStep.tsx').then((m) => ({ default: m.TracksStep })),
@@ -37,17 +32,34 @@ const ConfirmationPage = lazy(() =>
   })),
 )
 
+/** Set-list partagée : la page d'arrivée des liens WhatsApp. */
+const PublicPlaylistPage = lazy(() =>
+  import('../pages/public/PublicPlaylistPage.tsx').then((m) => ({
+    default: m.PublicPlaylistPage,
+  })),
+)
+
+/** Résultats : chunk à part (budget de 15 Ko, architecture §4.6). */
+const ResultsPage = lazy(() =>
+  import('../pages/results/ResultsPage.tsx').then((m) => ({ default: m.ResultsPage })),
+)
+
+/** Pages légales : un seul chunk pour les trois. */
+const LegalPage = lazy(() =>
+  import('../pages/legal/LegalPage.tsx').then((m) => ({ default: m.LegalPage })),
+)
+
 export function AppRoutes() {
   return (
     <Routes>
       <Route element={<PublicLayout />}>
         <Route index element={<HomePage />} />
         <Route path="merci/:code" element={<ConfirmationPage />} />
-        <Route path="t/:code" element={<UpcomingPage title={t.pages.publicPlaylist} />} />
-        <Route path="resultats" element={<UpcomingPage title={t.pages.results} />} />
-        <Route path="mentions-legales" element={<UpcomingPage title={t.pages.legal} />} />
-        <Route path="confidentialite" element={<UpcomingPage title={t.pages.privacy} />} />
-        <Route path="conditions" element={<UpcomingPage title={t.pages.terms} />} />
+        <Route path="t/:code" element={<PublicPlaylistPage />} />
+        <Route path="resultats" element={<ResultsPage />} />
+        <Route path="mentions-legales" element={<LegalPage page="notice" />} />
+        <Route path="confidentialite" element={<LegalPage page="privacy" />} />
+        <Route path="conditions" element={<LegalPage page="terms" />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
       <Route path="composer" element={<ComposeLayout />}>

@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { IndependenceNote } from '../../components/layout/IndependenceNote.tsx'
+import { OfflineBanner } from '../../components/layout/OfflineBanner.tsx'
 import { COMPOSE_STEPS, StepHeader } from '../../components/layout/StepHeader.tsx'
 import { SkipLink } from '../../components/ui/SkipLink.tsx'
 import { useRouteFocus } from '../useRouteFocus.ts'
@@ -24,6 +25,7 @@ export function ComposeLayout() {
     <div className="flex min-h-dvh flex-col">
       <SkipLink />
       <StepHeader step={stepOf(pathname)} />
+      <OfflineBanner />
       <main id="contenu" className="flex-1">
         <Suspense fallback={<PageFallback />}>
           <Outlet />

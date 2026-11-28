@@ -75,14 +75,14 @@ describe('parcours de composition', () => {
 describe('pages transverses', () => {
   it('affiche la 404 avec un retour à l’accueil pour une adresse inconnue', () => {
     renderAt('/nimporte-quoi')
-    expect(screen.getByRole('heading', { level: 1, name: 'Page introuvable' })).toBeTruthy()
+    expect(
+      screen.getByRole('heading', { level: 1, name: "Cette page n'est pas sur la set-list." }),
+    ).toBeTruthy()
     expect(screen.getByRole('link', { name: t.backHome })).toBeTruthy()
   })
 
   it('charge à la demande les pages légales', async () => {
     renderAt('/conditions')
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Conditions de participation' }),
-    ).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Conditions' })).toBeTruthy()
   })
 })

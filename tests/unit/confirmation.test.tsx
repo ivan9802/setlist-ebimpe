@@ -152,7 +152,9 @@ describe('confirmation ouverte par l’adresse seule (DA §7.5)', () => {
   it('charge la set-list par son code', async () => {
     renderAt(`/merci/${FIXTURE_CODE}`)
     expect(screen.getByText('Chargement…')).toBeTruthy()
-    expect(await screen.findByText('La set-list de Fan_Test')).toBeTruthy()
+    expect(
+      within(await screen.findByRole('figure')).getByText('La set-list de Fan_Test'),
+    ).toBeTruthy()
     expect(rpc).toHaveBeenCalledWith(
       'get_public_playlist',
       { p_code: FIXTURE_CODE },
@@ -184,6 +186,8 @@ describe('confirmation ouverte par l’adresse seule (DA §7.5)', () => {
     renderAt(`/merci/${FIXTURE_CODE}`)
     expect(await screen.findByText('Impossible de charger ta set-list.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
-    expect(await screen.findByText('La set-list de Fan_Test')).toBeTruthy()
+    expect(
+      within(await screen.findByRole('figure')).getByText('La set-list de Fan_Test'),
+    ).toBeTruthy()
   })
 })

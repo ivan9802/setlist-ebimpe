@@ -14,10 +14,14 @@ export default defineConfig(({ mode }) => ({
   },
   server: {
     port: 5173,
-    proxy: {
-      // En local, les routes du Worker sont servies par `wrangler dev`.
-      '/api': 'http://localhost:8787',
-      '/t': 'http://localhost:8787',
-    },
+    // En local, les routes du Worker sont servies par `wrangler dev`. En mode maquette, il n'y a
+    // pas de Worker : /api/submit est simulé et /t/:code est servi par l'application.
+    proxy:
+      mode === 'mock'
+        ? {}
+        : {
+            '/api': 'http://localhost:8787',
+            '/t': 'http://localhost:8787',
+          },
   },
 }))

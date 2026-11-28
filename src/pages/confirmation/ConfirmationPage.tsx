@@ -8,8 +8,9 @@ import { IndependenceNote } from '../../components/layout/IndependenceNote.tsx'
 import { SetlistSheet } from '../../components/playlist/SetlistSheet.tsx'
 import { ShareBar } from '../../components/share/ShareBar.tsx'
 import { TicketStub } from '../../components/share/TicketStub.tsx'
+import { UnavailableSetlist } from '../../components/share/UnavailableSetlist.tsx'
 import { Banner } from '../../components/ui/Banner.tsx'
-import { Button, ButtonLink } from '../../components/ui/Button.tsx'
+import { Button } from '../../components/ui/Button.tsx'
 import { Skeleton } from '../../components/ui/Skeleton.tsx'
 import { useToast } from '../../components/ui/Toast.tsx'
 import { useCatalog } from '../../features/catalog/useCatalog.ts'
@@ -32,7 +33,7 @@ type Setlist = { nickname: string; tracks: CardTrack[]; guests: string[] }
 export function ConfirmationPage() {
   const { code } = useParams()
   const { state } = useLocation()
-  if (!isPublicCode(code)) return <Unavailable />
+  if (!isPublicCode(code)) return <UnavailableSetlist />
   const submitted = readSubmitted(state)
   return submitted ? <FromSubmission code={code} submitted={submitted} /> : <FromCode code={code} />
 }
@@ -60,7 +61,7 @@ function FromSubmission({ code, submitted }: { code: string; submitted: Submitte
 /** Arrivée par l'adresse seule : la set-list publique fait foi. */
 function FromCode({ code }: { code: string }) {
   const { data, error, reload } = usePublicPlaylist(code)
-  if (data === null) return <Unavailable />
+  if (data === null) return <UnavailableSetlist />
   if (data === undefined) return error ? <LoadError error={error} reload={reload} /> : <Loading />
   const setlist: Setlist = {
     nickname: data.nickname,
@@ -200,21 +201,6 @@ function LoadError({ error, reload }: { error: ApiError; reload: () => void }) {
       >
         {messageFor(error.code, 'load')}
       </Banner>
-    </div>
-  )
-}
-
-/** Code inconnu, mal formé ou set-list exclue (RG-PUB-02, maquette 07b). */
-function Unavailable() {
-  return (
-    <div className="gutter-x flex flex-col items-start gap-6 pt-10 pb-10">
-      <h1 className="font-display text-section leading-[0.87] font-black uppercase">
-        {t.confirmation.unavailable}
-      </h1>
-      <ButtonLink to="/composer/morceaux">{t.confirmation.compose}</ButtonLink>
-      <ButtonLink to="/resultats" variant="link">
-        {t.confirmation.results}
-      </ButtonLink>
     </div>
   )
 }

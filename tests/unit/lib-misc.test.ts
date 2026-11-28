@@ -32,8 +32,11 @@ describe('messages.fr (ADR-008)', () => {
       '',
     )
     expect(all).not.toMatch(/tracklist/i)
-    // « Programmation » n'apparaît que pour dire que ce n'en est pas une (RG-GST-05, DA §1.3).
-    expect(all.match(/programmation/gi) ?? []).toHaveLength(1)
+    // « Programmation » n'apparaît que pour dire que ce n'en est pas une (RG-GST-05, DA §1.3) :
+    // accueil (maquette 01) et onglet Guests des résultats (maquette 08b).
+    const mentions = all.match(/programmation/gi) ?? []
+    expect(mentions.length).toBeGreaterThan(0)
+    expect(all.match(/pas une annonce de programmation/gi) ?? []).toHaveLength(mentions.length)
     expect(t.home.castingNote).toBe('Des souhaits de fans, pas une annonce de programmation.')
   })
 })

@@ -105,11 +105,9 @@ export const t = {
   },
 
   notFound: {
-    title: 'Page introuvable',
-    text: "Cette page n'existe pas, ou plus.",
+    title: "Cette page n'est pas sur la set-list.",
+    text: "Le lien est peut-être incomplet. Repars de l'accueil ou va voir ce que réclament les ULTRA.",
   },
-
-  upcoming: 'Cet écran arrive bientôt.',
 
   home: {
     // Séquence 1 · Ouverture (maquette 01)
@@ -277,7 +275,68 @@ export const t = {
     restart: 'Recommencer une set-list',
     loadError: 'Impossible de charger ta set-list.',
     unavailable: "Cette set-list n'est plus disponible.",
+    /** Maquette 07b. */
+    unavailableText:
+      'Elle a été retirée par son auteur ou par la modération. Compose la tienne : il suffit de deux minutes.',
     compose: 'Composer ma set-list',
+  },
+
+  /** Bandeau hors connexion (maquette 11). */
+  offline: 'Hors connexion. Ta set-list reste gardée ici.',
+
+  /** Résultats, /resultats (maquettes 08, 08b et 11 ; UC-09 ; RG-RES-01 à 07). */
+  results: {
+    eyebrow: 'Résultats',
+    title: 'La tribune',
+    participations: (n: number) => plural(n, 'set-list', 'set-lists'),
+    trackSelections: (n: number) => plural(n, 'titre choisi', 'titres choisis'),
+    tabs: 'Classements',
+    tracksTab: 'Titres',
+    guestsTab: 'Guests',
+    tracksList: 'Titres les plus demandés',
+    guestsList: 'Guests les plus demandés',
+    line: (selections: string, percent: string) => `${selections} · ${percent}`,
+    lineSr: (selections: string, n: number, percent: string) =>
+      `${selections} ${plural(n, 'set-list', 'set-lists')}, ${percent}`,
+    updated: (time: string) => `Mis à jour à ${time}`,
+    refresh: 'Actualiser',
+    offline: (time: string) => `Hors connexion · mis à jour à ${time}`,
+    refreshFailed: (time: string) => `Actualisation impossible · mis à jour à ${time}`,
+    stale: 'Les derniers chiffres restent affichés.',
+    /** RG-RES-07. */
+    transparency:
+      "Ces classements reflètent les set-lists déposées ici, pas l'avis de tous les fans.",
+    openers: "Titres d'ouverture · top 5 en position 1",
+    openerSr: (title: string, count: string) => `${title}, ${count} fois en ouverture`,
+    byProject: 'Par projet',
+    projectSelections: (count: string, n: number) =>
+      `${count} ${plural(n, 'sélection', 'sélections')}`,
+    guestsNote:
+      'Pourcentage des set-lists qui ont choisi ce guest. Ce sont des souhaits de fans, pas une annonce de programmation.',
+    waitingTitle: 'Les premiers résultats arrivent bientôt.',
+    waitingText: (count: string, n: number) =>
+      `${count} ${plural(n, 'set-list déposée', 'set-lists déposées')}. Le classement s'affiche dès la 10e.`,
+    compose: 'Composer',
+    composeLong: 'Composer ma set-list',
+    share: 'Partager',
+    shareTitle: 'La tribune des ULTRA',
+    shareText: (url: string) => `Ce que les ULTRA réclament pour Ebimpé : ${url}`,
+    loadError: 'Impossible de charger les résultats.',
+  },
+
+  /** Set-list partagée, /t/:code (maquette 07, UC-10, RG-PUB-01). */
+  publicPlaylist: {
+    eyebrow: 'Set-list partagée',
+    title: (nickname: string) => `La set-list de ${nickname}`,
+    date: (date: string) => `Déposée le ${date}`,
+    /** RG-GST-05 : les guests sont des souhaits, jamais des participants annoncés. */
+    guestsNote: (nickname: string) =>
+      `Guests souhaités par ${nickname} : des souhaits de fan, pas une annonce.`,
+    compose: 'Composer ma set-list',
+    share: 'Partager',
+    shareText: (nickname: string, url: string) =>
+      `La set-list de ${nickname} pour HIMRA à Ebimpé. Compose la tienne : ${url}`,
+    loadError: 'Impossible de charger cette set-list.',
   },
 
   share: {

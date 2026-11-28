@@ -4,6 +4,31 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (front, phase 8 : page publique, résultats, pages légales)
+
+- Set-list partagée `/t/:code` conforme aux maquettes 07 et 07b (UC-10, RG-PUB-01 à 04) : « La set-list de {pseudo} », date de dépôt, feuille complète, guests présentés comme des souhaits (RG-GST-05), barre collante « Composer ma set-list » et « Partager » (partage natif, sinon copie du lien, compté par canal). Campagne close : « Voir les résultats ». Set-list exclue, inconnue ou code mal formé : « Cette set-list n'est plus disponible », avec les mêmes boutons que la confirmation.
+- Résultats `/resultats` conformes aux maquettes 08, 08b et 11 (UC-09, RG-RES-01 à 07) :
+  - tuiles « set-lists » et « titres choisis », onglets ARIA « Titres » et « Guests » (flèches, Début, Fin), gardés dans l'adresse (`?onglet=guests`) ;
+  - top 10 en barres, les 3 premiers mis en avant par la taille, barres proportionnelles au premier, chiffres écrits en clair ;
+  - titres d'ouverture (top 5 en position 1), classement par projet au-delà de 50 set-lists ;
+  - « Mis à jour à 21:42 » et « Actualiser » ; relecture toutes les 60 s tant que l'onglet est visible ; un rafraîchissement raté garde les derniers chiffres avec la mention « Hors connexion » ;
+  - sous 10 set-lists : « Les premiers résultats arrivent bientôt » avec le compteur ;
+  - phrase de transparence (RG-RES-07) et barre collante avec le compteur et « Composer » (« Partager » si la campagne est close).
+- Pages légales conformes aux maquettes 14, 15 et 16 : mentions légales, confidentialité, conditions. Les éléments que seul le porteur peut fournir (éditeur, directeur de la publication, adresses des hébergeurs, contact, date de mise à jour) restent en ambre. La version affichée est celle de la campagne (RG-JUR-02). Textes dans `lib/messages.legal.fr.ts`, chargés seulement avec ces pages.
+- 404 conforme à la maquette 12 ; bandeau « Hors connexion » (maquette 11) sur toutes les pages.
+- Carte de 11 à 20 titres alignée sur la maquette 18 : titre sur une ligne, 2 colonnes, corps réduit, sans halo.
+- Seconde vague des maquettes (page 2 de Figma) exportée dans `docs/maquettes/png/` (12 à 18).
+- `npm run dev:mock` sert `/t/:code` sans Worker.
+- Budgets : le contrôle mesure maintenant tout le chargement initial (script d'entrée et chunks préchargés) : 95,5 Ko sur 110 Ko ; résultats 3,0 Ko sur 15 Ko.
+- Tests : 18 tests unitaires de plus (245 au total) et 26 tests de bout en bout de plus (94 au total), dont axe sur la page publique, les résultats, les pages légales et la 404.
+
+### Décisions (front, phase 8, à valider)
+
+- La page hors ligne (maquette 13) et la carte story 1 080 × 1 920 (maquette 17) ne sont pas faites : elles arrivent avec la PWA (v1.1, D-7) et en priorité C.
+- « Résultats » est surligné dans l'en-tête quand on est sur la page (la maquette le laisse en gris).
+- Pourcentages arrondis à l'unité, comme sur les maquettes 08 et 08b (« 25 % »).
+- La maquette 08b ne montre pas les tuiles sur l'onglet Guests : elles restent affichées, au-dessus des deux onglets.
+
 ### Ajouté (front, phase 6 : confirmation, carte et partage)
 
 - Page `/merci/:code` conforme à la maquette 06 (DA §7.5, UC-07) :

@@ -1,24 +1,36 @@
 // Contrôle des budgets de taille (architecture §4.6, CA-NF-02). Le build échoue en cas de dépassement.
-// Le chunk results recevra son budget quand il existera (phase 8).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
 const ASSETS = join('dist', 'assets')
+const HTML = join('dist', 'index.html')
+
+/** Fichiers JS chargés par index.html : `<script src>` et `<link rel="modulepreload">`. */
+function initialScripts(): Set<string> {
+  if (!existsSync(HTML)) return new Set()
+  const html = readFileSync(HTML, 'utf8')
+  const names = [...html.matchAll(/\/assets\/([\w.-]+\.js)/g)].map((m) => m[1] ?? '')
+  return new Set(names.filter(Boolean))
+}
+const INITIAL_FILES = initialScripts()
+const INITIAL = { test: (name: string) => INITIAL_FILES.has(name) }
 const FONTS = join('dist', 'fonts')
 const KB = 1024
 
 type Budget = {
   label: string
   dir: string
-  match: RegExp
+  match: { test: (name: string) => boolean }
   maxKb: number
   /** Les fichiers déjà compressés (WOFF2) sont mesurés tels quels. */
   measure: 'gzip' | 'raw'
 }
 
 const BUDGETS: Budget[] = [
-  { label: 'entry (JS)', dir: ASSETS, match: /^index-.*\.js$/, maxKb: 110, measure: 'gzip' },
+  // Chargement initial : le script d'entrée ET les chunks qu'il précharge (modulepreload). Le
+  // découpage du bundler peut sortir du code partagé de l'entrée : il reste chargé d'emblée.
+  { label: 'chargement initial (JS)', dir: ASSETS, match: INITIAL, maxKb: 110, measure: 'gzip' },
   { label: 'styles (CSS)', dir: ASSETS, match: /^index-.*\.css$/, maxKb: 30, measure: 'gzip' },
   // Parcours de composition : étapes chargées à la demande, avec dnd-kit (architecture §4.6).
   {
@@ -35,6 +47,14 @@ const BUDGETS: Budget[] = [
     label: 'confirmation (JS)',
     dir: ASSETS,
     match: /^ConfirmationPage-.*\.js$/,
+    maxKb: 15,
+    measure: 'gzip',
+  },
+  // Résultats (architecture §4.6) : onglets, barres, sondage de 60 s.
+  {
+    label: 'résultats (JS)',
+    dir: ASSETS,
+    match: /^ResultsPage-.*\.js$/,
     maxKb: 15,
     measure: 'gzip',
   },
