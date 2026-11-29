@@ -1,11 +1,12 @@
-# Déploiement sur main (architecture §11.2). Ordre fixe : migrations, puis code, puis smoke test.
-# Sprint 0 : préproduction seulement. Le job de production est ajouté au sprint 3, derrière
-# l'environnement GitHub « production » (approbation manuelle requise).
+# Déploiement (architecture §11.2). Ordre fixe : migrations, puis code, puis smoke test.
+# develop → préproduction (hute-staging), là où se fait la recette (CONTRIBUTING.md).
+# main → production : job ajouté en phase 3, derrière l'environnement GitHub « production »
+# (approbation manuelle requise).
 name: Deploy
 
 on:
   push:
-    branches: [main]
+    branches: [develop]
 
 permissions:
   contents: read
