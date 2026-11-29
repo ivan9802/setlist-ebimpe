@@ -4,6 +4,19 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (exploitation : déploiement de production)
+
+- `deploy.yml` : job `Production`, lancé à chaque push sur `main`, derrière l'environnement GitHub `production` (approbation manuelle). Ordre fixe : migrations sur `hute-prod` (état et liste affichés avant), build, `wrangler deploy` du Worker `hute`, smoke test, puis rollback du Worker si le smoke test échoue (architecture §11.2 et §11.3).
+- Garde-fous : le job échoue si la configuration est incomplète, ou si la base des migrations, celle du bundle et celle du Worker ne sont pas le même projet.
+- Smoke test de production : la nouvelle version est bien servie par `/api/health`, `/` répond, `get_catalog` répond depuis la base.
+- Garde-fou supplémentaire : le job de production échoue si sa base est celle de la préproduction (lue dans `[env.staging.vars]` de `wrangler.toml`).
+- README : configuration attendue de l'environnement `production`.
+
+### Modifié (exploitation)
+
+- `wrangler.toml` : le Worker `hute` vise le projet `hute-prod` (`fqkbrbdgzqptydjsvygo`, eu-west-1), créé le 29/11. L'ancienne référence `siszqxlwaezhvgmdefpu` ne correspondait à aucun projet du compte.
+- `deploy.yml` : un groupe de concurrence par branche, au lieu d'un groupe unique, pour que la préproduction et la production ne s'attendent pas l'une l'autre. Le job de préproduction ne tourne plus que sur `develop`. Ses étapes sont inchangées.
+
 ### Ajouté (front, administration lot 4 : tableau de bord)
 
 - `/admin/tableau-de-bord` (maquette A2, UC-19, D-2), nouvelle page d'arrivée de l'admin et premier lien du menu. Tout vient de `admin_dashboard` :
