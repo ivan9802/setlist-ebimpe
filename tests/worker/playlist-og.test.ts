@@ -81,6 +81,14 @@ describe('GET /t/:code', () => {
     expect(res.headers.get('etag')).toBeNull()
   })
 
+  it('porte les en-têtes de sécurité même si la page statique ne les a pas', async () => {
+    const res = await get(`/t/${CODE}`)
+    const csp = res.headers.get('content-security-policy') ?? ''
+    expect(csp).toContain("frame-ancestors 'none'")
+    expect(csp).toContain(`connect-src 'self' ${SUPABASE}`)
+    expect(res.headers.get('x-frame-options')).toBe('DENY')
+  })
+
   it('lit la set-list avec get_public_playlist et la clé secrète', async () => {
     await get(`/t/${CODE}`)
     expect(dbCalls).toHaveLength(1)
