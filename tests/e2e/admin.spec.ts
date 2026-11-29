@@ -340,6 +340,70 @@ test.describe('catalogue et guests (maquettes A3 et A4)', () => {
   })
 })
 
+test.describe('journal et export (maquettes A8 et A9)', () => {
+  test('le journal montre les actions, filtrées par type', async ({ page }, info) => {
+    desktopOnly(info)
+    const fake = await mockAdmin(page)
+    await signIn(page)
+    await page
+      .getByRole('button', {
+        name: `Exclure la set-list ${String(fake.playlists[4]?.public_code)}`,
+      })
+      .click()
+    const dialog = page.getByRole('dialog', { name: 'Exclure cette set-list ?' })
+    await dialog.getByLabel('Pseudo injurieux').check()
+    await dialog.getByRole('button', { name: 'Exclure' }).click()
+    await expect(dialog).toBeHidden()
+
+    await page.getByRole('link', { name: 'Journal' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Journal' })).toBeVisible()
+    const table = page.getByRole('table', { name: 'Journal des actions' })
+    await expect(table.getByRole('row').nth(1)).toContainText('Exclusion')
+    await expect(table.getByRole('row').nth(1)).toContainText('Motif : Pseudo injurieux.')
+    await expect(table.getByRole('row')).toHaveCount(5)
+    await expectNoSeriousViolations(page)
+
+    await page.getByLabel('Action', { exact: true }).selectOption('moderation')
+    await expect(table.getByRole('row')).toHaveCount(2)
+    await expect(table.getByRole('row').nth(1)).toContainText(
+      '« djandjou » · contenu · Injure (nouchi)',
+    )
+  })
+
+  test('télécharge les set-lists et les classements en CSV', async ({ page }, info) => {
+    desktopOnly(info)
+    await mockAdmin(page)
+    await signIn(page)
+    await page.getByRole('link', { name: 'Export' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Export' })).toBeVisible()
+    await expectNoSeriousViolations(page)
+
+    const read = async (name: RegExp) => {
+      const [file] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', { name }).click(),
+      ])
+      const stream = await file.createReadStream()
+      const chunks: Buffer[] = []
+      for await (const chunk of stream) chunks.push(chunk as Buffer)
+      return { name: file.suggestedFilename(), text: Buffer.concat(chunks).toString('utf8') }
+    }
+    const valid = await read(/Télécharger le CSV : Set-lists/)
+    expect(valid.name).toMatch(/^hute-setlists-\d{4}-\d{2}-\d{2}\.csv$/)
+    expect(valid.text.startsWith('\uFEFFcode;pseudo;deposee_le;statut;')).toBe(true)
+    expect(valid.text).not.toContain(';exclue;')
+    await expect(page.getByText('119 set-lists exportées.')).toBeVisible()
+
+    await page.getByLabel('Inclure les set-lists exclues').check()
+    const all = await read(/Télécharger le CSV : Set-lists/)
+    expect(all.text).toContain(';exclue;automated;')
+
+    const rankings = await read(/Télécharger le CSV : Classements/)
+    expect(rankings.name).toMatch(/^hute-classements-/)
+    expect(rankings.text).toContain('titres;1;Éclaté;Album Fictif;')
+  })
+})
+
 test.describe('administration sur téléphone (règle sous 1 024 px)', () => {
   test('menu repliable, cartes, aucun défilement horizontal', async ({ page }, info) => {
     test.skip(info.project.name !== 'mobile-chrome', 'vérifié une fois, sur téléphone')
@@ -357,6 +421,8 @@ test.describe('administration sur téléphone (règle sous 1 024 px)', () => {
       '/admin/set-lists',
       '/admin/moderation',
       '/admin/campagne',
+      '/admin/journal',
+      '/admin/export',
     ]) {
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
