@@ -143,7 +143,7 @@ Dans `develop` (PR #10, qui regroupe #5, #6 et #7). Testé par l'équipe back, �
 | Contrôle « Workers Builds » rouge sur les PR et sur `develop`. Le Worker relié s'appelle désormais `hute`, comme dans `wrangler.toml`, et l'échec continue : la cause est à lire dans les journaux du build, sur le tableau de bord Cloudflare | Équipe (DevOps) | Ne bloque pas la fusion, mais un vrai échec de build passerait inaperçu |
 | Identité de l'éditeur, directeur de la publication, contact, date de mise à jour | Porteur | Mentions légales incomplètes (CA-NF-11) |
 | Catalogue, guests, date et lieu (« 26.12 · Stade d'Ebimpé ») confirmés | Porteur | Données fictives à l'écran |
-| Adresse définitive du site | Équipe | `sitemap.xml` et retrait du `noindex` à faire à l'ouverture (sprint 3.3) |
+| Adresse définitive du site | Équipe | Préparé : le jour de l'ouverture, renseigner la variable GitHub `VITE_INDEX_SITE_URL` de l'environnement `production` (adresse https définitive). Le build publie alors `sitemap.xml`, le cite dans `robots.txt` et retire le `noindex` (`shared/seo.ts`) |
 | Page hors ligne (maquette 13), carte story (maquette 17) | Front | Reportées à la v1.1 (D-7) et en priorité C |
 
 ## 8. Relancer la recette

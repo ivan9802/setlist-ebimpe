@@ -4,6 +4,15 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (référencement, prêt pour l'ouverture)
+
+- `shared/seo.ts` : `robots.txt` et `sitemap.xml` générés au build depuis une seule variable, `VITE_INDEX_SITE_URL` (sprint 3.3, recette §7).
+  - Vide, comme en préproduction et en production avant l'ouverture : rien ne change. `index.html` garde `noindex`, `robots.txt` ne cite pas de sitemap et `sitemap.xml` n'existe pas.
+  - Renseignée, le jour de l'ouverture : `sitemap.xml` liste les 5 pages publiques (accueil, résultats, 3 pages légales), `robots.txt` le cite et la balise `noindex` est retirée.
+  - Une valeur qui n'est pas une origine https fait échouer le build.
+- `public/robots.txt` remplacé par la version générée, avec les mêmes règles : parcours, confirmation, API et admin fermés ; `/t/:code` ouvert pour l'aperçu WhatsApp, toujours en `X-Robots-Tag: noindex`.
+- Job de production : `VITE_INDEX_SITE_URL` transmise au build. README et `.env.example` à jour.
+
 ### Corrigé (administration : exclusion impossible depuis l'écran admin)
 
 - Exclure, rétablir une set-list ou lancer un recalcul complet depuis l'écran admin échouait sur Supabase hébergé (« L'opération a échoué », constaté en préproduction le 29/11). Les requêtes de l'API chargent pg-safeupdate, qui refuse les `DELETE` sans `WHERE` ; `private.refresh_stats_full` vidait les tables de statistiques ainsi. Migration `20261129000300` : même fonction avec `where true`.
