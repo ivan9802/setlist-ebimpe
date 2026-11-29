@@ -3,9 +3,9 @@
 // les données passent par des hooks, §4.4) et coûte 18 Ko compressés de moins que le mode
 // « données » dans le chunk d'entrée (mesuré : 83,7 Ko contre 101,6 Ko). L'accueil et la 404 sont
 // dans le chunk initial.
-// Les routes de la v1.1 (/hors-ligne, /admin/*) arrivent après l'ouverture (D-7) : d'ici là,
-// elles tombent sur la 404.
-import { lazy } from 'react'
+// /admin/* (v1.1, D-7) est un chunk à part, avec supabase-js : le parcours fan n'en charge rien.
+// /hors-ligne arrive avec la PWA (v1.1) : d'ici là, l'adresse tombe sur la 404.
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { HomePage } from '../pages/home/HomePage.tsx'
 import { NotFoundPage } from '../pages/NotFoundPage.tsx'
@@ -49,6 +49,11 @@ const LegalPage = lazy(() =>
   import('../pages/legal/LegalPage.tsx').then((m) => ({ default: m.LegalPage })),
 )
 
+/** Administration (maquettes A1 à A7) : son propre chunk, hors des budgets publics. */
+const AdminApp = lazy(() =>
+  import('../pages/admin/AdminApp.tsx').then((m) => ({ default: m.AdminApp })),
+)
+
 export function AppRoutes() {
   return (
     <Routes>
@@ -62,6 +67,14 @@ export function AppRoutes() {
         <Route path="conditions" element={<LegalPage page="terms" />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
+      <Route
+        path="admin/*"
+        element={
+          <Suspense fallback={<div className="min-h-dvh bg-night" />}>
+            <AdminApp />
+          </Suspense>
+        }
+      />
       <Route path="composer" element={<ComposeLayout />}>
         <Route index element={<Navigate to="morceaux" replace />} />
         <Route path="morceaux" element={<TracksStep />} />

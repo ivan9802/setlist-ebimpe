@@ -6,6 +6,7 @@
 import { test as base, expect, type Page, type Request } from '@playwright/test'
 import type { SubmitRequest } from '../../shared/api-types.ts'
 import type { ApiErrorBody } from '../../shared/errors.ts'
+import { FakeSupabase } from '../fixtures/admin.ts'
 import { makeCatalog } from '../fixtures/catalog.ts'
 import { FIXTURE_CODE, publicPlaylist, statsFull } from '../fixtures/stats.ts'
 import { FAKE_TURNSTILE_SCRIPT } from '../fixtures/turnstile.ts'
@@ -93,6 +94,34 @@ export async function mockSubmit(
     })
   })
   return { bodies: () => requests.map((r) => r.postDataJSON() as SubmitRequest) }
+}
+
+/**
+ * Espace /admin : Auth et PostgREST servis par le faux Supabase (comptes et code TOTP dans
+ * tests/fixtures/admin.ts). Renvoie le faux, pour lire ou changer ses données pendant le test.
+ */
+export async function mockAdmin(page: Page, fake = new FakeSupabase()): Promise<FakeSupabase> {
+  await page.route(/\/__mock__\/(auth|rest)\/v1\//, async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const path = url.pathname.replace(/^\/__mock__/, '')
+    if (/^\/rest\/v1\/rpc\/(get_catalog|get_stats|get_public_playlist|increment_share)$/.test(path))
+      return route.fallback()
+    const raw = request.postData()
+    const reply = fake.handle({
+      method: request.method(),
+      path,
+      search: url.searchParams,
+      headers: await request.allHeaders(),
+      body: raw ? (JSON.parse(raw) as unknown) : null,
+    })
+    return route.fulfill({
+      status: reply.status,
+      headers: reply.headers ?? {},
+      ...(reply.body === undefined ? { body: '' } : { json: reply.body }),
+    })
+  })
+  return fake
 }
 
 /**
