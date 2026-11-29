@@ -2,7 +2,7 @@
 -- peut faire. Une migration qui ouvre une table ou une fonction sans mettre à jour ce test échoue.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(14);
 
 -- Tables
 select is(
@@ -88,6 +88,15 @@ select is(
    where has_schema_privilege(r, 'private', 'usage')),
   '{}'::text[],
   'schéma private inaccessible aux rôles de l''API'
+);
+select is(
+  (select coalesce(array_agg(distinct n.nspname || '.' || p.proname order by n.nspname || '.' || p.proname), '{}')
+   from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
+        regexp_split_to_table(regexp_replace(p.prosrc, '--[^\n]*', '', 'g'), ';') as stmt
+   where n.nspname in ('public', 'private') and p.prolang = (select oid from pg_language where lanname = 'plpgsql')
+     and stmt ~* '\m(delete\s+from|update)\s+(public|private)\.' and stmt !~* '\mwhere\M'),
+  '{}'::text[],
+  'aucun DELETE ni UPDATE sans WHERE dans les fonctions : pg-safeupdate les refuse via l''API'
 );
 select ok(
   not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace

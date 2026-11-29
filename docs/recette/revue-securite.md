@@ -34,6 +34,7 @@ des droits de chaque rôle. Une migration qui ouvre une table ou une fonction sa
 | Participation immuable, éléments déjà choisis non supprimables | OK | test 050 |
 | Toute écriture admin journalisée (`admin_actions`, origine `api` ou `sql`) | OK | tests 050, 070 |
 | Droits par défaut de Supabase sur les futurs objets retirés | Ajouté (migration `20261129000200`) | test 080 |
+| Aucun `DELETE` ni `UPDATE` sans `WHERE` dans les fonctions (pg-safeupdate les refuse via l'API) | Corrigé le 29/11 (migration `20261129000300`), après l'échec des exclusions en préproduction | tests 080, 090 |
 
 ## 3. Front admin, Worker et bundle (vérifié)
 
