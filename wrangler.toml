@@ -32,5 +32,5 @@ preview_urls = true
 
 [env.staging.vars]
 APP_VERSION = "staging"
-SUPABASE_URL = "https://siszqxlwaezhvgmdefpu.supabase.co"
+SUPABASE_URL = "https://cbuqrkrrgmjwaclowjky.supabase.co"
 ALLOWED_ORIGINS = ""
