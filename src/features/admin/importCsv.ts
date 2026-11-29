@@ -28,30 +28,73 @@ export type ParsedCsv = {
   rows: ImportRow[]
   /** En-têtes lus, dans l'ordre du fichier. */
   headers: string[]
+  /**
+   * Fichier mal formé (guillemet non fermé ou mal placé) : papaparse a deviné la suite et les
+   * lignes ne sont pas fiables. Rien n'est envoyé à la base, l'aperçu affiche ce message.
+   */
+  malformed: Malformed | null
 }
+
+export type Malformed = {
+  /** Ligne du fichier où commence le problème. */
+  line: number
+  /** `unclosed` : guillemet ouvert jamais refermé ; `misplaced` : texte collé après un guillemet. */
+  issue: 'unclosed' | 'misplaced'
+}
+
+const BREAK = /\r\n|\r|\n/g
+
+/** Nombre de retours à la ligne d'un texte, quelle que soit leur forme (Windows, Unix, Mac). */
+const breaks = (text: string) => text.match(BREAK)?.length ?? 0
 
 /**
  * Lit le CSV. Une ligne entièrement vide est ignorée, mais les numéros de ligne restent ceux du
- * fichier (en-tête en ligne 1), pour que les erreurs renvoyées par la base pointent au bon endroit.
+ * fichier ouvert dans un éditeur (en-tête en ligne 1), pour que les erreurs renvoyées par la base
+ * pointent au bon endroit, même quand une cellule entre guillemets contient des retours à la ligne.
  */
 export function parseCatalogCsv(text: string): ParsedCsv {
-  const result = Papa.parse<Record<string, string>>(text.replace(/^\uFEFF/, ''), {
+  const source = text.replace(/^\uFEFF/, '')
+  let headerBreaks = 0
+  const result = Papa.parse<Record<string, string | string[]>>(source, {
     header: true,
     skipEmptyLines: false,
-    transformHeader: (header) => header.trim(),
+    transformHeader: (header) => {
+      headerBreaks += breaks(header)
+      return header.trim()
+    },
   })
   const rows: ImportRow[] = []
-  result.data.forEach((raw, i) => {
+  // Un enregistrement occupe une ligne, plus une par retour à la ligne dans ses cellules.
+  let line = 2 + headerBreaks
+  for (const raw of result.data) {
+    const start = line
     const row: Record<string, string> = {}
     for (const [key, value] of Object.entries(raw)) {
-      // Cellules en trop sur une ligne : papaparse les range sous __parsed_extra.
-      if (key === '__parsed_extra' || typeof value !== 'string') continue
+      // Cellules en trop sur une ligne : papaparse les range sous __parsed_extra. Elles ne sont
+      // pas envoyées, mais leurs retours à la ligne comptent.
+      if (key === '__parsed_extra' && Array.isArray(value)) {
+        for (const extra of value) line += breaks(extra)
+        continue
+      }
+      if (typeof value !== 'string') continue
+      line += breaks(value)
       row[key] = value
     }
-    if (Object.values(row).every((v) => v.trim() === '')) return
-    rows.push({ ...row, _line: i + 2 } as ImportRow)
-  })
-  return { rows, headers: result.meta.fields ?? [] }
+    line += 1
+    if (Object.values(row).every((v) => v.trim() === '')) continue
+    rows.push({ ...row, _line: start } as ImportRow)
+  }
+  // Seules les erreurs de guillemets rendent la lecture douteuse. Les cellules en trop ou en
+  // moins (FieldMismatch) et le séparateur non détecté sont laissés à la base, qui les signale
+  // ligne par ligne.
+  const quotes = result.errors.find((e) => e.type === 'Quotes')
+  const malformed: Malformed | null = quotes
+    ? {
+        line: 1 + breaks(source.slice(0, quotes.index ?? 0)),
+        issue: quotes.code === 'MissingQuotes' ? 'unclosed' : 'misplaced',
+      }
+    : null
+  return { rows, headers: result.meta.fields ?? [], malformed }
 }
 
 export function importCatalog(

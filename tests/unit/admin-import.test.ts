@@ -24,6 +24,58 @@ describe('lecture du CSV', () => {
     expect(rows[0]).toMatchObject({ projet: 'Album Fictif', titre: 'Éclaté', featuring: 'Gazo' })
   })
 
+  it('numéros de ligne justes quand une cellule entre guillemets contient des retours à la ligne', () => {
+    const csv = [
+      HEADER,
+      // Lignes 2 à 4 : le featuring tient sur trois lignes physiques.
+      ',,,Premier,solo,"Invité A\r\nInvité B\nInvité C",,,,,',
+      // Ligne 5.
+      ',,,Deuxième,solo,,,,,,',
+      // Ligne 6 vide, ignorée.
+      '',
+      // Lignes 7 et 8 : retour à la ligne dans une cellule en trop.
+      ',,,Troisième,solo,,,,,,,"en\ntrop"',
+      // Ligne 9.
+      ',,,Quatrième,solo,,,,,,',
+    ].join('\r\n')
+    const { rows, malformed } = parseCatalogCsv(csv)
+    expect(malformed).toBeNull()
+    expect(rows.map((r) => [r.titre, r._line])).toEqual([
+      ['Premier', 2],
+      ['Deuxième', 5],
+      ['Troisième', 7],
+      ['Quatrième', 9],
+    ])
+    expect(rows[0]?.featuring).toBe('Invité A\r\nInvité B\nInvité C')
+  })
+
+  it('en-tête sur deux lignes : la première ligne de données suit', () => {
+    const csv = '"titre\n",type_titre\nPremier,solo\nDeuxième,solo\n'
+    expect(parseCatalogCsv(csv).rows.map((r) => r._line)).toEqual([3, 4])
+  })
+
+  it('guillemet non fermé : fichier mal formé, ligne où il s’ouvre', () => {
+    const csv = [
+      HEADER,
+      ',,,Premier,solo,,,,,,',
+      ',,,"Deuxième,solo,,,,,,',
+      ',,,Troisième,solo,,,,,,',
+    ].join('\n')
+    expect(parseCatalogCsv(csv).malformed).toEqual({ line: 3, issue: 'unclosed' })
+  })
+
+  it('texte collé après un guillemet fermant : fichier mal formé', () => {
+    const csv = [HEADER, ',,,"Premier" bis,solo,,,,,,'].join('\n')
+    expect(parseCatalogCsv(csv).malformed).toEqual({ line: 2, issue: 'misplaced' })
+  })
+
+  it('cellules en trop ou en moins : pas « mal formé », la base les signale', () => {
+    const csv = [HEADER, ',,,Court,solo', ',,,Long,solo,,,,,,,,'].join('\n')
+    const { rows, malformed } = parseCatalogCsv(csv)
+    expect(malformed).toBeNull()
+    expect(rows.map((r) => r._line)).toEqual([2, 3])
+  })
+
   it('détecte le point-virgule (CSV enregistré par Excel en français)', () => {
     const { rows } = parseCatalogCsv(`${IMPORT_COLUMNS.join(';')}\n;;;Titre;solo;;;;;;\n`)
     expect(rows[0]?.titre).toBe('Titre')
