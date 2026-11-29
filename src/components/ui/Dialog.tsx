@@ -15,6 +15,10 @@ type Props = {
   footer: ReactNode
   /** Élément qui reçoit le focus à l'ouverture. */
   initialFocus?: RefObject<HTMLElement | null>
+  /** Panneau collé à droite, sur toute la hauteur (maquette A3) ; sinon dialogue centré. */
+  side?: boolean
+  /** Bouton de fermeture « × » en haut à droite. */
+  closeLabel?: string
   className?: string
 }
 
@@ -26,6 +30,8 @@ export function Dialog({
   children,
   footer,
   initialFocus,
+  side = false,
+  closeLabel,
   className,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -61,22 +67,44 @@ export function Dialog({
       aria-labelledby={titleId}
       aria-describedby={subtitle ? subtitleId : undefined}
       className={cx(
-        'm-auto w-full max-w-[37.5rem] rounded-paper bg-stage p-8 text-paper backdrop:bg-night/75',
+        side
+          ? 'my-0 mr-0 ml-auto h-dvh max-h-none w-full max-w-[27.5rem] overflow-y-auto bg-stage p-7 text-paper backdrop:bg-night/75'
+          : 'm-auto w-full max-w-[37.5rem] rounded-paper bg-stage p-8 text-paper backdrop:bg-night/75',
         'max-lg:h-dvh max-lg:max-h-none max-lg:max-w-none max-lg:rounded-none max-lg:p-6',
         'flex-col open:flex',
         className,
       )}
     >
-      <h2 id={titleId} className="font-display text-[2.5rem] leading-none font-black uppercase">
-        {title}
-      </h2>
+      <div className="flex items-start justify-between gap-4">
+        <h2
+          id={titleId}
+          className={cx(
+            'font-display leading-none font-black uppercase',
+            side ? 'text-[2rem]' : 'text-[2.5rem]',
+          )}
+        >
+          {title}
+        </h2>
+        {closeLabel && (
+          <button
+            type="button"
+            onClick={() => dialog.current?.close()}
+            className="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center text-[1.5rem] leading-none"
+          >
+            <span aria-hidden="true">×</span>
+            <span className="sr-only">{closeLabel}</span>
+          </button>
+        )}
+      </div>
       {subtitle && (
         <p id={subtitleId} className="mt-3 text-[0.875rem] text-muted">
           {subtitle}
         </p>
       )}
       <div className="mt-6 flex-1">{children}</div>
-      <div className="mt-8 flex flex-wrap justify-end gap-3">{footer}</div>
+      <div className={cx('mt-8 flex flex-wrap gap-3', side ? 'justify-start' : 'justify-end')}>
+        {footer}
+      </div>
     </dialog>
   )
 }

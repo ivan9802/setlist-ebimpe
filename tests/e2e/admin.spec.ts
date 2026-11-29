@@ -1,4 +1,4 @@
-// Administration, lot 1 de la v1.1 (maquettes A1, A1b, A7) sur le faux Supabase de
+// Administration, lot 1 de la v1.1 (maquettes A1, A1b, A5, A5b, A6, A7) sur le faux Supabase de
 // tests/fixtures/admin.ts. Vérifié sur ordinateur, comme l'outil est pensé (1 440 px), et une fois
 // sur téléphone pour la règle « sous 1 024 px ».
 import AxeBuilder from '@axe-core/playwright'
@@ -40,7 +40,7 @@ async function signIn(page: Page, email = ADMIN_EMAIL) {
 }
 
 test.describe('connexion (maquettes A1 et A1b)', () => {
-  test('mauvais mot de passe, puis code faux, puis accès à la campagne', async ({ page }, info) => {
+  test('mauvais mot de passe, puis code faux, puis accès aux set-lists', async ({ page }, info) => {
     desktopOnly(info)
     await mockAdmin(page)
     await page.goto('/admin')
@@ -70,13 +70,13 @@ test.describe('connexion (maquettes A1 et A1b)', () => {
     await typeCode(page, TOTP_CODE)
     await expect(page.getByLabel('Chiffre 6 sur 6')).toHaveValue('6')
     await page.getByRole('button', { name: 'Vérifier le code' }).click()
-    await expect(page).toHaveURL(/\/admin\/campagne$/)
-    await expect(page.getByRole('heading', { level: 1, name: 'Campagne' })).toBeVisible()
+    await expect(page).toHaveURL(/\/admin\/set-lists$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Set-lists' })).toBeVisible()
     await expect(page.getByText('Campagne ouverte')).toBeVisible()
 
     // La session survit au rechargement ; « Se déconnecter » ramène à la connexion.
     await page.reload()
-    await expect(page.getByRole('heading', { level: 1, name: 'Campagne' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Set-lists' })).toBeVisible()
     await page.getByRole('button', { name: 'Se déconnecter' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Espace admin' })).toBeVisible()
   })
@@ -87,7 +87,7 @@ test.describe('connexion (maquettes A1 et A1b)', () => {
     desktopOnly(info)
     await mockAdmin(page)
     await signIn(page, NEW_ADMIN_EMAIL)
-    await expect(page.getByRole('heading', { level: 1, name: 'Campagne' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Set-lists' })).toBeVisible()
   })
 
   test('le QR code et la clé sont proposés avant le premier code', async ({ page }, info) => {
@@ -111,11 +111,121 @@ test.describe('connexion (maquettes A1 et A1b)', () => {
   })
 })
 
+test.describe('set-lists (maquettes A5 et A5b)', () => {
+  test('chercher, voir, exclure avec un motif, puis rétablir', async ({ page }, info) => {
+    desktopOnly(info)
+    const fake = await mockAdmin(page)
+    await signIn(page)
+    const table = page.getByRole('table', { name: 'Set-lists déposées' })
+    // Par défaut, les dernières 24 h (maquette A5) ; puis toute la campagne, page par page.
+    await expect(page.getByText('1–39 sur 39')).toBeVisible()
+    await expectNoSeriousViolations(page)
+    await page.getByLabel('Période').selectOption('all')
+    await expect(page.getByText('1–50 sur 120')).toBeVisible()
+    await expect(table.getByRole('row')).toHaveCount(51)
+    await page.getByRole('button', { name: 'Suivant' }).click()
+    await expect(page.getByText('51–100 sur 120')).toBeVisible()
+
+    await page.getByRole('searchbox', { name: /Pseudo ou code/ }).fill('spam')
+    await expect(table.getByRole('row')).toHaveCount(3)
+
+    const valid = fake.playlists.find((p) => p.nickname === 'SPAM_9911')
+    const code = String(valid?.public_code)
+    await page.getByRole('button', { name: `Voir la set-list ${code}` }).click()
+    const detail = page.getByRole('dialog', { name: 'La set-list de SPAM_9911' })
+    await expect(detail.getByRole('listitem')).toHaveCount(25)
+    await detail.getByRole('button', { name: 'Fermer' }).click()
+    await expect(detail).toBeHidden()
+
+    await page.getByRole('button', { name: `Exclure la set-list ${code}` }).click()
+    const dialog = page.getByRole('dialog', { name: 'Exclure cette set-list ?' })
+    await expect(dialog.getByRole('button', { name: 'Annuler' })).toBeFocused()
+    await expectNoSeriousViolations(page)
+    await dialog.getByRole('button', { name: 'Exclure' }).click()
+    await expect(dialog.getByRole('alert')).toHaveText('Choisis un motif.')
+    await dialog.getByLabel('Soumission automatisée').check()
+    await dialog.getByLabel('Commentaire (facultatif)').fill('Rafale de 40 dépôts.')
+    await dialog.getByRole('button', { name: 'Exclure' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(page.getByText(`Set-list ${code} exclue.`)).toBeVisible()
+    expect(valid).toMatchObject({
+      status: 'excluded',
+      excluded_reason: 'automated',
+      excluded_comment: 'Rafale de 40 dépôts.',
+    })
+
+    await page.getByRole('button', { name: `Rétablir la set-list ${code}` }).click()
+    await page
+      .getByRole('dialog', { name: 'Rétablir cette set-list ?' })
+      .getByRole('button', { name: 'Rétablir' })
+      .click()
+    await expect(page.getByText(`Set-list ${code} rétablie.`)).toBeVisible()
+    expect(valid?.status).toBe('valid')
+  })
+
+  test('Échap ferme le dialogue sans rien exclure', async ({ page }, info) => {
+    desktopOnly(info)
+    const fake = await mockAdmin(page)
+    await signIn(page)
+    const first = fake.playlists[0]
+    await page
+      .getByRole('button', { name: `Exclure la set-list ${String(first?.public_code)}` })
+      .click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
+    expect(first?.status).toBe('valid')
+  })
+})
+
+test.describe('modération (maquette A6)', () => {
+  test('tester un terme sur les derniers pseudos, l’ajouter, puis le retirer', async ({
+    page,
+  }, info) => {
+    desktopOnly(info)
+    const fake = await mockAdmin(page)
+    await signIn(page)
+    await page.getByRole('link', { name: 'Modération' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Modération' })).toBeVisible()
+    await expectNoSeriousViolations(page)
+
+    await page.getByLabel('Terme', { exact: true }).fill('Admin')
+    await page.getByLabel('Contenu dans le pseudo').check()
+    await page.getByRole('button', { name: 'Tester' }).click()
+    await expect(page.getByText('Ce terme bloquerait 2 pseudos :')).toBeVisible()
+    await expect(page.getByText('Badminton_Fan, Admin225')).toBeVisible()
+
+    // « admin » existe déjà (mot entier) : la base refuse le doublon.
+    await page.getByRole('button', { name: 'Ajouter le terme' }).click()
+    await expect(page.getByText('Cet élément existe déjà.')).toBeVisible()
+
+    await page.getByLabel('Terme', { exact: true }).fill('spam')
+    await page.getByRole('button', { name: 'Tester' }).click()
+    await expect(page.getByText('Ce terme bloquerait 2 pseudos :')).toBeVisible()
+    await page.getByLabel('Catégorie', { exact: true }).selectOption('usurpation')
+    await page.getByRole('button', { name: 'Ajouter le terme' }).click()
+    await expect(page.getByText('Terme « spam » ajouté.')).toBeVisible()
+    expect(fake.terms[0]).toMatchObject({
+      term: 'spam',
+      match_mode: 'substring',
+      category: 'usurpation',
+    })
+
+    const list = page.getByRole('table', { name: 'Termes interdits' })
+    await page.getByRole('searchbox', { name: 'Chercher un terme' }).fill('spam')
+    await expect(list.getByRole('row')).toHaveCount(2)
+    await page.getByRole('button', { name: 'Retirer le terme « spam »' }).click()
+    await expect(page.getByText('Terme « spam » retiré.')).toBeVisible()
+    await expect(page.getByText('Aucun terme ne correspond.')).toBeVisible()
+  })
+})
+
 test.describe('campagne (maquette A7)', () => {
   test('paramètres validés, puis clôture et réouverture', async ({ page }, info) => {
     desktopOnly(info)
     const fake = await mockAdmin(page)
     await signIn(page)
+    await page.getByRole('link', { name: 'Campagne' }).click()
     await expect(page.getByRole('heading', { level: 2, name: 'Ouverte' })).toBeVisible()
     await expectNoSeriousViolations(page)
 
@@ -145,19 +255,175 @@ test.describe('campagne (maquette A7)', () => {
   })
 })
 
+test.describe('catalogue et guests (maquettes A3 et A4)', () => {
+  test('filtrer, modifier un titre, en ajouter un, voir les projets', async ({ page }, info) => {
+    desktopOnly(info)
+    const fake = await mockAdmin(page)
+    await signIn(page)
+    await page.getByRole('link', { name: 'Catalogue' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Catalogue' })).toBeVisible()
+    const table = page.getByRole('table', { name: 'Morceaux du catalogue' })
+    await expect(table.getByRole('row')).toHaveCount(26)
+    await expectNoSeriousViolations(page)
+
+    await page.getByLabel('Type', { exact: true }).selectOption('freestyle')
+    await expect(table.getByRole('row')).toHaveCount(3)
+    await page.getByLabel('Type', { exact: true }).selectOption('all')
+
+    await page.getByRole('button', { name: 'Modifier « Gaffer au sol »' }).click()
+    const panel = page.getByRole('dialog', { name: 'Modifier le titre' })
+    await expect(panel.getByLabel('Titre *')).toBeFocused()
+    await expect(panel.getByText(/il ne peut pas être supprimé/)).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Supprimer' })).toHaveCount(0)
+    await expectNoSeriousViolations(page)
+    await panel
+      .getByLabel('Artistes invités (facultatif)')
+      .fill('Artiste Test Alpha, Artiste Test Bêta')
+    await panel.getByLabel('Année').fill('1980')
+    await panel.getByRole('button', { name: 'Enregistrer' }).click()
+    await expect(panel.getByText('Année entre 1990 et 2100.')).toBeVisible()
+    await panel.getByLabel('Année').fill('2026')
+    await panel.getByRole('switch', { name: 'Actif' }).setChecked(false, { force: true })
+    await panel.getByRole('button', { name: 'Enregistrer' }).click()
+    await expect(panel).toBeHidden()
+    await expect(page.getByText('« Gaffer au sol » enregistré.')).toBeVisible()
+    expect(fake.tracks.find((tr) => tr.id === 3)).toMatchObject({
+      featured_artists: 'Artiste Test Alpha, Artiste Test Bêta',
+      release_year: 2026,
+      is_active: false,
+    })
+
+    await page.getByRole('button', { name: 'Ajouter un titre' }).click()
+    const add = page.getByRole('dialog', { name: 'Ajouter un titre' })
+    await add.getByLabel('Titre *').fill('Inédit 2026')
+    await add.getByLabel('Projet').selectOption({ label: 'Single Test' })
+    await add.getByRole('button', { name: 'Enregistrer' }).click()
+    await expect(page.getByText('« Inédit 2026 » enregistré.')).toBeVisible()
+    expect(fake.tracks.at(-1)).toMatchObject({ title: 'Inédit 2026', project_id: 3 })
+    await expect(table.getByRole('row')).toHaveCount(27)
+
+    await page.getByRole('tab', { name: 'Projets (3)' }).click()
+    await expect(page.getByRole('table', { name: 'Projets' }).getByRole('row')).toHaveCount(4)
+  })
+
+  test('réordonner, ajouter et modifier un guest', async ({ page }, info) => {
+    desktopOnly(info)
+    const fake = await mockAdmin(page)
+    await signIn(page)
+    await page.getByRole('link', { name: 'Guests' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Guests' })).toBeVisible()
+    const table = page.getByRole('table', { name: 'Guests proposés aux fans' })
+    await expect(table.getByRole('row')).toHaveCount(9)
+    await expectNoSeriousViolations(page)
+
+    await page.getByRole('button', { name: 'Monter Artiste Test Gamma' }).click()
+    await expect(table.getByRole('row').nth(2)).toContainText('Artiste Test Gamma')
+    expect(fake.guests.find((g) => g.id === 3)?.display_order).toBe(2)
+
+    await page.getByRole('button', { name: 'Ajouter un guest' }).click()
+    const add = page.getByRole('dialog', { name: 'Ajouter un guest' })
+    await add.getByLabel('Artiste *').fill('Artiste Test Iota')
+    await add.getByLabel('Portrait (URL https, seulement s’il est autorisé)').fill('http://x')
+    await add.getByRole('button', { name: 'Enregistrer' }).click()
+    await expect(add.getByText('Adresse en https:// attendue.')).toBeVisible()
+    await add.getByLabel('Portrait (URL https, seulement s’il est autorisé)').fill('')
+    await add.getByRole('button', { name: 'Enregistrer' }).click()
+    await expect(page.getByText('« Artiste Test Iota » enregistré.')).toBeVisible()
+    expect(fake.guests.at(-1)).toMatchObject({ artist_name: 'Artiste Test Iota', display_order: 9 })
+
+    await page.getByRole('button', { name: 'Modifier Artiste Test Alpha' }).click()
+    const edit = page.getByRole('dialog', { name: 'Modifier le guest' })
+    await expect(edit.getByText(/Choisi dans .* il ne peut pas être supprimé/)).toBeVisible()
+    await expect(edit.getByRole('button', { name: 'Supprimer' })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(edit).toBeHidden()
+  })
+})
+
+test.describe('journal et export (maquettes A8 et A9)', () => {
+  test('le journal montre les actions, filtrées par type', async ({ page }, info) => {
+    desktopOnly(info)
+    const fake = await mockAdmin(page)
+    await signIn(page)
+    await page
+      .getByRole('button', {
+        name: `Exclure la set-list ${String(fake.playlists[4]?.public_code)}`,
+      })
+      .click()
+    const dialog = page.getByRole('dialog', { name: 'Exclure cette set-list ?' })
+    await dialog.getByLabel('Pseudo injurieux').check()
+    await dialog.getByRole('button', { name: 'Exclure' }).click()
+    await expect(dialog).toBeHidden()
+
+    await page.getByRole('link', { name: 'Journal' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Journal' })).toBeVisible()
+    const table = page.getByRole('table', { name: 'Journal des actions' })
+    await expect(table.getByRole('row').nth(1)).toContainText('Exclusion')
+    await expect(table.getByRole('row').nth(1)).toContainText('Motif : Pseudo injurieux.')
+    await expect(table.getByRole('row')).toHaveCount(5)
+    await expectNoSeriousViolations(page)
+
+    await page.getByLabel('Action', { exact: true }).selectOption('moderation')
+    await expect(table.getByRole('row')).toHaveCount(2)
+    await expect(table.getByRole('row').nth(1)).toContainText(
+      '« djandjou » · contenu · Injure (nouchi)',
+    )
+  })
+
+  test('télécharge les set-lists et les classements en CSV', async ({ page }, info) => {
+    desktopOnly(info)
+    await mockAdmin(page)
+    await signIn(page)
+    await page.getByRole('link', { name: 'Export' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Export' })).toBeVisible()
+    await expectNoSeriousViolations(page)
+
+    const read = async (name: RegExp) => {
+      const [file] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', { name }).click(),
+      ])
+      const stream = await file.createReadStream()
+      const chunks: Buffer[] = []
+      for await (const chunk of stream) chunks.push(chunk as Buffer)
+      return { name: file.suggestedFilename(), text: Buffer.concat(chunks).toString('utf8') }
+    }
+    const valid = await read(/Télécharger le CSV : Set-lists/)
+    expect(valid.name).toMatch(/^hute-setlists-\d{4}-\d{2}-\d{2}\.csv$/)
+    expect(valid.text.startsWith('\uFEFFcode;pseudo;deposee_le;statut;')).toBe(true)
+    expect(valid.text).not.toContain(';exclue;')
+    await expect(page.getByText('119 set-lists exportées.')).toBeVisible()
+
+    await page.getByLabel('Inclure les set-lists exclues').check()
+    const all = await read(/Télécharger le CSV : Set-lists/)
+    expect(all.text).toContain(';exclue;automated;')
+
+    const rankings = await read(/Télécharger le CSV : Classements/)
+    expect(rankings.name).toMatch(/^hute-classements-/)
+    expect(rankings.text).toContain('titres;1;Éclaté;Album Fictif;')
+  })
+})
+
 test.describe('administration sur téléphone (règle sous 1 024 px)', () => {
   test('menu repliable, cartes, aucun défilement horizontal', async ({ page }, info) => {
     test.skip(info.project.name !== 'mobile-chrome', 'vérifié une fois, sur téléphone')
     await mockAdmin(page)
     await signIn(page)
-    await expect(page.getByRole('heading', { level: 1, name: 'Campagne' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Set-lists' })).toBeVisible()
     const nav = page.getByRole('navigation', { name: 'Administration' })
     await expect(nav).toBeHidden()
     await page.getByRole('button', { name: 'Administration' }).click()
-    await nav.getByRole('link', { name: 'Campagne' }).click()
-    await expect(nav).toBeHidden()
-    await expect(page.getByRole('heading', { level: 1, name: 'Campagne' })).toBeVisible()
-    for (const path of ['/admin/campagne']) {
+    await nav.getByRole('link', { name: 'Modération' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Modération' })).toBeVisible()
+    for (const path of [
+      '/admin/catalogue',
+      '/admin/guests',
+      '/admin/set-lists',
+      '/admin/moderation',
+      '/admin/campagne',
+      '/admin/journal',
+      '/admin/export',
+    ]) {
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       const overflow = await page.evaluate(
