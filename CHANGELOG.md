@@ -77,6 +77,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
   - animations réduites (CA-NF-10) ;
   - stabilité de la mise en page, CLS (CA-NF-01).
 - `public/robots.txt` (sprint 3.3). `/t/` reste lisible par le robot d'aperçu de WhatsApp. Le sitemap et le retrait du `noindex` attendent l'adresse définitive.
+- Cahier de recette mis à jour après l'intégration du back dans `develop` (29/11) :
+  - recette rejouée sur `develop` (front et back réunis) : `npm run ci` vert (296 tests) et 115 tests de bout en bout verts ;
+  - critères qui relèvent du serveur reliés aux tests SQL et du Worker ;
+  - ce qui manque avant l'ouverture : livré par le back d'un côté, reste à faire de l'autre (préproduction, image d'aperçu, CSP, build Cloudflare).
 
 ### Corrigé (front, phase 9)
 

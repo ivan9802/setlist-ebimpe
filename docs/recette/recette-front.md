@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Date** | 28 novembre 2026 |
+| **Date** | 28 novembre 2026, mis à jour le 29 novembre 2026 (intégration du back) |
 | **Périmètre** | Interface publique : accueil, composition (Morceaux, Guests, Récap), confirmation et carte, page partagée, résultats, pages légales, 404 |
-| **Données** | Fictives (`npm run build:mock`) : le Worker `/api/submit` et les fonctions SQL ne sont pas encore branchés |
+| **Données** | Fictives (`npm run build:mock`). Depuis le 29/11, le Worker (`/api/submit`, `/t/:code`) et les fonctions SQL sont dans `develop`, mais ne tournent pas encore avec une vraie base : la préproduction n'est pas déployée |
 | **Référence** | Critères d'acceptation du cadrage (§11.1 et §11.2) |
 | **Auteur** | Adomon Roch N'CHO (front), avec Claude Code |
 
@@ -15,11 +15,12 @@
 - **Performance (Lighthouse mobile) :** 96 à 99 ; LCP de 2,0 à 2,5 s ; CLS de 0 à 0,06 ; 171 à 180 Ko transférés.
 - **Accessibilité :** 100 sur Lighthouse et aucune violation axe sérieuse sur tous les écrans du fan ; parcours complet au clavier seul vérifié.
 - **Sécurité :** 0 secret dans le bundle, 0 vulnérabilité dans les dépendances de production.
-- **Bloquants avant l'ouverture :** côté back (envoi, aperçu WhatsApp, CSP), côté porteur (identité de l'éditeur), et tests sur appareils réels (§5 et §6).
+- **Intégration du back (29/11) :** `develop` réunit le front et le back (PR #9 à #12). Sur cette version : `npm run ci` vert (296 tests unitaires, dont ceux du Worker et la cohérence entre SQL et `shared/`) et 115 tests de bout en bout verts sur le build servi par le Worker. Le contrat est conforme : mêmes règles de validation, mêmes codes d'erreur, `featuredArtists` renvoyé.
+- **Bloquants avant l'ouverture :** une préproduction déployée avec une vraie base, pour rejouer la recette avec le vrai serveur ; côté porteur, l'identité de l'éditeur et le catalogue ; les tests sur appareils réels (§5 et §6). Détail au §7.
 
 ## 2. Critères fonctionnels (cadrage §11.1)
 
-Légende : **Auto** = vérifié par un test automatique ; **Manuel** = à vérifier sur appareil ; **Back** = relève du Worker ou de la base ; **Admin** = interface d'administration (v1.1).
+Légende : **Auto** = vérifié par un test automatique ; **Manuel** = à vérifier sur appareil ; **Back** = relève du Worker ou de la base, testé par l'équipe back (tests SQL pgTAP dans `supabase/tests/`, tests du Worker dans `tests/worker/`) et à rejouer en préproduction ; **Admin** = interface d'administration (v1.1).
 
 | Critère | Statut | Preuve |
 |---|---|---|
@@ -29,17 +30,17 @@ Légende : **Auto** = vérifié par un test automatique ; **Manuel** = à vérif
 | CA-04 Impossible de continuer avec une set-list vide | Auto | `tests/e2e/tracks.spec.ts`, `tests/unit/recap-step.test.tsx` |
 | CA-05 Ordre réordonné au clavier = ordre déposé | Auto | `tests/e2e/recette.spec.ts` (corps de la requête vérifié) |
 | CA-06 6e guest refusé | Auto | `tests/e2e/compose.spec.ts`, `tests/unit/guests-step.test.tsx` |
-| CA-07 Participation sans guest acceptée | Auto (front) | `tests/e2e/recette.spec.ts` ; acceptation réelle : Back |
-| CA-08 Pseudo invalide refusé par le serveur | Back | Règles de format partagées testées : `tests/unit/shared-nickname.test.ts` |
-| CA-09 Pseudo déjà utilisé accepté | Back | Le front ne bloque jamais un pseudo déjà vu |
-| CA-10 Requête invalide refusée par le serveur | Back | Schéma partagé testé : `tests/unit/shared-nickname.test.ts` |
-| CA-11 Campagne close : refus et orientation vers les résultats | Auto (front) | `tests/e2e/recette.spec.ts` (catalogue clos et refus du serveur) |
-| CA-12 Double appui : une seule set-list | Auto (front) | `tests/e2e/compose.spec.ts` (une seule requête) ; unicité en base : Back |
-| CA-13 Coupure réseau puis « Réessayer » : un seul enregistrement, rien de perdu | Auto (front) | `tests/e2e/recette.spec.ts` (rechargement compris, même clé) |
+| CA-07 Participation sans guest acceptée | Auto (front) + Back | `tests/e2e/recette.spec.ts` ; serveur : `030_soumission.test.sql` |
+| CA-08 Pseudo invalide refusé par le serveur | Back | `020_pseudo.test.sql`, `030_soumission.test.sql` ; règles partagées : `tests/unit/shared-nickname.test.ts` |
+| CA-09 Pseudo déjà utilisé accepté | Back | `030_soumission.test.sql` ; le front ne bloque jamais un pseudo déjà vu |
+| CA-10 Requête invalide refusée par le serveur | Back | `030_soumission.test.sql`, `tests/worker/submit.test.ts` ; schéma partagé : `tests/unit/shared-nickname.test.ts` |
+| CA-11 Campagne close : refus et orientation vers les résultats | Auto (front) + Back | `tests/e2e/recette.spec.ts` (catalogue clos et refus du serveur) ; serveur : `030_soumission.test.sql` |
+| CA-12 Double appui : une seule set-list | Auto (front) + Back | `tests/e2e/compose.spec.ts` (une seule requête) ; unicité en base : `030_soumission.test.sql`, `tests/worker/submit.test.ts` |
+| CA-13 Coupure réseau puis « Réessayer » : un seul enregistrement, rien de perdu | Auto (front) + Back | `tests/e2e/recette.spec.ts` (rechargement compris, même clé) ; serveur : `030_soumission.test.sql`, `tests/worker/submit.test.ts` |
 | CA-14 Carte PNG 1 080 × 1 350 lisible | Auto + Manuel | `tests/e2e/share.spec.ts` (vrai PNG décodé) ; Android de référence : §5 |
-| CA-15 Aperçu WhatsApp avec le pseudo | Back + Manuel | Balises OG posées par le Worker ; test réel : §5 |
-| CA-16 Résultats identiques à un recalcul, moins de 2 min | Back | Front : relecture toutes les 60 s testée (`tests/unit/public-results.test.tsx`) |
-| CA-17 Set-list exclue : plus disponible | Auto (front) | `tests/e2e/public-results.spec.ts`, `tests/e2e/share.spec.ts` ; exclusion : Back |
+| CA-15 Aperçu WhatsApp avec le pseudo | Back + Manuel | Balises OG posées par le Worker : `tests/worker/playlist-og.test.ts` ; image `og-default.png` encore absente ; test réel : §5 |
+| CA-16 Résultats identiques à un recalcul, moins de 2 min | Back | `040_statistiques.test.sql` ; front : relecture toutes les 60 s testée (`tests/unit/public-results.test.tsx`) |
+| CA-17 Set-list exclue : plus disponible | Auto (front) + Back | `tests/e2e/public-results.spec.ts`, `tests/e2e/share.spec.ts` ; exclusion : `040_statistiques.test.sql` |
 | CA-18 à CA-20 Administration | Admin | Hors du parcours fan |
 
 ## 3. Critères non fonctionnels (cadrage §11.2)
@@ -50,7 +51,7 @@ Légende : **Auto** = vérifié par un test automatique ; **Manuel** = à vérif
 | CA-NF-02 Poids de l'accueil ≤ 500 Ko | Conforme | 171 Ko transférés (Lighthouse) ; budgets en CI : chargement initial 95,5 Ko de JS compressé |
 | CA-NF-03 Test de charge | Back | Préproduction |
 | CA-NF-04 Accessibilité | Conforme | axe sur tous les écrans du fan ; parcours complet au clavier seul (`tests/e2e/recette.spec.ts`) ; Lighthouse 100 |
-| CA-NF-05 Sécurité | Conforme (front) | `check-secrets` en CI ; `npm audit --omit=dev` : 0 vulnérabilité. 10 vulnérabilités modérées dans les outils de développement (typescript-eslint), aucune `high`. RLS : Back |
+| CA-NF-05 Sécurité | Conforme (front) | `check-secrets` en CI ; `npm audit --omit=dev` : 0 vulnérabilité. 10 vulnérabilités modérées dans les outils de développement (typescript-eslint), aucune `high`. RLS : `010_droits.test.sql`. CSP pas encore posée (sprint 3.4, voir §7) |
 | CA-NF-06 Données | Conforme (front) | Seul le pseudo part (schéma strict, champ inattendu refusé) ; Sentry sans donnée personnelle |
 | CA-NF-07 Compatibilité | Manuel | Chromium seul en automatique ; matrice §5 |
 | CA-NF-08 Responsive | Conforme | 12 pages × 7 largeurs (320 à 1 440 px), sans défilement horizontal (`tests/e2e/recette.spec.ts`) |
@@ -116,16 +117,28 @@ Sur leur propre téléphone, sans aide, en préproduction. Observer sans interve
 
 Noter aussi chaque hésitation (où, combien de temps) : c'est la matière des retouches.
 
-## 7. Avant l'ouverture : ce qui manque au front
+## 7. Avant l'ouverture
+
+### 7.1. Livré par le back le 29/11
+
+Dans `develop` (PR #10, qui regroupe #5, #6 et #7). Testé par l'équipe back, à vérifier en préproduction avec le vrai serveur.
+
+| Élément | Preuve |
+|---|---|
+| Route `/api/submit` du Worker et `submit_playlist` | `tests/worker/submit.test.ts`, `supabase/tests/030_soumission.test.sql` |
+| `featuredArtists` dans `get_public_playlist` | Fonction SQL ; contrat identique à `shared/api-types.ts` |
+| Balises OG de `/t/:code` et `X-Robots-Tag: noindex` | `tests/worker/playlist-og.test.ts` |
+| `normalize_nickname` : apostrophe typographique ramenée à l'apostrophe droite | `supabase/tests/020_pseudo.test.sql` |
+
+### 7.2. Reste à faire
 
 | Élément | Qui | Effet tant qu'il manque |
 |---|---|---|
-| Route `/api/submit` du Worker et `submit_playlist` | Back | Aucun dépôt réel possible |
-| `featuredArtists` dans `get_public_playlist` | Back | Pas de « feat. » sur la page partagée et la confirmation ouverte par le code |
-| Balises OG de `/t/:code` et `X-Robots-Tag: noindex` | Back (Worker) | Pas d'aperçu WhatsApp (CA-15) |
-| CSP autorisant `challenges.cloudflare.com` (script et frame) | Back | Turnstile bloqué par le navigateur |
-| `normalize_nickname` : apostrophe typographique → apostrophe droite | Back | Un pseudo comme « N’Cho » serait refusé par la base |
+| Préproduction déployée : projet Supabase, secrets GitHub et Cloudflare | Équipe (DevOps) | Aucun dépôt réel ; la recette avec le vrai serveur (§5, §6) ne peut pas commencer |
 | Clés Turnstile de production et de préproduction | Back | Vérification anti-robot impossible |
+| Image `public/og-default.png` (1 200 × 630, 300 Ko au plus) | Porteur ou design | Aperçu WhatsApp sans image |
+| CSP (sprint 3.4) qui autorise `challenges.cloudflare.com` en `script-src` et `frame-src` | Back | Une fois la CSP posée, Turnstile serait bloqué sans cette autorisation |
+| Contrôle « Workers Builds » rouge sur les PR (cause probable : Worker nommé `hute` dans `wrangler.toml`, `setlist-ebimpe` dans Cloudflare) | Équipe (DevOps) | Ne bloque pas la fusion, mais un vrai échec de build passerait inaperçu |
 | Identité de l'éditeur, directeur de la publication, contact, date de mise à jour | Porteur | Mentions légales incomplètes (CA-NF-11) |
 | Catalogue, guests, date et lieu (« 26.12 · Stade d'Ebimpé ») confirmés | Porteur | Données fictives à l'écran |
 | Adresse définitive du site | Équipe | `sitemap.xml` et retrait du `noindex` à faire à l'ouverture (sprint 3.3) |
@@ -143,6 +156,16 @@ npm run build:mock
 
 ```bash
 npx playwright test
+```
+
+Tests SQL du back (Supabase local, Docker requis) :
+
+```bash
+npm run db:start
+```
+
+```bash
+npm run db:test
 ```
 
 Lighthouse (hors CI) : `npm run build`, `npm run preview`, puis `npx lighthouse@12 http://localhost:8787/ --chrome-flags="--headless=new"`.
