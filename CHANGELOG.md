@@ -4,6 +4,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (exploitation : test de charge CA-NF-03)
+
+- `tests/load/charge.js` (k6) : 20 soumissions par seconde (`submit_playlist`, comme le Worker) et 300 lectures par seconde (`get_catalog`, `get_stats`, `/t/:code`, répartis comme le trafic réel), 10 minutes, seuils CA-NF-03 (0 erreur serveur) et repères de latence.
+- Workflow manuel `load-test.yml` : préproduction uniquement (cible vérifiée contre `wrangler.toml`), résumé sur la page du job.
+- Procédure `docs/procedures/test-de-charge.md` : prérequis (secret `SUPABASE_SECRET_KEY` dans l'environnement `staging`), lancement, lecture des seuils, nettoyage.
+
 ### Corrigé (administration : exclusion impossible depuis l'écran admin)
 
 - Exclure, rétablir une set-list ou lancer un recalcul complet depuis l'écran admin échouait sur Supabase hébergé (« L'opération a échoué », constaté en préproduction le 29/11). Les requêtes de l'API chargent pg-safeupdate, qui refuse les `DELETE` sans `WHERE` ; `private.refresh_stats_full` vidait les tables de statistiques ainsi. Migration `20261129000300` : même fonction avec `where true`.
