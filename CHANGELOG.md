@@ -4,6 +4,34 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (front, v1.1 lot 1 : administration, accès et campagne)
+
+Lot 1 de la v1.1 (`docs/planning/sprints.md` §2.2), maquettes A1, A1b et A7 (page 3, « à valider »). Les écrans Set-lists et Modération arrivent dans les PR suivantes.
+
+- `/admin/*` dans un chunk à part avec supabase-js (62,0 Ko sur un budget de 150 Ko). Le parcours fan n'en charge rien : chargement initial inchangé (95,5 Ko), vérifié en CI et par un test de bout en bout.
+- Connexion en deux étapes (architecture §5.4.2) :
+  - e-mail et mot de passe, avec un message qui ne dit jamais lequel est faux ;
+  - code TOTP à 6 chiffres (session aal2), avec collage et remplissage automatique du code ;
+  - session gardée et rafraîchie, déconnexion ;
+  - compte sans droit d'administration : « Accès refusé ».
+- Campagne (A7) :
+  - état calculé comme `private.campaign_is_open` (ouverte, programmée, terminée, fermée), repris par la pastille de chaque écran ;
+  - paramètres contrôlés comme `campaign_settings`, heures d'Abidjan ;
+  - « Clôturer maintenant » et « Ouvrir maintenant » avec confirmation.
+- Sous 1 024 px : menu repliable et dialogues plein écran (règle annotée de la page 3).
+- `Dialog` (composant ui) : `<dialog>` natif, Échap, focus initial choisi, focus rendu à l'ouverture. `Button` accepte une `ref`.
+- Faux Supabase (`tests/fixtures/admin.ts`) pour tout le lot 1 : Auth avec TOTP, PostgREST sous « RLS », `admin_set_playlist_status`. Il sert aux tests et au mode maquette. Comptes : `admin@exemple.ci`, `nouveau@exemple.ci` (premier enrôlement) et `fan@exemple.ci` (sans droit) ; mot de passe `motdepasse-fictif`, code `123456`.
+- Tests : 13 tests unitaires (vrai client supabase-js sur le faux Supabase) et 7 tests de bout en bout (axe compris).
+
+### Décisions (front, v1.1 lot 1, à valider)
+
+- **Enrôlement TOTP à la première connexion**, sans maquette dédiée : QR code et clé à saisir à la main, sur la carte de A1b. Sans cela, le compte admin ne peut pas obtenir de session aal2.
+- **« Ouvrir maintenant » l'emporte sur la programmation** (note de A7) : le drapeau `is_open` est levé, et une ouverture future ou une clôture déjà passée est effacée. « Clôturer » baisse seulement le drapeau.
+- La barre latérale ne montre que les écrans livrés. Les autres arrivent avec les PR suivantes et les lots 2 et 4.
+- La confirmation de clôture est un dialogue modal, et non un panneau à côté du formulaire.
+- `check-secrets` cherche maintenant une clé `sb_secret_` suivie de son corps. supabase-js contient le préfixe seul, pour reconnaître le type d'une clé : ce n'est pas un secret.
+- `robots.txt` : `/admin/` exclu.
+
 ### Ajouté (base de données, J1 : schéma, RLS, soumission, statistiques)
 
 - Migrations `0001_schema` à `0005_audit` (architecture §5.2 à §6, ADR-002 à 006) :
