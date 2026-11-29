@@ -4,6 +4,11 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (Worker, aperçu de /t/:code : image par défaut)
+
+- `public/og-default.png` (1200 × 630, 153 Ko), l'image `og:image` et `twitter:image` des liens partagés (CA-15). Visuel 100 % typographique aux couleurs et polices de la DA : titre, date, feuille de set-list scotchée, aucun titre de morceau ni visuel de l'artiste.
+- Source `scripts/og-image/og-default.html`, régénérée par `npm run og:image` (Chromium de Playwright). `npm run check:budgets` contrôle sa présence, ses dimensions et son poids.
+
 ### Ajouté (sécurité, revue finale RLS, administration et secrets)
 
 - `docs/recette/revue-securite.md` : revue avant publication. Verdict : go pour le code ; 10 réglages à cocher sur les consoles Supabase, Cloudflare et GitHub, en préproduction puis en production ; risques acceptés.
