@@ -58,6 +58,14 @@ const BUDGETS: Budget[] = [
     maxKb: 15,
     measure: 'gzip',
   },
+  // Administration (architecture §4.6) : supabase-js et les écrans admin, hors budget public.
+  {
+    label: 'administration (JS)',
+    dir: ASSETS,
+    match: /^AdminApp-.*\.js$/,
+    maxKb: 150,
+    measure: 'gzip',
+  },
   { label: 'polices (WOFF2)', dir: FONTS, match: /\.woff2$/, maxKb: 120, measure: 'raw' },
 ]
 
