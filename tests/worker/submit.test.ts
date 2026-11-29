@@ -96,6 +96,9 @@ describe('POST /api/submit : succès', () => {
     expect(await res.json()).toEqual({ code: 'K7QM2XH9PA' })
     expect(res.headers.get('cache-control')).toBe('no-store')
     expect(res.headers.get('x-request-id')).toBe('ray-123')
+    expect(res.headers.get('content-security-policy')).toBe(
+      "default-src 'none'; frame-ancestors 'none'",
+    )
   })
 
   it('appelle submit_playlist avec la clé secrète et les bons arguments', async () => {

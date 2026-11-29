@@ -57,6 +57,18 @@ Lot 1 de la v1.1 (`docs/planning/sprints.md` §2.2), maquettes A1, A1b, A5, A5b,
 - `check-secrets` cherche maintenant une clé `sb_secret_` suivie de son corps. supabase-js contient le préfixe seul, pour reconnaître le type d'une clé : ce n'est pas un secret.
 - `robots.txt` : `/admin/` exclu.
 
+### Ajouté (sécurité, J3 : CSP et en-têtes)
+
+- `shared/security-headers.ts`, source unique des en-têtes de sécurité (architecture §5.1.2 et §14, plan tâche 3.4) : CSP sans `unsafe-inline` ni `unsafe-eval`, qui n'autorise que la même origine, Turnstile (`challenges.cloudflare.com`, script et cadre), Supabase et Sentry (origines lues au build), et les images `data:` et `blob:` (grain du fond, carte PNG) ; HSTS, `nosniff`, `X-Frame-Options: DENY` et `frame-ancestors 'none'`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`.
+- Fichier `_headers` généré à chaque build (plugin Vite) et appliqué par Cloudflare à toutes les pages, `/t/:code` compris ; cache d'un an pour `/assets/*` et `/fonts/*` (§5.8).
+- Worker : CSP qui n'autorise rien sur les réponses JSON de l'API ; en-têtes complétés sur `/t/:code` s'ils manquent.
+- Tests : chaque test de bout en bout échoue désormais si le navigateur bloque une ressource au nom de la CSP ; nouveaux tests des en-têtes servis (`tests/e2e/securite.spec.ts`), de la source unique et du Worker.
+
+### Décisions (CSP, à valider)
+
+- `_headers` est généré dans `dist/` au build, et non versionné dans `public/` comme l'indiquait l'architecture §9 : la CSP dépend de l'URL Supabase et du DSN Sentry de l'environnement construit.
+- Pas de phase « Report-Only » : les 124 tests de bout en bout passent sans aucune violation dans Chrome, Turnstile, la carte PNG et les polices compris. À rejouer sur la préproduction avec le vrai widget Turnstile.
+
 ### Ajouté (base de données, J1 : schéma, RLS, soumission, statistiques)
 
 - Migrations `0001_schema` à `0005_audit` (architecture §5.2 à §6, ADR-002 à 006) :

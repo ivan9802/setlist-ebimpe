@@ -3,7 +3,7 @@
 // les réponses avec `mockApi(page, { get_stats: … })` : la dernière interception l'emporte.
 // Le script Turnstile est remplacé par un widget factice, et /api/submit (Worker, pas encore
 // écrit) répond un code fictif ; `mockSubmit(page, …)` change cette réponse.
-import { test as base, type Page, type Request } from '@playwright/test'
+import { test as base, expect, type Page, type Request } from '@playwright/test'
 import type { SubmitRequest } from '../../shared/api-types.ts'
 import type { ApiErrorBody } from '../../shared/errors.ts'
 import { FakeSupabase } from '../fixtures/admin.ts'
@@ -124,16 +124,34 @@ export async function mockAdmin(page: Page, fake = new FakeSupabase()): Promise<
   return fake
 }
 
-/** `test` avec les données fictives, Turnstile factice et un dépôt qui réussit, d'office. */
+/**
+ * `test` avec les données fictives, Turnstile factice et un dépôt qui réussit, d'office.
+ * Chaque test échoue si le navigateur bloque quoi que ce soit au nom de la CSP (plan, tâche 3.4) :
+ * la page servie par `wrangler dev` porte les en-têtes de `_headers`, comme en production.
+ */
 export const test = base.extend<{ api: undefined }>({
   api: [
     async ({ page }, use) => {
+      const violations: string[] = []
+      page.on('console', (message) => {
+        if (message.type() === 'error' && /Content Security Policy/i.test(message.text())) {
+          violations.push(message.text())
+        }
+      })
+      await page.addInitScript(() => {
+        document.addEventListener('securitypolicyviolation', (event) => {
+          console.error(
+            `Content Security Policy : ${event.effectiveDirective} a bloqué ${event.blockedURI || 'inline'}`,
+          )
+        })
+      })
       await page.route('https://challenges.cloudflare.com/**', (route) =>
         route.fulfill({ contentType: 'text/javascript', body: FAKE_TURNSTILE_SCRIPT }),
       )
       await mockApi(page)
       await mockSubmit(page)
       await use(undefined)
+      expect(violations, 'aucune ressource bloquée par la CSP').toEqual([])
     },
     { auto: true },
   ],
