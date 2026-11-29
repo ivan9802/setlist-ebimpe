@@ -1,11 +1,12 @@
 // Briques communes aux écrans d'administration (maquettes A5 à A7) : titre et pastille de campagne,
-// bandeau d'échec.
-import { createContext, use } from 'react'
+// listes déroulantes en pastille, bandeau d'échec, styles des tableaux.
+import { createContext, use, useId, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { Banner } from '../../components/ui/Banner.tsx'
 import { Button } from '../../components/ui/Button.tsx'
 import type { AdminFailure, Campaign, CampaignState } from '../../features/admin/data.ts'
 import { useAdminAuth } from '../../features/admin/useAdminAuth.tsx'
 import { cx } from '../../lib/cx.ts'
+import { formatDate, formatTime } from '../../lib/format.ts'
 import { a } from './messages.fr.ts'
 
 /** Campagne lue par la mise en page, partagée avec l'écran Campagne pour rester à jour. */
@@ -58,6 +59,38 @@ export function PageHeader({ title }: { title: string }) {
   )
 }
 
+type PillSelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'id'> & {
+  label: string
+  children: ReactNode
+}
+
+/** Filtre en pastille (« Toutes ▾ ») : un <select> natif, libellé lu par les lecteurs d'écran. */
+export function PillSelect({ label, children, className, ...rest }: PillSelectProps) {
+  const id = useId()
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="sr-only">
+        {label}
+      </label>
+      <div className="relative">
+        <select
+          {...rest}
+          id={id}
+          className="min-h-10 cursor-pointer appearance-none rounded-pill border border-concrete bg-night pr-7 pl-3.5 text-[0.875rem] font-semibold text-paper hover:border-paper"
+        >
+          {children}
+        </select>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[0.625rem]"
+        >
+          ▾
+        </span>
+      </div>
+    </div>
+  )
+}
+
 /** Échec d'une lecture ou d'une écriture ; une session perdue propose de se reconnecter. */
 export function FailureBanner({
   failure,
@@ -90,3 +123,13 @@ export function FailureBanner({
     </Banner>
   )
 }
+
+/** « 24/11/2026 21:42 », à l'heure d'Abidjan. */
+export const dateTime = (iso: string) => `${formatDate(iso)} ${formatTime(iso)}`
+
+export const TABLE = 'w-full border-collapse text-left text-[0.9375rem]'
+export const TH =
+  'border-b border-concrete pb-3 text-[0.75rem] font-semibold tracking-[0.08em] text-muted uppercase'
+export const TD = 'h-[3.25rem] border-b border-concrete py-1 pr-4 align-middle'
+export const LINK_BUTTON =
+  'min-h-11 font-semibold underline underline-offset-4 decoration-muted hover:decoration-paper'

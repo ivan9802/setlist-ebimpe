@@ -17,7 +17,10 @@ import { a } from './messages.fr.ts'
 import { CampaignContext } from './ui.tsx'
 
 // Chemins absolus : sous la route « admin/* », un lien relatif partirait de l'adresse complète.
-const NAV = [{ to: '/admin/campagne', label: a.pages.campaign }] as const
+const NAV = [
+  { to: '/admin/set-lists', label: a.pages.setlists },
+  { to: '/admin/campagne', label: a.pages.campaign },
+] as const
 
 export function AdminLayout({ email }: { email: string }) {
   useRouteFocus()

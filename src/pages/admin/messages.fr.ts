@@ -1,6 +1,12 @@
-// Textes de l'espace d'administration (maquettes A1, A1b et A7). Chargés avec le chunk admin seulement.
+// Textes de l'espace d'administration (maquettes A1 à A7). Chargés avec le chunk admin seulement.
 import type { AuthFailure } from '../../features/admin/auth.ts'
-import type { AdminFailure, CampaignState } from '../../features/admin/data.ts'
+import type {
+  AdminFailure,
+  CampaignState,
+  ExclusionReason,
+  PeriodFilter,
+  StatusFilter,
+} from '../../features/admin/data.ts'
 
 export const a = {
   brand: 'HIMRA ULTRA',
@@ -12,8 +18,12 @@ export const a = {
   retry: 'Réessayer',
   save: 'Enregistrer',
   cancel: 'Annuler',
+  previous: 'Précédent',
+  next: 'Suivant',
+  range: (from: string, to: string, total: string) => `${from}–${to} sur ${total}`,
 
   pages: {
+    setlists: 'Set-lists',
     campaign: 'Campagne',
   },
 
@@ -78,6 +88,71 @@ export const a = {
     title: 'Accès refusé',
     text: (email: string) =>
       `Le compte ${email} n’a pas accès à l’administration. Connecte-toi avec le compte administrateur.`,
+  },
+
+  setlists: {
+    title: 'Set-lists',
+    search: 'Pseudo ou code (10 caractères)',
+    status: 'Statut',
+    period: 'Période',
+    statusFilter: {
+      all: 'Toutes',
+      valid: 'Valides',
+      excluded: 'Exclues',
+    } satisfies Record<StatusFilter, string>,
+    periodFilter: {
+      '24h': 'Dernières 24 h',
+      '7d': '7 derniers jours',
+      all: 'Toute la campagne',
+    } satisfies Record<PeriodFilter, string>,
+    columns: ['Code', 'Pseudo', 'Déposée le', 'Titres', 'Guests', 'Durée', 'Statut', 'Actions'],
+    valid: 'Valide',
+    excluded: 'Exclue',
+    view: 'Voir',
+    exclude: 'Exclure',
+    restore: 'Rétablir',
+    viewSr: (code: string) => `Voir la set-list ${code}`,
+    excludeSr: (code: string) => `Exclure la set-list ${code}`,
+    restoreSr: (code: string) => `Rétablir la set-list ${code}`,
+    empty: 'Aucune set-list ne correspond.',
+    tableLabel: 'Set-lists déposées',
+    hints:
+      'Indices d’abus : durée de quelques secondes, rafales au même instant, pseudos en série. C’est l’admin qui décide : aucune exclusion n’est automatique.',
+    excludeTitle: 'Exclure cette set-list ?',
+    restoreTitle: 'Rétablir cette set-list ?',
+    meta: (code: string, nickname: string, date: string, time: string) =>
+      `${code} · pseudo ${nickname} · déposée le ${date} à ${time}`,
+    reason: 'Motif',
+    reasonRequired: 'Choisis un motif.',
+    reasons: {
+      insulting: 'Pseudo injurieux',
+      impersonation: 'Usurpation',
+      automated: 'Soumission automatisée',
+      author_request: 'Demande de l’auteur',
+      other: 'Autre',
+    } satisfies Record<ExclusionReason, string>,
+    comment: 'Commentaire (facultatif)',
+    excludeNote:
+      'La set-list sort des classements au prochain recalcul (moins d’une minute) et sa page publique affichera « plus disponible ». L’action est inscrite au journal et peut être annulée.',
+    restoreNote:
+      'La set-list revient dans les classements et sa page publique redevient visible. L’action est inscrite au journal.',
+    excluded_toast: (code: string) => `Set-list ${code} exclue.`,
+    restored_toast: (code: string) => `Set-list ${code} rétablie.`,
+    detailTitle: (nickname: string) => `La set-list de ${nickname}`,
+    detailTracks: 'Titres, dans l’ordre',
+    detailGuests: 'Guests souhaités',
+    detailNoGuest: 'Aucun guest.',
+    detailReason: (reason: string) => `Exclue : ${reason}`,
+    unknownItem: (id: number) => `Élément n° ${id} (introuvable)`,
+    close: 'Fermer',
+  },
+
+  duration: (seconds: number | null) => {
+    if (seconds === null) return '—'
+    const m = Math.floor(seconds / 60)
+    const s = seconds % 60
+    if (m === 0) return `${s}\u00a0s`
+    return `${m}\u00a0min ${String(s).padStart(2, '0')}\u00a0s`
   },
 
   campaign: {

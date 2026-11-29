@@ -1,4 +1,4 @@
-// Données de l'administration (maquette A7) : requêtes PostgREST, état de la campagne
+// Données de l'administration (maquettes A5 et A7) : requêtes PostgREST, état de la campagne
 // et contrôles du formulaire de campagne.
 import { describe, expect, it } from 'vitest'
 import {
@@ -6,16 +6,101 @@ import {
   campaignState,
   failureOf,
   getCampaign,
+  getCatalogNames,
+  likeEscape,
+  listPlaylists,
   manualPatch,
+  searchTarget,
+  setPlaylistStatus,
   updateCampaign,
   type Campaign,
 } from '../../src/features/admin/data.ts'
 import { fromLocalInput, toLocalInput, validate } from '../../src/pages/admin/CampaignPage.tsx'
 import { FakeSupabase } from '../fixtures/admin.ts'
-import { adminSession } from './admin-client.ts'
+import { adminSession, fakeClient } from './admin-client.ts'
 
 const NOW = Date.parse('2026-12-10T12:00:00Z')
 const HOUR = 3600 * 1000
+
+describe('set-lists', () => {
+  it('liste paginée, la plus récente d’abord, avec le total', async () => {
+    const db = await adminSession(new FakeSupabase(() => NOW))
+    const page = await listPlaylists({ search: '', status: 'all', period: 'all', page: 0 }, NOW, db)
+    if (!page.ok) throw new Error(page.failure)
+    expect(page.value.total).toBe(120)
+    expect(page.value.rows).toHaveLength(50)
+    const dates = page.value.rows.map((r) => r.createdAt)
+    expect([...dates].sort().reverse()).toEqual(dates)
+    const third = await listPlaylists(
+      { search: '', status: 'all', period: 'all', page: 2 },
+      NOW,
+      db,
+    )
+    expect(third.ok && third.value.rows).toHaveLength(20)
+  })
+
+  it('filtres : statut, période, pseudo (sans motif LIKE) et code exact', async () => {
+    const fake = new FakeSupabase(() => NOW)
+    const db = await adminSession(fake)
+    const q = { search: '', status: 'all', period: 'all', page: 0 } as const
+    const excluded = await listPlaylists({ ...q, status: 'excluded' }, NOW, db)
+    expect(excluded.ok && excluded.value.rows.map((r) => r.nickname)).toEqual(['SPAM_9912'])
+    const day = await listPlaylists({ ...q, period: '24h' }, NOW, db)
+    expect(day.ok && day.value.total).toBe(39)
+    const spam = await listPlaylists({ ...q, search: 'spam' }, NOW, db)
+    expect(spam.ok && spam.value.total).toBe(2)
+    // « _ » est un caractère comme un autre, pas un joker : « _ltra » ne trouve pas « Ultra ».
+    const underscore = await listPlaylists({ ...q, search: '_ltra' }, NOW, db)
+    expect(underscore.ok && underscore.value.total).toBe(0)
+    const code = String(fake.playlists[5]?.public_code)
+    const byCode = await listPlaylists({ ...q, search: code.toLowerCase() }, NOW, db)
+    expect(byCode.ok && byCode.value.rows.map((r) => r.code)).toEqual([code])
+  })
+
+  it('reconnaît un code public complet, sinon cherche dans les pseudos', () => {
+    expect(searchTarget('  ')).toBeNull()
+    expect(searchTarget('k7qm2xh9pa')).toEqual({ code: 'K7QM2XH9PA' })
+    expect(searchTarget('K7QM2XH9P')).toEqual({ nickname: 'K7QM2XH9P' })
+    expect(likeEscape('50%_a\\b')).toBe('50\\%\\_a\\\\b')
+  })
+
+  it('exclusion avec motif, puis rétablissement', async () => {
+    const fake = new FakeSupabase(() => NOW)
+    const db = await adminSession(fake)
+    const code = String(fake.playlists[3]?.public_code)
+    const excluded = await setPlaylistStatus(
+      code,
+      { status: 'excluded', reason: 'insulting', comment: '  pseudo injurieux  ' },
+      db,
+    )
+    expect(excluded.ok).toBe(true)
+    expect(fake.playlists[3]).toMatchObject({
+      status: 'excluded',
+      excluded_reason: 'insulting',
+      excluded_comment: 'pseudo injurieux',
+    })
+    expect((await setPlaylistStatus(code, { status: 'valid' }, db)).ok).toBe(true)
+    expect(fake.playlists[3]).toMatchObject({ status: 'valid', excluded_reason: null })
+    const missing = await setPlaylistStatus('ZZZZZZZZZZ', { status: 'valid' }, db)
+    expect(missing).toEqual({ ok: false, failure: 'not_found' })
+  })
+
+  it('noms des titres et des guests pour « Voir »', async () => {
+    const names = await getCatalogNames(await adminSession())
+    if (!names.ok) throw new Error(names.failure)
+    expect(names.value.tracks.get(1)?.title).toBeTruthy()
+    expect(names.value.guests.size).toBeGreaterThan(0)
+  })
+
+  it('sans session aal2, la base refuse tout (RLS)', async () => {
+    const result = await listPlaylists(
+      { search: '', status: 'all', period: 'all', page: 0 },
+      NOW,
+      fakeClient(),
+    )
+    expect(result).toEqual({ ok: false, failure: 'forbidden' })
+  })
+})
 
 describe('campagne', () => {
   const base: Campaign = {

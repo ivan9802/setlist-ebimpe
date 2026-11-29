@@ -2,6 +2,7 @@
 // tables sous RLS, et procédures admin_* pour ce qui doit être journalisé et recalculé. Chaque appel
 // renvoie un résultat typé ; la page traduit l'échec. Aucun message de la base n'est affiché.
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js'
+import { PUBLIC_CODE_PATTERN } from '../../../shared/api-types.ts'
 import { adminClient } from './client.ts'
 
 export type AdminFailure =
@@ -154,4 +155,157 @@ export function updateCampaign(
     db.from('campaign_settings').update(campaignRowPatch(patch)).eq('id', 1).select('*').single(),
     (row) => toCampaign(row as CampaignRow),
   )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Set-lists (maquettes A5 et A5b)
+// ---------------------------------------------------------------------------------------------
+
+export const EXCLUSION_REASONS = [
+  'insulting',
+  'impersonation',
+  'automated',
+  'author_request',
+  'other',
+] as const
+export type ExclusionReason = (typeof EXCLUSION_REASONS)[number]
+
+export type AdminPlaylist = {
+  code: string
+  nickname: string
+  trackIds: number[]
+  guestIds: number[]
+  durationS: number | null
+  status: 'valid' | 'excluded'
+  excludedReason: ExclusionReason | null
+  excludedComment: string | null
+  createdAt: string
+}
+
+type PlaylistRow = {
+  public_code: string
+  nickname: string
+  track_ids: number[]
+  guest_ids: number[]
+  compose_duration_s: number | null
+  status: 'valid' | 'excluded'
+  excluded_reason: ExclusionReason | null
+  excluded_comment: string | null
+  created_at: string
+}
+
+const PLAYLIST_COLUMNS =
+  'public_code,nickname,track_ids,guest_ids,compose_duration_s,status,excluded_reason,excluded_comment,created_at'
+
+const toPlaylist = (row: PlaylistRow): AdminPlaylist => ({
+  code: row.public_code,
+  nickname: row.nickname,
+  trackIds: row.track_ids,
+  guestIds: row.guest_ids,
+  durationS: row.compose_duration_s,
+  status: row.status,
+  excludedReason: row.excluded_reason,
+  excludedComment: row.excluded_comment,
+  createdAt: row.created_at,
+})
+
+export type StatusFilter = 'all' | 'valid' | 'excluded'
+export type PeriodFilter = '24h' | '7d' | 'all'
+
+export type PlaylistQuery = {
+  search: string
+  status: StatusFilter
+  period: PeriodFilter
+  /** Page, à partir de 0. */
+  page: number
+}
+
+export const PAGE_SIZE = 50
+
+const PERIOD_MS: Record<Exclude<PeriodFilter, 'all'>, number> = {
+  '24h': 24 * 3600 * 1000,
+  '7d': 7 * 24 * 3600 * 1000,
+}
+
+/** Échappe %, _ et \ : la recherche porte sur le texte saisi, pas sur un motif LIKE. */
+export const likeEscape = (value: string) => value.replace(/[\\%_]/g, (c) => `\\${c}`)
+
+/** Un code public complet (10 caractères) est cherché tel quel ; le reste, dans les pseudos. */
+export function searchTarget(search: string): { code: string } | { nickname: string } | null {
+  const value = search.trim()
+  if (!value) return null
+  const upper = value.toUpperCase()
+  if (PUBLIC_CODE_PATTERN.test(upper)) return { code: upper }
+  return { nickname: value }
+}
+
+export type PlaylistPage = { rows: AdminPlaylist[]; total: number }
+
+export function listPlaylists(
+  q: PlaylistQuery,
+  now: number,
+  db: Db = adminClient(),
+): Promise<AdminResult<PlaylistPage>> {
+  let query = db
+    .from('playlists')
+    .select(PLAYLIST_COLUMNS, { count: 'exact' })
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+  const target = searchTarget(q.search)
+  if (target && 'code' in target) query = query.eq('public_code', target.code)
+  if (target && 'nickname' in target)
+    query = query.ilike('nickname', `%${likeEscape(target.nickname)}%`)
+  if (q.status !== 'all') query = query.eq('status', q.status)
+  if (q.period !== 'all')
+    query = query.gte('created_at', new Date(now - PERIOD_MS[q.period]).toISOString())
+  const from = q.page * PAGE_SIZE
+  return run(query.range(from, from + PAGE_SIZE - 1), (rows, count) => ({
+    rows: (rows as PlaylistRow[]).map(toPlaylist),
+    total: count ?? 0,
+  }))
+}
+
+export function setPlaylistStatus(
+  code: string,
+  change: { status: 'valid' } | { status: 'excluded'; reason: ExclusionReason; comment: string },
+  db: Db = adminClient(),
+): Promise<AdminResult<null>> {
+  return run(
+    db.rpc('admin_set_playlist_status', {
+      p_code: code,
+      p_status: change.status,
+      p_reason: change.status === 'excluded' ? change.reason : null,
+      p_comment: change.status === 'excluded' ? change.comment.trim() || null : null,
+    }),
+    () => null,
+  )
+}
+
+/** Noms des titres et des guests, pour afficher le contenu d'une set-list (« Voir »). */
+export type CatalogNames = {
+  tracks: Map<number, { title: string; featuredArtists: string | null }>
+  guests: Map<number, string>
+}
+
+export async function getCatalogNames(db: Db = adminClient()): Promise<AdminResult<CatalogNames>> {
+  const [tracks, guests] = await Promise.all([
+    run(
+      db.from('tracks').select('id,title,featured_artists'),
+      (rows) =>
+        new Map(
+          (rows as { id: number; title: string; featured_artists: string | null }[]).map((r) => [
+            r.id,
+            { title: r.title, featuredArtists: r.featured_artists },
+          ]),
+        ),
+    ),
+    run(
+      db.from('guests').select('id,artist_name'),
+      (rows) =>
+        new Map((rows as { id: number; artist_name: string }[]).map((r) => [r.id, r.artist_name])),
+    ),
+  ])
+  if (!tracks.ok) return tracks
+  if (!guests.ok) return guests
+  return { ok: true, value: { tracks: tracks.value, guests: guests.value } }
 }

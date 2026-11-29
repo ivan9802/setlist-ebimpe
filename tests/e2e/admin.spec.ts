@@ -1,4 +1,4 @@
-// Administration, lot 1 de la v1.1 (maquettes A1, A1b, A7) sur le faux Supabase de
+// Administration, lot 1 de la v1.1 (maquettes A1, A1b, A5, A5b, A7) sur le faux Supabase de
 // tests/fixtures/admin.ts. Vérifié sur ordinateur, comme l'outil est pensé (1 440 px), et une fois
 // sur téléphone pour la règle « sous 1 024 px ».
 import AxeBuilder from '@axe-core/playwright'
@@ -40,7 +40,7 @@ async function signIn(page: Page, email = ADMIN_EMAIL) {
 }
 
 test.describe('connexion (maquettes A1 et A1b)', () => {
-  test('mauvais mot de passe, puis code faux, puis accès à la campagne', async ({ page }, info) => {
+  test('mauvais mot de passe, puis code faux, puis accès aux set-lists', async ({ page }, info) => {
     desktopOnly(info)
     await mockAdmin(page)
     await page.goto('/admin')
@@ -70,13 +70,13 @@ test.describe('connexion (maquettes A1 et A1b)', () => {
     await typeCode(page, TOTP_CODE)
     await expect(page.getByLabel('Chiffre 6 sur 6')).toHaveValue('6')
     await page.getByRole('button', { name: 'Vérifier le code' }).click()
-    await expect(page).toHaveURL(/\/admin\/campagne$/)
-    await expect(page.getByRole('heading', { level: 1, name: 'Campagne' })).toBeVisible()
+    await expect(page).toHaveURL(/\/admin\/set-lists$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Set-lists' })).toBeVisible()
     await expect(page.getByText('Campagne ouverte')).toBeVisible()
 
     // La session survit au rechargement ; « Se déconnecter » ramène à la connexion.
     await page.reload()
-    await expect(page.getByRole('heading', { level: 1, name: 'Campagne' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Set-lists' })).toBeVisible()
     await page.getByRole('button', { name: 'Se déconnecter' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Espace admin' })).toBeVisible()
   })
@@ -87,7 +87,7 @@ test.describe('connexion (maquettes A1 et A1b)', () => {
     desktopOnly(info)
     await mockAdmin(page)
     await signIn(page, NEW_ADMIN_EMAIL)
-    await expect(page.getByRole('heading', { level: 1, name: 'Campagne' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Set-lists' })).toBeVisible()
   })
 
   test('le QR code et la clé sont proposés avant le premier code', async ({ page }, info) => {
@@ -111,11 +111,79 @@ test.describe('connexion (maquettes A1 et A1b)', () => {
   })
 })
 
+test.describe('set-lists (maquettes A5 et A5b)', () => {
+  test('chercher, voir, exclure avec un motif, puis rétablir', async ({ page }, info) => {
+    desktopOnly(info)
+    const fake = await mockAdmin(page)
+    await signIn(page)
+    const table = page.getByRole('table', { name: 'Set-lists déposées' })
+    // Par défaut, les dernières 24 h (maquette A5) ; puis toute la campagne, page par page.
+    await expect(page.getByText('1–39 sur 39')).toBeVisible()
+    await expectNoSeriousViolations(page)
+    await page.getByLabel('Période').selectOption('all')
+    await expect(page.getByText('1–50 sur 120')).toBeVisible()
+    await expect(table.getByRole('row')).toHaveCount(51)
+    await page.getByRole('button', { name: 'Suivant' }).click()
+    await expect(page.getByText('51–100 sur 120')).toBeVisible()
+
+    await page.getByRole('searchbox', { name: /Pseudo ou code/ }).fill('spam')
+    await expect(table.getByRole('row')).toHaveCount(3)
+
+    const valid = fake.playlists.find((p) => p.nickname === 'SPAM_9911')
+    const code = String(valid?.public_code)
+    await page.getByRole('button', { name: `Voir la set-list ${code}` }).click()
+    const detail = page.getByRole('dialog', { name: 'La set-list de SPAM_9911' })
+    await expect(detail.getByRole('listitem')).toHaveCount(25)
+    await detail.getByRole('button', { name: 'Fermer' }).click()
+    await expect(detail).toBeHidden()
+
+    await page.getByRole('button', { name: `Exclure la set-list ${code}` }).click()
+    const dialog = page.getByRole('dialog', { name: 'Exclure cette set-list ?' })
+    await expect(dialog.getByRole('button', { name: 'Annuler' })).toBeFocused()
+    await expectNoSeriousViolations(page)
+    await dialog.getByRole('button', { name: 'Exclure' }).click()
+    await expect(dialog.getByRole('alert')).toHaveText('Choisis un motif.')
+    await dialog.getByLabel('Soumission automatisée').check()
+    await dialog.getByLabel('Commentaire (facultatif)').fill('Rafale de 40 dépôts.')
+    await dialog.getByRole('button', { name: 'Exclure' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(page.getByText(`Set-list ${code} exclue.`)).toBeVisible()
+    expect(valid).toMatchObject({
+      status: 'excluded',
+      excluded_reason: 'automated',
+      excluded_comment: 'Rafale de 40 dépôts.',
+    })
+
+    await page.getByRole('button', { name: `Rétablir la set-list ${code}` }).click()
+    await page
+      .getByRole('dialog', { name: 'Rétablir cette set-list ?' })
+      .getByRole('button', { name: 'Rétablir' })
+      .click()
+    await expect(page.getByText(`Set-list ${code} rétablie.`)).toBeVisible()
+    expect(valid?.status).toBe('valid')
+  })
+
+  test('Échap ferme le dialogue sans rien exclure', async ({ page }, info) => {
+    desktopOnly(info)
+    const fake = await mockAdmin(page)
+    await signIn(page)
+    const first = fake.playlists[0]
+    await page
+      .getByRole('button', { name: `Exclure la set-list ${String(first?.public_code)}` })
+      .click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
+    expect(first?.status).toBe('valid')
+  })
+})
+
 test.describe('campagne (maquette A7)', () => {
   test('paramètres validés, puis clôture et réouverture', async ({ page }, info) => {
     desktopOnly(info)
     const fake = await mockAdmin(page)
     await signIn(page)
+    await page.getByRole('link', { name: 'Campagne' }).click()
     await expect(page.getByRole('heading', { level: 2, name: 'Ouverte' })).toBeVisible()
     await expectNoSeriousViolations(page)
 
@@ -150,14 +218,14 @@ test.describe('administration sur téléphone (règle sous 1 024 px)', () => {
     test.skip(info.project.name !== 'mobile-chrome', 'vérifié une fois, sur téléphone')
     await mockAdmin(page)
     await signIn(page)
-    await expect(page.getByRole('heading', { level: 1, name: 'Campagne' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Set-lists' })).toBeVisible()
     const nav = page.getByRole('navigation', { name: 'Administration' })
     await expect(nav).toBeHidden()
     await page.getByRole('button', { name: 'Administration' }).click()
     await nav.getByRole('link', { name: 'Campagne' }).click()
     await expect(nav).toBeHidden()
     await expect(page.getByRole('heading', { level: 1, name: 'Campagne' })).toBeVisible()
-    for (const path of ['/admin/campagne']) {
+    for (const path of ['/admin/set-lists', '/admin/campagne']) {
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       const overflow = await page.evaluate(
