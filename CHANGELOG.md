@@ -4,6 +4,17 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (exploitation : déploiement de production)
+
+- `deploy.yml` : job `Production`, lancé à chaque push sur `main`, derrière l'environnement GitHub `production` (approbation manuelle). Ordre fixe : migrations sur `hute-prod` (état et liste affichés avant), build, `wrangler deploy` du Worker `hute`, smoke test, puis rollback du Worker si le smoke test échoue (architecture §11.2 et §11.3).
+- Garde-fous : le job échoue si la configuration est incomplète, ou si la base des migrations, celle du bundle et celle du Worker ne sont pas le même projet.
+- Smoke test de production : la nouvelle version est bien servie par `/api/health`, `/` répond, `get_catalog` répond depuis la base.
+- README : configuration attendue de l'environnement `production`.
+
+### Modifié (exploitation)
+
+- `deploy.yml` : un groupe de concurrence par branche, au lieu d'un groupe unique, pour que la préproduction et la production ne s'attendent pas l'une l'autre. Le job de préproduction ne tourne plus que sur `develop`. Ses étapes sont inchangées.
+
 ### Corrigé (front, administration : terme interdit vide)
 
 - Modération (A6) : un terme sans lettre ni chiffre (« *** ») en mode « Contenu dans le pseudo » est refusé dès le formulaire, avec un message qui dit pourquoi, au lieu de l'erreur générique renvoyée par la base (`HUTE_TERM_EMPTY`, trigger `blocked_terms_set_squashed`). Même compression que la base (`isEmptyTerm`), testée. Remarque de relecture de #16.
