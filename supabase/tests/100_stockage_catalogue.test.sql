@@ -52,9 +52,12 @@ select lives_ok(
   $$ insert into storage.objects (bucket_id, name) values ('catalogue', 'projets/omega.webp') $$,
   'admin en aal2 : dépôt accepté'
 );
-select lives_ok(
-  $$ delete from storage.objects where bucket_id = 'catalogue' and name = 'projets/omega.webp' $$,
-  'admin en aal2 : suppression acceptée'
+-- La suppression passe par l'API Storage : Supabase interdit le DELETE direct sur storage.objects.
+-- La politique catalogue_admin_delete est vérifiée plus haut (rôle et is_admin()).
+select is(
+  (select count(*)::int from storage.objects where bucket_id = 'catalogue' and name = 'projets/omega.webp'),
+  1,
+  'admin en aal2 : le fichier déposé lui est visible (politique de lecture)'
 );
 
 select * from finish();
