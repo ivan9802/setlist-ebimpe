@@ -4,6 +4,9 @@ import { describe, expect, it } from 'vitest'
 import schemaSql from '../../supabase/migrations/20261128000100_schema.sql?raw'
 import functionsSql from '../../supabase/migrations/20261128000300_functions.sql?raw'
 import moderationSql from '../../supabase/migrations/20261128000200_moderation.sql?raw'
+import lot4Sql from '../../supabase/migrations/20261129000100_admin_lot4.sql?raw'
+import templateCsv from '../../docs/modele-import-catalogue.csv?raw'
+import { IMPORT_COLUMNS, IMPORT_ISSUES, IMPORT_MAX_ROWS } from '../../shared/admin-contracts.ts'
 import {
   COMPOSE_DURATION_MAX_S,
   MAX_GUESTS,
@@ -73,5 +76,30 @@ describe('codes d’erreur SQL (ADR-008)', () => {
     const issues = [...moderationSql.matchAll(/return '([a-z_]+)';/g)].map((m) => m[1] ?? '')
     expect(issues.length).toBeGreaterThan(0)
     for (const issue of issues) expect(NICKNAME_ISSUES).toContain(issue)
+  })
+})
+
+describe('import du catalogue : SQL, contrat partagé et modèle CSV (lot 4)', () => {
+  it('les colonnes acceptées par la base sont celles du contrat', () => {
+    const declared = /c_columns constant text\[\] := array\[([^\]]+)\]/.exec(lot4Sql)?.[1] ?? ''
+    const columns = [...declared.matchAll(/'([a-z_]+)'/g)].map((m) => m[1] ?? '')
+    expect(columns).toEqual([...IMPORT_COLUMNS, '_line'])
+  })
+
+  it('le modèle CSV a exactement les en-têtes du contrat', () => {
+    const header = templateCsv.split(/\r?\n/)[0] ?? ''
+    expect(header.split(',')).toEqual([...IMPORT_COLUMNS])
+  })
+
+  it('chaque erreur renvoyée par la base a sa clé de message', () => {
+    const issues = [
+      ...new Set([...lot4Sql.matchAll(/'issue', '([a-z_]+)'/g)].map((m) => m[1] ?? '')),
+    ]
+    expect(issues.length).toBeGreaterThan(5)
+    for (const issue of issues) expect(IMPORT_ISSUES).toContain(issue)
+  })
+
+  it('même nombre de lignes maximal', () => {
+    expect(lot4Sql).toContain(`c_max_rows constant integer := ${IMPORT_MAX_ROWS};`)
   })
 })

@@ -4,6 +4,18 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (administration, lot 4 côté base : import CSV et tableau de bord)
+
+- `admin_import_catalog(p_payload, p_dry_run)` (UC-13, RG-CAT-06, RG-CAT-07, CA-20) : import tout ou rien des projets et des morceaux depuis les lignes du CSV lues par papaparse. Aperçu sans écriture (`p_dry_run`), rapport d'erreurs ligne par ligne (colonne inconnue, champ manquant, valeur invalide, doublon, contradiction entre lignes), correspondance sans casse ni accents, jamais de renommage, cellule vide = valeur inconnue ou conservée. Un seul import à la fois, journalisé.
+- `admin_dashboard()` (UC-19, D-2, maquette A2) : participations, exclusions et partages, volumes par jour et par heure (heure d'Abidjan), médiane et quartiles de la durée de composition, partages par canal, 10 premiers titres et 5 premiers guests, état de la campagne.
+- `shared/admin-contracts.ts` (colonnes, clés d'erreur, types des réponses) et modèle `docs/modele-import-catalogue.csv`, tenus alignés sur la migration par `tests/unit/sql-contracts.test.ts`.
+- Test pgTAP `070_import_tableau_de_bord` (42 assertions) : refus pour anon, service_role, non-admin et admin en aal1, chaque erreur du rapport, aucune écriture en cas d'erreur ou d'aperçu, réimport sans effet, chiffres exacts du tableau de bord.
+
+### Ajouté (exploitation, procédures admin)
+
+- Fiches d'exploitation (plan tâche 3.7, UC-15 à UC-17 et UC-20, D-3, D-5, D-6) : `admin-console-sql.md` (compte admin, termes interdits, catalogue, statistiques, journal, remise à zéro avant ouverture, suppression à 12 mois), `exclusion.md`, `retrait.md` et `campagne.md`.
+- Test pgTAP `060_procedures` (30 assertions) qui rejoue chaque requête des fiches telle qu'elle est écrite.
+
 ### Ajouté (front, v1.1 lot 2 : catalogue, guests, journal et export)
 
 Lot 2 de la v1.1 (`docs/planning/sprints.md` §2.2), maquettes A3, A4, A8 et A9.
