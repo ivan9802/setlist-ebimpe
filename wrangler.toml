@@ -16,10 +16,11 @@ run_worker_first = ["/api/*", "/t/*"]
 [observability]
 enabled = true
 
-# Production. SUPABASE_URL est renseignée au sprint 1, avec le projet hute-prod.
+# Production : projet Supabase hute-prod (siszqxlwaezhvgmdefpu). Pas de domaine propre : le site est servi
+# sur hute.<compte>.workers.dev, déjà admis comme même origine ; ALLOWED_ORIGINS reste vide.
 [vars]
 APP_VERSION = "dev"
-SUPABASE_URL = ""
+SUPABASE_URL = "https://siszqxlwaezhvgmdefpu.supabase.co"
 ALLOWED_ORIGINS = ""
 
 # Préproduction : un Worker distinct, pour que ses secrets (projet hute-staging, widget Turnstile
@@ -31,5 +32,5 @@ preview_urls = true
 
 [env.staging.vars]
 APP_VERSION = "staging"
-SUPABASE_URL = ""
+SUPABASE_URL = "https://siszqxlwaezhvgmdefpu.supabase.co"
 ALLOWED_ORIGINS = ""

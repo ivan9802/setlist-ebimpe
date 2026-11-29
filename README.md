@@ -85,3 +85,7 @@ Configuration GitHub attendue (Settings → Environments → `staging`) :
 | `CLOUDFLARE_ACCOUNT_ID` | Variable | Identifiant du compte Cloudflare |
 | `SUPABASE_PROJECT_REF` | Variable | Référence du projet `hute-staging` |
 | `STAGING_URL` | Variable | URL `https://hute-staging.<compte>.workers.dev` |
+| `VITE_SUPABASE_URL` | Variable | URL du projet Supabase `hute-staging` (publique, intégrée au bundle) |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Variable | Clé publiable `sb_publishable_…` du projet (publique par conception) |
+| `VITE_TURNSTILE_SITE_KEY` | Variable | Clé de site du widget Turnstile de préproduction |
+| `VITE_SENTRY_DSN` | Variable | DSN Sentry du front (facultatif) |
