@@ -4,6 +4,11 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (exploitation, procédures admin)
+
+- Fiches d'exploitation (plan tâche 3.7, UC-15 à UC-17 et UC-20, D-3, D-5, D-6) : `admin-console-sql.md` (compte admin, termes interdits, catalogue, statistiques, journal, remise à zéro avant ouverture, suppression à 12 mois), `exclusion.md`, `retrait.md` et `campagne.md`.
+- Test pgTAP `060_procedures` (30 assertions) qui rejoue chaque requête des fiches telle qu'elle est écrite.
+
 ### Ajouté (sécurité, J3 : CSP et en-têtes)
 
 - `shared/security-headers.ts`, source unique des en-têtes de sécurité (architecture §5.1.2 et §14, plan tâche 3.4) : CSP sans `unsafe-inline` ni `unsafe-eval`, qui n'autorise que la même origine, Turnstile (`challenges.cloudflare.com`, script et cadre), Supabase et Sentry (origines lues au build), et les images `data:` et `blob:` (grain du fond, carte PNG) ; HSTS, `nosniff`, `X-Frame-Options: DENY` et `frame-ancestors 'none'`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`.
