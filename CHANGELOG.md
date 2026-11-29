@@ -4,6 +4,22 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (front, administration lot 4 : tableau de bord)
+
+- `/admin/tableau-de-bord` (maquette A2, UC-19, D-2), nouvelle page d'arrivée de l'admin et premier lien du menu. Tout vient de `admin_dashboard` :
+  - 5 tuiles : set-lists valides (dont exclues), aujourd'hui (évolution sur la veille), durée médiane de composition avec Q1 et Q3, partages (par set-list), set-lists en attente de comptage ;
+  - set-lists par jour sur les 14 derniers jours (jours sans dépôt à 0, aujourd'hui en rouge), et par heure ;
+  - partages par canal, top 3 des titres et des guests (en % des set-lists), rappel des quotas avec les liens vers les consoles ;
+  - heure du calcul et « Actualiser ».
+- Les barres sont décoratives : leurs données sont aussi dans un tableau lu par les lecteurs d'écran.
+- Faux Supabase : `admin_dashboard`, même réponse que la base.
+- Tests : 4 tests unitaires et 1 test de bout en bout (axe compris).
+
+### Décisions (front, tableau de bord, à valider)
+
+- 5e tuile « En attente » (set-lists pas encore comptées dans les classements) au lieu de « Titres choisis » de la maquette : `admin_dashboard` ne renvoie pas le total des titres choisis.
+- « Par heure » porte sur toute la campagne, et non sur aujourd'hui comme le dit la maquette : c'est ce que calcule `admin_dashboard`.
+
 ### Ajouté (front, administration lot 4 : import CSV du catalogue)
 
 - Catalogue : « Importer un CSV » (maquette A3b, UC-13, CA-20). Le fichier est lu dans le navigateur (papaparse, séparateur « , » ou « ; » détecté, BOM retiré) puis vérifié par un essai à blanc de `admin_import_catalog` : lignes valides et en erreur, créations et mises à jour, erreurs ligne par ligne en français (« Le titre est vide. »), aperçu des 5 premières lignes valides. « Importer » reste inactif tant qu'une ligne est invalide (tout ou rien, RG-CAT-06). Si le catalogue a changé entre l'aperçu et l'import, le nouveau rapport s'affiche.
