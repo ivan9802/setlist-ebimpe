@@ -14,17 +14,20 @@ export type AdminFailure =
   /** Doublon (terme déjà présent). */
   | 'conflict'
   | 'not_found'
+  /** Suppression refusée : l'élément figure dans des set-lists (ou un projet a des titres). */
+  | 'referenced'
   | 'unknown'
 
 export type AdminResult<T> = { ok: true; value: T } | { ok: false; failure: AdminFailure }
 
-type Db = Pick<SupabaseClient, 'from' | 'rpc'>
+export type Db = Pick<SupabaseClient, 'from' | 'rpc'>
 
 export function failureOf(error: Pick<PostgrestError, 'code' | 'message'> | null): AdminFailure {
   if (!error) return 'unknown'
   if (error.code === '42501' || error.code === 'PGRST301' || error.code === 'PGRST303')
     return 'forbidden'
   if (error.code === '23505') return 'conflict'
+  if (error.message === 'HUTE_ITEM_REFERENCED' || error.code === '23503') return 'referenced'
   if (error.code === '23514' || error.code === '22P02' || error.code === '22007') return 'invalid'
   if (error.code === 'PGRST116' || error.message === 'HUTE_NOT_FOUND') return 'not_found'
   if (error.code === 'P0001') return 'invalid'
@@ -33,7 +36,7 @@ export function failureOf(error: Pick<PostgrestError, 'code' | 'message'> | null
   return 'unknown'
 }
 
-async function run<T>(
+export async function run<T>(
   query: PromiseLike<{ data: unknown; error: PostgrestError | null; count?: number | null }>,
   map: (data: unknown, count: number | null) => T,
 ): Promise<AdminResult<T>> {
@@ -308,4 +311,84 @@ export async function getCatalogNames(db: Db = adminClient()): Promise<AdminResu
   if (!tracks.ok) return tracks
   if (!guests.ok) return guests
   return { ok: true, value: { tracks: tracks.value, guests: guests.value } }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Termes interdits (maquette A6, docs/moderation/termes-interdits.md)
+// ---------------------------------------------------------------------------------------------
+
+export type MatchMode = 'word' | 'substring'
+
+/** Catégories de la liste initiale (migration 0002), dans l'ordre du document de modération. */
+export const TERM_CATEGORIES = [
+  'injure',
+  'injure_locale',
+  'injure_en',
+  'haine',
+  'sexuel',
+  'usurpation',
+] as const
+
+export type BlockedTerm = {
+  term: string
+  mode: MatchMode
+  category: string | null
+  createdAt: string
+}
+
+type TermRow = { term: string; match_mode: MatchMode; category: string | null; created_at: string }
+
+export function listBlockedTerms(db: Db = adminClient()): Promise<AdminResult<BlockedTerm[]>> {
+  return run(
+    db
+      .from('blocked_terms')
+      .select('term,match_mode,category,created_at')
+      .order('created_at', { ascending: false })
+      .order('term'),
+    (rows) =>
+      (rows as TermRow[]).map((r) => ({
+        term: r.term,
+        mode: r.match_mode,
+        category: r.category,
+        createdAt: r.created_at,
+      })),
+  )
+}
+
+/** Forme enregistrée d'un terme saisi : espaces de bord retirés, minuscules. */
+export const normalizeTerm = (term: string) => term.trim().toLowerCase()
+
+export function addBlockedTerm(
+  term: { term: string; mode: MatchMode; category: string },
+  db: Db = adminClient(),
+): Promise<AdminResult<null>> {
+  return run(
+    db.from('blocked_terms').insert({
+      term: normalizeTerm(term.term),
+      match_mode: term.mode,
+      category: term.category.trim() || null,
+    }),
+    () => null,
+  )
+}
+
+export function removeBlockedTerm(
+  term: string,
+  db: Db = adminClient(),
+): Promise<AdminResult<null>> {
+  return run(db.from('blocked_terms').delete().eq('term', term), () => null)
+}
+
+/** Les 200 derniers pseudos, pour tester un terme avant de l'ajouter (maquette A6). */
+export const RECENT_NICKNAMES = 200
+
+export function recentNicknames(db: Db = adminClient()): Promise<AdminResult<string[]>> {
+  return run(
+    db
+      .from('playlists')
+      .select('nickname')
+      .order('created_at', { ascending: false })
+      .limit(RECENT_NICKNAMES),
+    (rows) => (rows as { nickname: string }[]).map((r) => r.nickname),
+  )
 }

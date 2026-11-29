@@ -4,17 +4,39 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
-### Ajouté (front, v1.1 lot 1 : administration, accès, set-lists et campagne)
+### Ajouté (front, v1.1 lot 2 : catalogue, guests, journal et export)
 
-Lot 1 de la v1.1 (`docs/planning/sprints.md` §2.2), maquettes A1, A1b, A5, A5b et A7 (page 3, « à valider »). L'écran Modération arrive dans la PR suivante.
+Lot 2 de la v1.1 (`docs/planning/sprints.md` §2.2), maquettes A3, A4, A8 et A9.
 
-- `/admin/*` dans un chunk à part avec supabase-js (65,6 Ko sur un budget de 150 Ko). Le parcours fan n'en charge rien : chargement initial inchangé (95,5 Ko), vérifié en CI et par un test de bout en bout.
+- Catalogue (A3) : morceaux et projets en onglets, recherche sans accents, filtres par projet, type et statut. Panneau d'édition sur le côté (titre, projet, type, artistes invités, année, durée, pochette, ordre, actif), ajout d'un titre ou d'un projet.
+- Guests (A4) : la galerie dans son ordre, nombre de set-lists qui citent chaque guest, « ↑ ↓ » pour réordonner, ajout et modification dans le même panneau.
+- Journal (A8) : toutes les actions, de la plus récente à la plus ancienne, filtrées par type et par période, décrites en français (« Exclusion · Set-list … · Motif : … », « Titre modifié · STRIP · Invités : — → Gazo »). Une action faite depuis la console SQL est signalée.
+- Export CSV (A9, CA-19) : set-lists (code, pseudo, date, statut, 20 titres et 5 guests en clair, durée), exclues sur demande, par lots de 1 000 ; classements des titres, des guests et des projets. Toute cellule qui commence par =, +, -, @, une tabulation ou un retour chariot est neutralisée. Séparateur « ; » et BOM, pour Excel en français.
+- Un élément déjà choisi ne se supprime pas (refus `HUTE_ITEM_REFERENCED` de la base) : le panneau le dit et propose de le désactiver. « Supprimer » n'apparaît que pour un élément jamais choisi.
+- Formulaires contrôlés comme les tables (longueurs, années de 1990 à 2100, adresses en https).
+- `Dialog` en panneau latéral, `SelectField` et interrupteur « Actif ».
+- Faux Supabase : tables projets, titres et guests modifiables, statistiques recalculées, journal tenu à chaque écriture, export paginé.
+- Tests : 12 tests unitaires et 4 tests de bout en bout (axe compris, fichiers CSV téléchargés et relus).
+
+### Décisions (front, v1.1 lot 2, à valider)
+
+- Un nouveau guest arrive en fin de galerie. Réordonner renumérote les guests 1, 2, 3… dans l'ordre affiché.
+- Un projet qui contient des titres ne se supprime pas (contrainte de la base) : on le désactive.
+- **CSV écrit sans papaparse** (prévu par l'architecture pour le chunk admin) : l'export n'en a pas besoin, une fonction de 15 lignes testée suffit. papaparse viendra, si besoin, avec l'import CSV (lot 4).
+- Période par défaut du journal : 7 jours, comme la maquette.
+
+### Ajouté (front, v1.1 lot 1 : administration)
+
+Lot 1 de la v1.1 (`docs/planning/sprints.md` §2.2), maquettes A1, A1b, A5, A5b, A6 et A7 (page 3, « à valider »).
+
+- `/admin/*` dans un chunk à part avec supabase-js (67,8 Ko sur un budget de 150 Ko). Le parcours fan n'en charge rien : chargement initial inchangé (95,5 Ko), vérifié en CI et par un test de bout en bout.
 - Connexion en deux étapes (architecture §5.4.2) :
   - e-mail et mot de passe, avec un message qui ne dit jamais lequel est faux ;
   - code TOTP à 6 chiffres (session aal2), avec collage et remplissage automatique du code ;
   - session gardée et rafraîchie, déconnexion ;
   - compte sans droit d'administration : « Accès refusé ».
 - Set-lists (A5, A5b) : recherche par pseudo ou par code complet, filtres de statut et de période, pagination avec total, durée de composition. Exclusion avec un motif obligatoire et un commentaire, rétablissement, détail de la set-list (« Voir »). Focus initial sur « Annuler ».
+- Modération (A6) : termes interdits avec recherche, filtre par catégorie et retrait. Avant l'ajout, un test montre quels pseudos parmi les 200 derniers le terme bloquerait. Doublon refusé.
 - Campagne (A7) :
   - état calculé comme `private.campaign_is_open` (ouverte, programmée, terminée, fermée), repris par la pastille de chaque écran ;
   - paramètres contrôlés comme `campaign_settings`, heures d'Abidjan ;
@@ -22,13 +44,14 @@ Lot 1 de la v1.1 (`docs/planning/sprints.md` §2.2), maquettes A1, A1b, A5, A5b 
 - Sous 1 024 px : menu repliable, tableaux en cartes, dialogues plein écran (règle annotée de la page 3).
 - `Dialog` (composant ui) : `<dialog>` natif, Échap, focus initial choisi, focus rendu à l'ouverture. `Button` accepte une `ref`.
 - Faux Supabase (`tests/fixtures/admin.ts`) pour tout le lot 1 : Auth avec TOTP, PostgREST sous « RLS », `admin_set_playlist_status`. Il sert aux tests et au mode maquette. Comptes : `admin@exemple.ci`, `nouveau@exemple.ci` (premier enrôlement) et `fan@exemple.ci` (sans droit) ; mot de passe `motdepasse-fictif`, code `123456`.
-- Tests : 19 tests unitaires (vrai client supabase-js sur le faux Supabase) et 9 tests de bout en bout (axe compris).
+- Tests : 24 tests unitaires (vrai client supabase-js sur le faux Supabase) et 11 tests de bout en bout (axe compris).
 
 ### Décisions (front, v1.1 lot 1, à valider)
 
 - **Enrôlement TOTP à la première connexion**, sans maquette dédiée : QR code et clé à saisir à la main, sur la carte de A1b. Sans cela, le compte admin ne peut pas obtenir de session aal2.
 - **« Ouvrir maintenant » l'emporte sur la programmation** (note de A7) : le drapeau `is_open` est levé, et une ouverture future ou une clôture déjà passée est effacée. « Clôturer » baisse seulement le drapeau.
-- La barre latérale ne montre que les écrans livrés. Les autres arrivent avec les PR suivantes et les lots 2 et 4.
+- **Le test d'un terme se fait dans le navigateur**, avec la même forme comprimée que `private.squash_text`. Aucune fonction SQL n'existe pour ça ; un test unitaire vérifie que les tables de sosies restent celles de la migration 0002.
+- La barre latérale ne montre que les écrans livrés (Set-lists, Modération, Campagne). Les autres arrivent avec les lots 2 et 4.
 - Période par défaut des set-lists : les dernières 24 h, comme la maquette.
 - La confirmation de clôture est un dialogue modal (comme A5b), et non un panneau à côté du formulaire.
 - `check-secrets` cherche maintenant une clé `sb_secret_` suivie de son corps. supabase-js contient le préfixe seul, pour reconnaître le type d'une clé : ce n'est pas un secret.
