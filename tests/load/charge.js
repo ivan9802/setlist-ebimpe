@@ -1,0 +1,169 @@
+// Test de charge CA-NF-03 (cadrage OT-3, plan tâche 3.8) : 20 soumissions par seconde et
+// 300 lectures par seconde pendant 10 minutes, en préproduction uniquement, 0 % d'erreur serveur.
+//
+// Lancé par .github/workflows/load-test.yml (Actions → « Test de charge » → Run workflow).
+//
+// - Soumissions : submit_playlist appelée directement sur l'API Supabase avec la clé secrète, comme
+//   le fait le Worker. Turnstile bloque toute soumission automatisée par /api/submit (c'est voulu) :
+//   la vérification Turnstile du Worker n'est donc pas mesurée, la base l'est.
+// - Lectures : réparties comme le trafic réel (architecture §3.4) : get_catalog et get_stats sur
+//   l'API Supabase avec la clé publiable, comme le front, et une part de /t/:code sur le Worker.
+//
+// Les participations créées ont un pseudo « Charge… » : la requête de nettoyage est dans
+// docs/procedures/test-de-charge.md.
+/* global __ENV, __VU, __ITER -- variables globales de k6 */
+import http from 'k6/http'
+import { check, fail } from 'k6'
+import { Counter } from 'k6/metrics'
+
+const SUPABASE_URL = __ENV.SUPABASE_URL
+const PUBLISHABLE_KEY = __ENV.SUPABASE_PUBLISHABLE_KEY
+const SECRET_KEY = __ENV.SUPABASE_SECRET_KEY
+const SITE_URL = (__ENV.SITE_URL || '').replace(/\/$/, '')
+const DURATION = __ENV.DURATION || '10m'
+const SUBMIT_RATE = Number(__ENV.SUBMIT_RATE || 20)
+const READ_RATE = Number(__ENV.READ_RATE || 300)
+
+const serverErrors = new Counter('erreurs_serveur')
+const refused = new Counter('soumissions_refusees')
+
+export const options = {
+  discardResponseBodies: false,
+  scenarios: {
+    soumissions: {
+      executor: 'constant-arrival-rate',
+      exec: 'submit',
+      rate: SUBMIT_RATE,
+      timeUnit: '1s',
+      duration: DURATION,
+      preAllocatedVUs: 40,
+      maxVUs: 200,
+    },
+    lectures: {
+      executor: 'constant-arrival-rate',
+      exec: 'read',
+      rate: READ_RATE,
+      timeUnit: '1s',
+      duration: DURATION,
+      preAllocatedVUs: 150,
+      maxVUs: 600,
+    },
+  },
+  thresholds: {
+    // CA-NF-03 : 0 % d'erreur serveur. Une soumission refusée par la base (pseudo, campagne) compte
+    // à part : le test la rend visible mais ne la confond pas avec une panne.
+    erreurs_serveur: ['count==0'],
+    soumissions_refusees: ['count==0'],
+    'http_req_failed{scenario:soumissions}': ['rate==0'],
+    'http_req_failed{scenario:lectures}': ['rate==0'],
+    // Repères de latence, révisables après le premier test.
+    'http_req_duration{scenario:soumissions}': ['p(95)<1500'],
+    'http_req_duration{scenario:lectures}': ['p(95)<800'],
+    // Les cadences demandées ont été tenues (aucune itération abandonnée faute de VU).
+    dropped_iterations: ['count==0'],
+  },
+}
+
+const json = { 'content-type': 'application/json' }
+const publicHeaders = { ...json, apikey: PUBLISHABLE_KEY }
+
+export function setup() {
+  for (const [name, value] of Object.entries({
+    SUPABASE_URL,
+    PUBLISHABLE_KEY,
+    SECRET_KEY,
+    SITE_URL,
+  })) {
+    if (!value) fail(`Variable manquante : ${name}`)
+  }
+  const res = http.post(`${SUPABASE_URL}/rest/v1/rpc/get_catalog`, '{}', { headers: publicHeaders })
+  if (res.status !== 200) fail(`get_catalog a répondu ${res.status}`)
+  const catalog = res.json()
+  if (!catalog.campaign.isOpen)
+    fail('La campagne est fermée : ouvre-la avant le test (docs/procedures/campagne.md).')
+  const trackIds = catalog.tracks.map((t) => t.id)
+  const guestIds = catalog.guests.map((g) => g.id)
+  if (trackIds.length === 0) fail('Catalogue vide : aucun titre actif.')
+  return {
+    trackIds,
+    guestIds,
+    maxTracks: Math.min(catalog.campaign.maxTracks, trackIds.length),
+    maxGuests: Math.min(catalog.campaign.maxGuests, guestIds.length),
+    noticeVersion: catalog.campaign.noticeVersion,
+  }
+}
+
+const pick = (ids, n) => {
+  const copy = ids.slice()
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[copy[i], copy[j]] = [copy[j], copy[i]]
+  }
+  return copy.slice(0, n)
+}
+
+// Pseudo sans chiffre ni voyelle après « Charge » : 8 chiffres ou plus seraient pris pour un numéro
+// de téléphone (RG-MOD-01), sans voyelle aucun terme interdit ne peut se former par hasard, et
+// sans « w » ni « h » pas de « www » ni « http », pris pour un lien.
+const CONSONANTS = 'bcdfgjklmnpqrstvxz'
+const letters = (n) => {
+  let out = ''
+  do {
+    out = CONSONANTS[n % CONSONANTS.length] + out
+    n = Math.floor(n / CONSONANTS.length)
+  } while (n > 0)
+  return out
+}
+
+const uuid = () =>
+  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.floor(Math.random() * 16)
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16)
+  })
+
+export function submit(data) {
+  const body = {
+    p_nickname: `Charge${letters(__VU)}${letters(__ITER)}`,
+    p_track_ids: pick(data.trackIds, 1 + Math.floor(Math.random() * data.maxTracks)),
+    p_guest_ids: pick(data.guestIds, Math.floor(Math.random() * (data.maxGuests + 1))),
+    p_notice_version: data.noticeVersion,
+    p_idempotency_key: uuid(),
+    p_compose_duration_s: 30 + Math.floor(Math.random() * 300),
+  }
+  const res = http.post(`${SUPABASE_URL}/rest/v1/rpc/submit_playlist`, JSON.stringify(body), {
+    headers: { ...json, apikey: SECRET_KEY },
+    tags: { requete: 'submit_playlist' },
+  })
+  if (res.status >= 500 || res.status === 0) serverErrors.add(1, { requete: 'submit_playlist' })
+  else if (res.status !== 200) refused.add(1, { statut: String(res.status) })
+  check(res, { 'soumission acceptée (200, code)': (r) => r.status === 200 && !!r.json('code') })
+}
+
+export function read() {
+  const roll = Math.random()
+  let res
+  let requete
+  if (roll < 0.45) {
+    requete = 'get_catalog'
+    res = http.post(`${SUPABASE_URL}/rest/v1/rpc/get_catalog`, '{}', {
+      headers: publicHeaders,
+      tags: { requete },
+    })
+  } else if (roll < 0.9) {
+    requete = 'get_stats'
+    res = http.post(`${SUPABASE_URL}/rest/v1/rpc/get_stats`, '{}', {
+      headers: publicHeaders,
+      tags: { requete },
+    })
+  } else {
+    // Lien partagé : code au hasard. Une page générique est servie pour un code inconnu (200).
+    requete = '/t/:code'
+    const code = Array.from(
+      { length: 10 },
+      () => '0123456789ABCDEFGHJKMNPQRSTVWXYZ'[Math.floor(Math.random() * 32)],
+    ).join('')
+    res = http.get(`${SITE_URL}/t/${code}`, { tags: { requete, name: `${SITE_URL}/t/:code` } })
+  }
+  if (res.status >= 500 || res.status === 0) serverErrors.add(1, { requete })
+  check(res, { 'lecture réussie (200)': (r) => r.status === 200 })
+}
