@@ -4,6 +4,23 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (front, v1.1 lot 2 : catalogue et guests)
+
+Lot 2 de la v1.1 (`docs/planning/sprints.md` §2.2), maquettes A3 et A4. Le journal et l'export CSV suivent dans la PR suivante.
+
+- Catalogue (A3) : morceaux et projets en onglets, recherche sans accents, filtres par projet, type et statut. Panneau d'édition sur le côté (titre, projet, type, artistes invités, année, durée, pochette, ordre, actif), ajout d'un titre ou d'un projet.
+- Guests (A4) : la galerie dans son ordre, nombre de set-lists qui citent chaque guest, « ↑ ↓ » pour réordonner, ajout et modification dans le même panneau.
+- Un élément déjà choisi ne se supprime pas (refus `HUTE_ITEM_REFERENCED` de la base) : le panneau le dit et propose de le désactiver. « Supprimer » n'apparaît que pour un élément jamais choisi.
+- Formulaires contrôlés comme les tables (longueurs, années de 1990 à 2100, adresses en https).
+- `Dialog` en panneau latéral, `SelectField` et interrupteur « Actif ».
+- Faux Supabase : tables projets, titres et guests modifiables, statistiques recalculées, journal tenu à chaque écriture, export paginé.
+- Tests : 6 tests unitaires et 2 tests de bout en bout (axe compris).
+
+### Décisions (front, v1.1 lot 2, à valider)
+
+- Un nouveau guest arrive en fin de galerie. Réordonner renumérote les guests 1, 2, 3… dans l'ordre affiché.
+- Un projet qui contient des titres ne se supprime pas (contrainte de la base) : on le désactive.
+
 ### Ajouté (front, v1.1 lot 1 : administration)
 
 Lot 1 de la v1.1 (`docs/planning/sprints.md` §2.2), maquettes A1, A1b, A5, A5b, A6 et A7 (page 3, « à valider »).

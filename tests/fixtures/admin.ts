@@ -107,6 +107,11 @@ export class FakeSupabase {
   readonly users: User[]
   readonly playlists: Row[]
   readonly terms: Row[]
+  readonly projects: Row[]
+  readonly tracks: Row[]
+  readonly guests: Row[]
+  /** Journal en ajout seul, le plus récent en dernier (admin_actions). */
+  readonly actions: Row[] = []
   campaign: Row
   private readonly sessions = new Map<string, { userId: string; aal: 'aal1' | 'aal2' }>()
   private readonly now: () => number
@@ -180,6 +185,106 @@ export class FakeSupabase {
       ['nazi', 'word', 'haine'],
       ['porn', 'substring', 'sexuel'],
     ].map(([term, match_mode, category]) => ({ term, match_mode, category, created_at: created }))
+    const catalog = makeCatalog()
+    this.projects = catalog.projects.map((p, i) => ({
+      id: p.id,
+      name: p.name,
+      project_type: p.type,
+      release_year: p.year,
+      cover_url: p.coverUrl,
+      is_active: true,
+      display_order: i + 1,
+    }))
+    this.tracks = catalog.tracks.map((t, i) => ({
+      id: t.id,
+      project_id: t.projectId,
+      title: t.title,
+      track_type: t.type,
+      featured_artists: t.featuredArtists,
+      release_year: t.year,
+      duration_seconds: t.durationS,
+      cover_url: t.coverUrl,
+      is_active: i !== 7,
+      display_order: i + 1,
+    }))
+    this.guests = catalog.guests.map((g, i) => ({
+      id: g.id,
+      artist_name: g.name,
+      category: g.category,
+      description: g.description,
+      image_url: g.imageUrl,
+      reference_url: null,
+      is_active: i !== 7,
+      display_order: i + 1,
+    }))
+    // Journal de départ : une exclusion, un ajout de terme, une campagne ouverte.
+    this.log(
+      'playlist_exclude',
+      'playlists',
+      String(this.playlists[2]?.public_code ?? ''),
+      {
+        reason: 'automated',
+        comment: 'Rafale de dépôts.',
+      },
+      t0 - 3600 * 1000,
+    )
+    this.log(
+      'insert',
+      'blocked_terms',
+      'djandjou',
+      {
+        new: { term: 'djandjou', match_mode: 'substring', category: 'injure_locale' },
+      },
+      t0 - 2 * 24 * 3600 * 1000,
+    )
+    this.log(
+      'update',
+      'campaign_settings',
+      '1',
+      { changes: { is_open: [false, true] } },
+      t0 - 3 * 24 * 3600 * 1000,
+    )
+  }
+
+  private log(action: string, table: string, target: string | null, details: Row, at = this.now()) {
+    this.actions.push({
+      id: this.actions.length + 1,
+      admin_id: 'u-admin',
+      action,
+      target_table: table,
+      target_id: target,
+      details,
+      created_at: new Date(at).toISOString(),
+    })
+  }
+
+  /** Statistiques recalculées sur les set-lists valides, comme refresh_stats_full. */
+  private stats(): { tracks: Row[]; guests: Row[]; snapshot: Row } {
+    const valid = this.playlists.filter((p) => p.status === 'valid')
+    const tracks = new Map<number, { selections: number; first: number }>()
+    const guests = new Map<number, number>()
+    for (const p of valid) {
+      ;(p.track_ids as number[]).forEach((id, i) => {
+        const s = tracks.get(id) ?? { selections: 0, first: 0 }
+        s.selections++
+        if (i === 0) s.first++
+        tracks.set(id, s)
+      })
+      for (const id of p.guest_ids as number[]) guests.set(id, (guests.get(id) ?? 0) + 1)
+    }
+    return {
+      tracks: [...tracks].map(([track_id, s]) => ({
+        track_id,
+        selections: s.selections,
+        first_positions: s.first,
+      })),
+      guests: [...guests].map(([guest_id, selections]) => ({ guest_id, selections })),
+      snapshot: {
+        id: 1,
+        computed_at: new Date(this.now() - 60 * 1000).toISOString(),
+        payload: { totals: { participations: valid.length } },
+      },
+    }
   }
 
   handle(req: FakeRequest): FakeResponse {
@@ -317,6 +422,25 @@ export class FakeSupabase {
       if (fn === 'is_admin') return { status: 200, body: this.isAdmin(req) }
       if (!this.isAdmin(req)) return denied
       if (fn === 'admin_set_playlist_status') return this.setStatus(req.body as Row)
+      if (fn === 'admin_export_playlists') {
+        const args = (req.body ?? {}) as { p_after_id?: number; p_limit?: number }
+        const rows = [...this.playlists]
+          .sort((x, y) => (x.id as number) - (y.id as number))
+          .filter((r) => (r.id as number) > (args.p_after_id ?? 0))
+          .slice(0, Math.min(Math.max(args.p_limit ?? 1000, 1), 5000))
+          .map((r) => ({
+            id: r.id,
+            public_code: r.public_code,
+            nickname: r.nickname,
+            track_ids: r.track_ids,
+            guest_ids: r.guest_ids,
+            status: r.status,
+            excluded_reason: r.excluded_reason,
+            compose_duration_s: r.compose_duration_s,
+            created_at: r.created_at,
+          }))
+        return { status: 200, body: rows }
+      }
       return {
         status: 404,
         body: { code: 'PGRST202', message: 'fonction inconnue (faux Supabase)' },
@@ -328,7 +452,7 @@ export class FakeSupabase {
     if (!table) return { status: 404, body: { code: '42P01', message: 'table inconnue' } }
     const matches = (row: Row) => this.filters(req.search).every((test) => test(row))
 
-    if (req.method === 'GET') {
+    if (req.method === 'GET' || req.method === 'HEAD') {
       let rows = table.filter(matches)
       rows = this.sort(rows, req.search.get('order'))
       const total = rows.length
@@ -341,8 +465,11 @@ export class FakeSupabase {
           ? `${offset}-${offset + rows.length - 1}/${total}`
           : `*/${total}`,
       }
+      if (req.method === 'HEAD') return { status: 200, headers }
       return this.reply(req, selected, headers)
     }
+    const catalogue = { projects: this.projects, tracks: this.tracks, guests: this.guests }[route]
+    if (catalogue) return this.writeCatalogue(req, route, catalogue, matches)
     if (req.method === 'POST' && route === 'blocked_terms') {
       const row = req.body as Row
       if (this.terms.some((t) => t.term === row.term))
@@ -351,24 +478,29 @@ export class FakeSupabase {
           body: { code: '23505', message: 'duplicate key value', details: null, hint: null },
         }
       this.terms.unshift({ ...row, created_at: new Date(this.now()).toISOString() })
+      this.log('insert', 'blocked_terms', String(row.term), { new: row })
       return { status: 201 }
     }
     if (req.method === 'PATCH' && route === 'campaign_settings') {
+      const before = { ...this.campaign }
       Object.assign(this.campaign, req.body as Row, {
         updated_at: new Date(this.now()).toISOString(),
       })
+      this.log('update', 'campaign_settings', '1', { changes: this.changes(before, this.campaign) })
       return this.reply(req, [this.project(this.campaign, req.search.get('select'))])
     }
     if (req.method === 'DELETE' && route === 'blocked_terms') {
       const gone = this.terms.filter(matches)
-      for (const row of gone) this.terms.splice(this.terms.indexOf(row), 1)
+      for (const row of gone) {
+        this.terms.splice(this.terms.indexOf(row), 1)
+        this.log('delete', 'blocked_terms', String(row.term), { old: row })
+      }
       return { status: 204 }
     }
     return { status: 405, body: { code: 'PGRST105', message: 'méthode non prise en charge' } }
   }
 
   private table(route: string): Row[] | null {
-    const catalog = makeCatalog()
     switch (route) {
       case 'playlists':
         return this.playlists
@@ -376,14 +508,20 @@ export class FakeSupabase {
         return this.terms
       case 'campaign_settings':
         return [this.campaign]
+      case 'projects':
+        return this.projects
       case 'tracks':
-        return catalog.tracks.map((t) => ({
-          id: t.id,
-          title: t.title,
-          featured_artists: t.featuredArtists,
-        }))
+        return this.tracks
       case 'guests':
-        return catalog.guests.map((g) => ({ id: g.id, artist_name: g.name }))
+        return this.guests
+      case 'track_stats':
+        return this.stats().tracks
+      case 'guest_stats':
+        return this.stats().guests
+      case 'stats_snapshot':
+        return [this.stats().snapshot]
+      case 'admin_actions':
+        return this.actions
       default:
         return null
     }
@@ -436,6 +574,16 @@ export class FakeSupabase {
       const op = expression.slice(0, dot)
       const value = expression.slice(dot + 1)
       if (op === 'eq') tests.push((row) => String(row[column]) === value)
+      if (op === 'neq') tests.push((row) => String(row[column]) !== value)
+      if (op === 'in') {
+        const set = new Set(
+          value
+            .replace(/^\(|\)$/g, '')
+            .split(',')
+            .map((v) => v.replace(/^"|"$/g, '')),
+        )
+        tests.push((row) => set.has(String(row[column])))
+      }
       if (op === 'gte') tests.push((row) => String(row[column]) >= value)
       if (op === 'ilike') {
         const pattern = value.replace(
@@ -453,6 +601,70 @@ export class FakeSupabase {
     return tests
   }
 
+  private changes(before: Row, after: Row): Row {
+    const out: Row = {}
+    for (const key of Object.keys(after)) {
+      if (key === 'updated_at') continue
+      if (JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+        out[key] = [before[key], after[key]]
+    }
+    return out
+  }
+
+  /** Projets, titres et guests : insertion, mise à jour, suppression, journalisées. */
+  private writeCatalogue(
+    req: FakeRequest,
+    route: string,
+    table: Row[],
+    matches: (row: Row) => boolean,
+  ): FakeResponse {
+    const select = req.search.get('select')
+    if (req.method === 'POST') {
+      const row: Row = {
+        ...(req.body as Row),
+        id: Math.max(0, ...table.map((r) => r.id as number)) + 1,
+      }
+      table.push(row)
+      this.log('insert', route, String(row.id), { new: row })
+      return select
+        ? { ...this.reply(req, [this.project(row, select)]), status: 201 }
+        : { status: 201 }
+    }
+    if (req.method === 'PATCH') {
+      const hit = table.filter(matches)
+      for (const row of hit) {
+        const before = { ...row }
+        Object.assign(row, req.body as Row)
+        this.log('update', route, String(row.id), { changes: this.changes(before, row) })
+      }
+      return select
+        ? this.reply(
+            req,
+            hit.map((r) => this.project(r, select)),
+          )
+        : { status: 204 }
+    }
+    if (req.method === 'DELETE') {
+      const hit = table.filter(matches)
+      const column = route === 'tracks' ? 'track_ids' : route === 'guests' ? 'guest_ids' : null
+      for (const row of hit) {
+        if (
+          column &&
+          this.playlists.some((p) => (p[column] as number[]).includes(row.id as number))
+        )
+          return { status: 400, body: { code: 'P0001', message: 'HUTE_ITEM_REFERENCED' } }
+        if (route === 'projects' && this.tracks.some((t) => t.project_id === row.id))
+          return { status: 409, body: { code: '23503', message: 'foreign key violation' } }
+      }
+      for (const row of hit) {
+        table.splice(table.indexOf(row), 1)
+        this.log('delete', route, String(row.id), { old: row })
+      }
+      return { status: 204 }
+    }
+    return { status: 405, body: { code: 'PGRST105', message: 'méthode non prise en charge' } }
+  }
+
   private setStatus(args: Row): FakeResponse {
     const row = this.playlists.find((p) => p.public_code === args.p_code)
     if (!row) return { status: 400, body: { code: 'P0001', message: 'HUTE_NOT_FOUND' } }
@@ -465,7 +677,12 @@ export class FakeSupabase {
         excluded_comment: args.p_comment ?? null,
         excluded_at: new Date(this.now()).toISOString(),
       })
+      this.log('playlist_exclude', 'playlists', String(args.p_code), {
+        reason: args.p_reason,
+        comment: args.p_comment ?? null,
+      })
     } else {
+      this.log('playlist_restore', 'playlists', String(args.p_code), {})
       Object.assign(row, {
         status: 'valid',
         excluded_reason: null,

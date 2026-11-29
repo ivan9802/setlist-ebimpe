@@ -50,12 +50,69 @@ export function CampaignPill() {
 }
 
 /** Titre de l'écran, et la pastille de campagne dans sa colonne fixe (x = 880 px, maquettes A5 à A7). */
-export function PageHeader({ title }: { title: string }) {
+export function PageHeader({ title, action }: { title: string; action?: ReactNode }) {
   return (
-    <header className="flex flex-wrap items-center gap-x-10 gap-y-4 xl:grid xl:grid-cols-[36.5rem_auto] xl:justify-start">
+    <header className="flex flex-wrap items-center gap-x-10 gap-y-4 xl:grid xl:grid-cols-[36.5rem_auto_1fr]">
       <h1 className="font-display text-[3.25rem] leading-none font-black uppercase">{title}</h1>
       <CampaignPill />
+      {action && <div className="xl:justify-self-end">{action}</div>}
     </header>
+  )
+}
+
+type SelectFieldProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'id'> & {
+  label: string
+  children: ReactNode
+}
+
+/** Liste déroulante de formulaire, de la même famille que Field (libellé visible au-dessus). */
+export function SelectField({ label, children, className, ...rest }: SelectFieldProps) {
+  const id = useId()
+  return (
+    <div className={cx('flex flex-col gap-2', className)}>
+      <label htmlFor={id} className="font-semibold">
+        {label}
+      </label>
+      <select
+        {...rest}
+        id={id}
+        className="min-h-[3.125rem] w-full rounded-control border border-concrete bg-concrete px-4 text-body text-paper focus:border-paper"
+      >
+        {children}
+      </select>
+    </div>
+  )
+}
+
+/** Interrupteur « Actif » (maquette A3) : une case à cocher native, rôle switch. */
+export function SwitchField({
+  label,
+  checked,
+  onChange,
+  className,
+}: {
+  label: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+  className?: string
+}) {
+  return (
+    <label
+      className={cx('flex min-h-11 cursor-pointer items-center gap-3 font-semibold', className)}
+    >
+      <input
+        type="checkbox"
+        role="switch"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="peer sr-only"
+      />
+      <span
+        aria-hidden="true"
+        className="relative h-7 w-[3.25rem] rounded-pill bg-concrete transition-colors peer-checked:bg-success peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus after:absolute after:top-0.5 after:left-0.5 after:size-6 after:rounded-full after:bg-paper after:transition-transform peer-checked:after:translate-x-6"
+      />
+      {label}
+    </label>
   )
 }
 
