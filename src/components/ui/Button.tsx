@@ -8,7 +8,10 @@ import { cx } from '../../lib/cx.ts'
 import { t } from '../../lib/messages.fr.ts'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'link'
-/** `compact` : 44 px de haut, marges réduites (rangée de 3 boutons de la maquette 06). */
+/**
+ * `compact` : marges réduites (rangée de 3 boutons de la maquette 06, barre de la maquette 07),
+ * en gardant la cible tactile de 48 px de la DA (§4, §10).
+ */
 export type ButtonSize = 'regular' | 'compact'
 
 const BASE =
@@ -31,7 +34,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
 /** Hauteur et marges des boutons pleins ou à contour ; le texte seul garde les siennes. */
 const SIZES: Record<ButtonSize, string> = {
   regular: 'min-h-13 px-6',
-  compact: 'min-h-11 px-3',
+  compact: 'min-h-12 px-3',
 }
 
 export function buttonClasses(
@@ -117,14 +120,19 @@ export function Button({
   )
 }
 
-type ButtonLinkProps = LinkProps & { variant?: ButtonVariant; fullWidth?: boolean }
+type ButtonLinkProps = LinkProps & {
+  variant?: ButtonVariant
+  fullWidth?: boolean
+  size?: ButtonSize
+}
 
 /** Lien de navigation qui a l'apparence d'un bouton (ex. « Composer ma set-list »). */
 export function ButtonLink({
   variant = 'primary',
   fullWidth = false,
+  size = 'regular',
   className,
   ...rest
 }: ButtonLinkProps) {
-  return <Link {...rest} className={cx(buttonClasses(variant, fullWidth), className)} />
+  return <Link {...rest} className={cx(buttonClasses(variant, fullWidth, size), className)} />
 }
