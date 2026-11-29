@@ -211,6 +211,8 @@ export const a = {
     add: 'Ajouter le terme',
     adding: 'Ajout…',
     termRequired: 'Saisis un terme.',
+    termEmpty:
+      'Ce terme ne contient ni lettre ni chiffre : en mode « Contenu dans le pseudo », il ne bloquerait rien. Choisis « Mot entier » ou ajoute une lettre.',
     testTitle: (n: number) => `Test sur les ${n} derniers pseudos`,
     testNone: 'Aucun de ces pseudos ne serait bloqué.',
     testHits: (n: number) => `Ce terme bloquerait ${n} ${plural(n, 'pseudo', 'pseudos')} :`,

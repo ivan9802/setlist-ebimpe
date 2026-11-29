@@ -10,6 +10,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - Migration `20261129000200_default_privileges` : retire les droits que Supabase accorde par défaut à `anon` et `authenticated` sur les futurs objets de `public`.
 - Test pgTAP `080_revue_droits` (13 assertions) : fige la liste exacte des droits de chaque rôle de l'API (tables, fonctions, politiques, `search_path`, schéma `private`).
 
+### Corrigé (front, administration : terme interdit vide)
+
+- Modération (A6) : un terme sans lettre ni chiffre (« *** ») en mode « Contenu dans le pseudo » est refusé dès le formulaire, avec un message qui dit pourquoi, au lieu de l'erreur générique renvoyée par la base (`HUTE_TERM_EMPTY`, trigger `blocked_terms_set_squashed`). Même compression que la base (`isEmptyTerm`), testée. Remarque de relecture de #16.
+
 ### Ajouté (administration, lot 4 côté base : import CSV et tableau de bord)
 
 - `admin_import_catalog(p_payload, p_dry_run)` (UC-13, RG-CAT-06, RG-CAT-07, CA-20) : import tout ou rien des projets et des morceaux depuis les lignes du CSV lues par papaparse. Aperçu sans écriture (`p_dry_run`), rapport d'erreurs ligne par ligne (colonne inconnue, champ manquant, valeur invalide, doublon, contradiction entre lignes), correspondance sans casse ni accents, jamais de renommage, cellule vide = valeur inconnue ou conservée. Un seul import à la fois, journalisé.

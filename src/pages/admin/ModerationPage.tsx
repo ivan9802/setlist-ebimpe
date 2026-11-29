@@ -19,7 +19,7 @@ import {
   type BlockedTerm,
   type MatchMode,
 } from '../../features/admin/data.ts'
-import { blockedNicknames } from '../../features/admin/termTest.ts'
+import { blockedNicknames, isEmptyTerm } from '../../features/admin/termTest.ts'
 import { cx } from '../../lib/cx.ts'
 import { formatDate, formatNumber } from '../../lib/format.ts'
 import { a } from './messages.fr.ts'
@@ -234,10 +234,18 @@ function AddTerm({ onAdded }: { onAdded: (term: string) => void }) {
   const [adding, setAdding] = useState(false)
   const [failure, setFailure] = useState<AdminFailure | null>(null)
 
+  /** Message d'erreur du champ, ou null si la base accepterait le terme. */
+  const termError = (value: string): string | null => {
+    if (!value) return t.termRequired
+    if (isEmptyTerm(value, mode)) return t.termEmpty
+    return null
+  }
+
   const runTest = async () => {
     if (testing) return
-    if (!normalizeTerm(term)) {
-      setError(t.termRequired)
+    const invalid = termError(normalizeTerm(term))
+    if (invalid) {
+      setError(invalid)
       return
     }
     setTesting(true)
@@ -254,8 +262,9 @@ function AddTerm({ onAdded }: { onAdded: (term: string) => void }) {
     e.preventDefault()
     if (adding) return
     const value = normalizeTerm(term)
-    if (!value) {
-      setError(t.termRequired)
+    const invalid = termError(value)
+    if (invalid) {
+      setError(invalid)
       return
     }
     setAdding(true)
@@ -303,6 +312,7 @@ function AddTerm({ onAdded }: { onAdded: (term: string) => void }) {
                   checked={mode === value}
                   onChange={() => {
                     setMode(value)
+                    setError(null)
                     setTest(null)
                   }}
                   className="size-5 accent-signal"
