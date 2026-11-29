@@ -49,7 +49,7 @@ npm run build && npm run preview   # site complet (statique + Worker) sur http:/
 
 Les secrets du Worker en local vont dans `.dev.vars` (ignoré par Git). Voir la fin de `.env.example`.
 
-Mode maquette (`.env.mock`) : le serveur de dev répond lui-même aux appels Supabase avec les données de `tests/fixtures/`. Le scénario se choisit avec la variable `HUTE_MOCK` : `complet` (par défaut), `attente` (moins de 10 set-lists), `clos` (campagne close) ou `sans-guests`. Le dépôt (`/api/submit`) est simulé avec un Turnstile factice : un pseudo qui contient « officiel » est refusé, et `HUTE_MOCK_ENVOI` force un refus (`bloque`, `verification`, `inactif`, `clos`, `notice`, `indisponible`), par exemple `HUTE_MOCK_ENVOI=inactif npm run dev:mock`. Les écrans de la maquette sont exportés dans `docs/maquettes/png/`.
+Mode maquette (`.env.mock`) : le serveur de dev répond lui-même aux appels Supabase avec les données de `tests/fixtures/`. Le scénario se choisit avec la variable `HUTE_MOCK` : `complet` (par défaut), `attente` (moins de 10 set-lists), `clos` (campagne close) ou `sans-guests`. Le dépôt (`/api/submit`) est simulé avec un Turnstile factice : un pseudo qui contient « officiel » est refusé, et `HUTE_MOCK_ENVOI` force un refus (`bloque`, `verification`, `inactif`, `clos`, `notice`, `indisponible`), par exemple `HUTE_MOCK_ENVOI=inactif npm run dev:mock`. Les écrans de la maquette sont exportés dans `docs/maquettes/png/`. L'administration (`/admin`) tourne aussi en mode maquette, sur un faux Supabase : comptes `admin@exemple.ci` (déjà enrôlé), `nouveau@exemple.ci` (premier enrôlement TOTP) et `fan@exemple.ci` (sans droit), mot de passe `motdepasse-fictif`, code `123456`.
 
 ## Vérifier avant une PR
 
