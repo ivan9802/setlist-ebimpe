@@ -101,7 +101,7 @@ Configuration GitHub attendue (Settings → Environments → `production`) :
 | `SUPABASE_ACCESS_TOKEN` | Secret | Jeton personnel Supabase |
 | `SUPABASE_DB_PASSWORD` | Secret | Mot de passe de la base `hute-prod` |
 | `CLOUDFLARE_ACCOUNT_ID` | Variable | Identifiant du compte Cloudflare |
-| `SUPABASE_PROJECT_REF` | Variable | Référence du projet `hute-prod` (`siszqxlwaezhvgmdefpu`) |
+| `SUPABASE_PROJECT_REF` | Variable | Référence du projet `hute-prod` (`fqkbrbdgzqptydjsvygo`) |
 | `PRODUCTION_URL` | Variable | URL `https://hute.<compte>.workers.dev` |
 | `VITE_SUPABASE_URL` | Variable | URL du projet `hute-prod` |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Variable | Clé publiable `sb_publishable_…` de `hute-prod` |

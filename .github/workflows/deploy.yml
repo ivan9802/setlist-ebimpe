@@ -133,6 +133,12 @@ jobs:
             echo "::error title=Projets Supabase différents::SUPABASE_PROJECT_REF, VITE_SUPABASE_URL et SUPABASE_URL (wrangler.toml) ne désignent pas le même projet. Rien n'a été modifié."
             exit 1
           fi
+          # La production ne doit jamais viser la base de préproduction (lue dans [env.staging.vars]).
+          staging_url=$(sed -n '/^\[env\.staging\.vars\]/,/^\[/{s/^SUPABASE_URL *= *"\(.*\)"/\1/p}' wrangler.toml)
+          if [ -z "$staging_url" ] || [ "$expected" = "$staging_url" ]; then
+            echo "::error title=Base de préproduction visée::La production désigne le projet de préproduction (ou wrangler.toml est illisible). Rien n'a été modifié."
+            exit 1
+          fi
           echo "Projet visé : $SUPABASE_PROJECT_REF"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:

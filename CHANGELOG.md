@@ -4,18 +4,19 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
-<<<<<<< HEAD
 ### Ajouté (exploitation : déploiement de production)
 
 - `deploy.yml` : job `Production`, lancé à chaque push sur `main`, derrière l'environnement GitHub `production` (approbation manuelle). Ordre fixe : migrations sur `hute-prod` (état et liste affichés avant), build, `wrangler deploy` du Worker `hute`, smoke test, puis rollback du Worker si le smoke test échoue (architecture §11.2 et §11.3).
 - Garde-fous : le job échoue si la configuration est incomplète, ou si la base des migrations, celle du bundle et celle du Worker ne sont pas le même projet.
 - Smoke test de production : la nouvelle version est bien servie par `/api/health`, `/` répond, `get_catalog` répond depuis la base.
+- Garde-fou supplémentaire : le job de production échoue si sa base est celle de la préproduction (lue dans `[env.staging.vars]` de `wrangler.toml`).
 - README : configuration attendue de l'environnement `production`.
 
 ### Modifié (exploitation)
 
+- `wrangler.toml` : le Worker `hute` vise le projet `hute-prod` (`fqkbrbdgzqptydjsvygo`, eu-west-1), créé le 29/11. L'ancienne référence `siszqxlwaezhvgmdefpu` ne correspondait à aucun projet du compte.
 - `deploy.yml` : un groupe de concurrence par branche, au lieu d'un groupe unique, pour que la préproduction et la production ne s'attendent pas l'une l'autre. Le job de préproduction ne tourne plus que sur `develop`. Ses étapes sont inchangées.
-=======
+
 ### Ajouté (Worker, aperçu de /t/:code : image par défaut)
 
 - `public/og-default.png` (1200 × 630, 153 Ko), l'image `og:image` et `twitter:image` des liens partagés (CA-15). Visuel 100 % typographique aux couleurs et polices de la DA : titre, date, feuille de set-list scotchée, aucun titre de morceau ni visuel de l'artiste.
@@ -26,7 +27,6 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - `docs/recette/revue-securite.md` : revue avant publication. Verdict : go pour le code ; 10 réglages à cocher sur les consoles Supabase, Cloudflare et GitHub, en préproduction puis en production ; risques acceptés.
 - Migration `20261129000200_default_privileges` : retire les droits que Supabase accorde par défaut à `anon` et `authenticated` sur les futurs objets de `public`.
 - Test pgTAP `080_revue_droits` (13 assertions) : fige la liste exacte des droits de chaque rôle de l'API (tables, fonctions, politiques, `search_path`, schéma `private`).
->>>>>>> origin/develop
 
 ### Corrigé (front, administration : terme interdit vide)
 
