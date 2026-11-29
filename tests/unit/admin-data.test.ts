@@ -25,6 +25,7 @@ import {
   LOOKALIKE_TO,
   blockedNicknames,
   isBlockedBy,
+  isEmptyTerm,
   squash,
 } from '../../src/features/admin/termTest.ts'
 import { fromLocalInput, toLocalInput, validate } from '../../src/pages/admin/CampaignPage.tsx'
@@ -238,6 +239,16 @@ describe('termes interdits', () => {
     expect(squash('KKK', false)).toBe('kk')
     expect(squash('Éclaté', false)).toBe('eclate')
     expect(squash('Cœur', true)).toBe('coeur')
+  })
+
+  it('repère un terme que la base refuserait (HUTE_TERM_EMPTY)', () => {
+    // Le trigger ne retire la ponctuation qu'en mode « contenu ».
+    expect(isEmptyTerm('***', 'substring')).toBe(true)
+    expect(isEmptyTerm('- . _', 'substring')).toBe(true)
+    expect(isEmptyTerm('***', 'word')).toBe(false)
+    // Sosies : « @ » et « $ » se lisent comme des lettres, le terme n'est donc pas vide.
+    expect(isEmptyTerm('@$', 'substring')).toBe(false)
+    expect(isEmptyTerm('c.o.n', 'substring')).toBe(false)
   })
 
   it('les exemples du document de modération', () => {

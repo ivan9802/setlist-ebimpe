@@ -189,8 +189,16 @@ test.describe('modération (maquette A6)', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Modération' })).toBeVisible()
     await expectNoSeriousViolations(page)
 
-    await page.getByLabel('Terme', { exact: true }).fill('Admin')
+    // Sans lettre ni chiffre, le terme serait vide une fois comprimé : la base le refuserait.
+    await page.getByLabel('Terme', { exact: true }).fill('***')
     await page.getByLabel('Contenu dans le pseudo').check()
+    await page.getByRole('button', { name: 'Ajouter le terme' }).click()
+    await expect(
+      page.getByText('Ce terme ne contient ni lettre ni chiffre', { exact: false }),
+    ).toBeVisible()
+    expect(fake.terms.some((t) => t.term === '***')).toBe(false)
+
+    await page.getByLabel('Terme', { exact: true }).fill('Admin')
     await page.getByRole('button', { name: 'Tester' }).click()
     await expect(page.getByText('Ce terme bloquerait 2 pseudos :')).toBeVisible()
     await expect(page.getByText('Badminton_Fan, Admin225')).toBeVisible()
