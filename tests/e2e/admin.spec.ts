@@ -1,4 +1,4 @@
-// Administration, lot 1 de la v1.1 (maquettes A1, A1b, A5, A5b, A7) sur le faux Supabase de
+// Administration, lot 1 de la v1.1 (maquettes A1, A1b, A5, A5b, A6, A7) sur le faux Supabase de
 // tests/fixtures/admin.ts. Vérifié sur ordinateur, comme l'outil est pensé (1 440 px), et une fois
 // sur téléphone pour la règle « sous 1 024 px ».
 import AxeBuilder from '@axe-core/playwright'
@@ -178,6 +178,48 @@ test.describe('set-lists (maquettes A5 et A5b)', () => {
   })
 })
 
+test.describe('modération (maquette A6)', () => {
+  test('tester un terme sur les derniers pseudos, l’ajouter, puis le retirer', async ({
+    page,
+  }, info) => {
+    desktopOnly(info)
+    const fake = await mockAdmin(page)
+    await signIn(page)
+    await page.getByRole('link', { name: 'Modération' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Modération' })).toBeVisible()
+    await expectNoSeriousViolations(page)
+
+    await page.getByLabel('Terme', { exact: true }).fill('Admin')
+    await page.getByLabel('Contenu dans le pseudo').check()
+    await page.getByRole('button', { name: 'Tester' }).click()
+    await expect(page.getByText('Ce terme bloquerait 2 pseudos :')).toBeVisible()
+    await expect(page.getByText('Badminton_Fan, Admin225')).toBeVisible()
+
+    // « admin » existe déjà (mot entier) : la base refuse le doublon.
+    await page.getByRole('button', { name: 'Ajouter le terme' }).click()
+    await expect(page.getByText('Cet élément existe déjà.')).toBeVisible()
+
+    await page.getByLabel('Terme', { exact: true }).fill('spam')
+    await page.getByRole('button', { name: 'Tester' }).click()
+    await expect(page.getByText('Ce terme bloquerait 2 pseudos :')).toBeVisible()
+    await page.getByLabel('Catégorie', { exact: true }).selectOption('usurpation')
+    await page.getByRole('button', { name: 'Ajouter le terme' }).click()
+    await expect(page.getByText('Terme « spam » ajouté.')).toBeVisible()
+    expect(fake.terms[0]).toMatchObject({
+      term: 'spam',
+      match_mode: 'substring',
+      category: 'usurpation',
+    })
+
+    const list = page.getByRole('table', { name: 'Termes interdits' })
+    await page.getByRole('searchbox', { name: 'Chercher un terme' }).fill('spam')
+    await expect(list.getByRole('row')).toHaveCount(2)
+    await page.getByRole('button', { name: 'Retirer le terme « spam »' }).click()
+    await expect(page.getByText('Terme « spam » retiré.')).toBeVisible()
+    await expect(page.getByText('Aucun terme ne correspond.')).toBeVisible()
+  })
+})
+
 test.describe('campagne (maquette A7)', () => {
   test('paramètres validés, puis clôture et réouverture', async ({ page }, info) => {
     desktopOnly(info)
@@ -222,10 +264,9 @@ test.describe('administration sur téléphone (règle sous 1 024 px)', () => {
     const nav = page.getByRole('navigation', { name: 'Administration' })
     await expect(nav).toBeHidden()
     await page.getByRole('button', { name: 'Administration' }).click()
-    await nav.getByRole('link', { name: 'Campagne' }).click()
-    await expect(nav).toBeHidden()
-    await expect(page.getByRole('heading', { level: 1, name: 'Campagne' })).toBeVisible()
-    for (const path of ['/admin/set-lists', '/admin/campagne']) {
+    await nav.getByRole('link', { name: 'Modération' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Modération' })).toBeVisible()
+    for (const path of ['/admin/set-lists', '/admin/moderation', '/admin/campagne']) {
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       const overflow = await page.evaluate(

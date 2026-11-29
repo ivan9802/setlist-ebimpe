@@ -8,6 +8,7 @@ import { AdminLayout } from './AdminLayout.tsx'
 import { CampaignPage } from './CampaignPage.tsx'
 import { LoginPage } from './LoginPage.tsx'
 import { a } from './messages.fr.ts'
+import { ModerationPage } from './ModerationPage.tsx'
 import { SetlistsPage } from './SetlistsPage.tsx'
 
 export function AdminApp() {
@@ -42,6 +43,7 @@ function AdminRoutes() {
       <Route element={<AdminLayout email={stage.email} />}>
         <Route index element={<Navigate to="/admin/set-lists" replace />} />
         <Route path="set-lists" element={<SetlistsPage />} />
+        <Route path="moderation" element={<ModerationPage />} />
         <Route path="campagne" element={<CampaignPage />} />
         <Route path="*" element={<Navigate to="/admin/set-lists" replace />} />
       </Route>

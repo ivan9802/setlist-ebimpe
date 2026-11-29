@@ -4,9 +4,12 @@ import type {
   AdminFailure,
   CampaignState,
   ExclusionReason,
+  MatchMode,
   PeriodFilter,
   StatusFilter,
 } from '../../features/admin/data.ts'
+
+const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
 
 export const a = {
   brand: 'HIMRA ULTRA',
@@ -24,6 +27,7 @@ export const a = {
 
   pages: {
     setlists: 'Set-lists',
+    moderation: 'Modération',
     campaign: 'Campagne',
   },
 
@@ -153,6 +157,50 @@ export const a = {
     const s = seconds % 60
     if (m === 0) return `${s}\u00a0s`
     return `${m}\u00a0min ${String(s).padStart(2, '0')}\u00a0s`
+  },
+
+  moderation: {
+    title: 'Modération',
+    addTitle: 'Ajouter un terme',
+    term: 'Terme',
+    mode: 'Comparaison',
+    modes: {
+      word: 'Mot entier',
+      substring: 'Contenu dans le pseudo',
+    } satisfies Record<MatchMode, string>,
+    modesShort: {
+      word: 'mot entier',
+      substring: 'contenu',
+    } satisfies Record<MatchMode, string>,
+    category: 'Catégorie',
+    categories: {
+      injure: 'Injure',
+      injure_locale: 'Injure (nouchi)',
+      injure_en: 'Injure (anglais)',
+      haine: 'Haine',
+      sexuel: 'Sexuel',
+      usurpation: 'Usurpation',
+    } as Record<string, string>,
+    test: 'Tester',
+    testing: 'Test…',
+    add: 'Ajouter le terme',
+    adding: 'Ajout…',
+    termRequired: 'Saisis un terme.',
+    testTitle: (n: number) => `Test sur les ${n} derniers pseudos`,
+    testNone: 'Aucun de ces pseudos ne serait bloqué.',
+    testHits: (n: number) => `Ce terme bloquerait ${n} ${plural(n, 'pseudo', 'pseudos')} :`,
+    testAdvice: 'Si l’un d’eux semble légitime, essaie le mode « Mot entier ».',
+    note: 'La liste n’est jamais envoyée au site public. Un ajout ne vaut que pour les nouvelles set-lists : cherche les anciennes dans « Set-lists ».',
+    search: 'Chercher un terme',
+    allCategories: 'Toutes catégories',
+    categoryFilter: 'Filtrer par catégorie',
+    columns: ['Terme', 'Mode', 'Catégorie', 'Ajouté le', 'Actions'],
+    tableLabel: 'Termes interdits',
+    remove: 'Retirer',
+    removeSr: (term: string) => `Retirer le terme « ${term} »`,
+    empty: 'Aucun terme ne correspond.',
+    added_toast: (term: string) => `Terme « ${term} » ajouté.`,
+    removed_toast: (term: string) => `Terme « ${term} » retiré.`,
   },
 
   campaign: {

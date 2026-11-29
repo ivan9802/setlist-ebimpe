@@ -1,20 +1,32 @@
-// Données de l'administration (maquettes A5 et A7) : requêtes PostgREST, état de la campagne
-// et contrôles du formulaire de campagne.
+// Données de l'administration (maquettes A5 à A7) : requêtes PostgREST, état de la campagne, test
+// d'un terme interdit (miroir de la migration 0002) et contrôles du formulaire de campagne.
 import { describe, expect, it } from 'vitest'
+import moderationSql from '../../supabase/migrations/20261128000200_moderation.sql?raw'
 import {
+  addBlockedTerm,
   campaignRowPatch,
   campaignState,
   failureOf,
   getCampaign,
   getCatalogNames,
   likeEscape,
+  listBlockedTerms,
   listPlaylists,
   manualPatch,
+  recentNicknames,
+  removeBlockedTerm,
   searchTarget,
   setPlaylistStatus,
   updateCampaign,
   type Campaign,
 } from '../../src/features/admin/data.ts'
+import {
+  LOOKALIKE_FROM,
+  LOOKALIKE_TO,
+  blockedNicknames,
+  isBlockedBy,
+  squash,
+} from '../../src/features/admin/termTest.ts'
 import { fromLocalInput, toLocalInput, validate } from '../../src/pages/admin/CampaignPage.tsx'
 import { FakeSupabase } from '../fixtures/admin.ts'
 import { adminSession, fakeClient } from './admin-client.ts'
@@ -189,6 +201,71 @@ describe('campagne', () => {
     expect(toLocalInput(null)).toBe('')
     expect(fromLocalInput('2026-12-01T10:00')).toBe('2026-12-01T10:00:00.000Z')
     expect(fromLocalInput('')).toBeNull()
+  })
+})
+
+describe('termes interdits', () => {
+  it('liste, ajout (forme normalisée), doublon refusé, retrait', async () => {
+    const fake = new FakeSupabase(() => NOW)
+    const db = await adminSession(fake)
+    const before = await listBlockedTerms(db)
+    expect(before.ok && before.value.length).toBe(8)
+    expect(
+      await addBlockedTerm({ term: '  Spam ', mode: 'substring', category: 'usurpation' }, db),
+    ).toEqual({
+      ok: true,
+      value: null,
+    })
+    expect(fake.terms[0]).toMatchObject({
+      term: 'spam',
+      match_mode: 'substring',
+      category: 'usurpation',
+    })
+    expect(await addBlockedTerm({ term: 'spam', mode: 'word', category: '' }, db)).toEqual({
+      ok: false,
+      failure: 'conflict',
+    })
+    expect((await removeBlockedTerm('spam', db)).ok).toBe(true)
+    expect(fake.terms.some((t) => t.term === 'spam')).toBe(false)
+    const recent = await recentNicknames(db)
+    expect(recent.ok && recent.value).toHaveLength(120)
+  })
+
+  it('forme comprimée identique à la base (docs/moderation §1.1)', () => {
+    expect(squash('C0nn4rd', true)).toBe('connard')
+    expect(squash('c.o.n.n.a.r.d', true)).toBe('connard')
+    expect(squash('connnnard', false)).toBe('connard')
+    expect(squash('KKK', false)).toBe('kk')
+    expect(squash('Éclaté', false)).toBe('eclate')
+    expect(squash('Cœur', true)).toBe('coeur')
+  })
+
+  it('les exemples du document de modération', () => {
+    expect(isBlockedBy('Confiance_225', 'con', 'word')).toBe(false)
+    expect(isBlockedBy('Le_Con', 'con', 'word')).toBe(true)
+    expect(isBlockedBy('C0nn4rd', 'connard', 'substring')).toBe(true)
+    expect(isBlockedBy('Badminton_Fan', 'admin', 'word')).toBe(false)
+    expect(isBlockedBy('Technique', 'nique', 'word')).toBe(false)
+    expect(isBlockedBy('HIMRA_Officiel', 'officiel', 'substring')).toBe(true)
+    expect(isBlockedBy('Team Himra', 'connard', 'substring')).toBe(false)
+    expect(isBlockedBy('x', '   ', 'substring')).toBe(false)
+  })
+
+  it('test sur les derniers pseudos : sans doublon, dans l’ordre', () => {
+    expect(
+      blockedNicknames(
+        ['Badminton_Fan', 'Admin225', 'Badminton_Fan', 'ULTRA'],
+        'admin',
+        'substring',
+      ),
+    ).toEqual(['Badminton_Fan', 'Admin225'])
+  })
+
+  it('les sosies de chiffres et de symboles sont ceux de la migration 0002', () => {
+    const sql = moderationSql
+    expect(sql).toContain(`'${LOOKALIKE_FROM}', '${LOOKALIKE_TO}'`)
+    expect(sql).toContain("regexp_split_to_table(p_nickname, $re$[ _.'-]+$re$)")
+    expect(sql).toContain("regexp_replace(v, '(.)\\1\\1+', '\\1\\1', 'g')")
   })
 })
 

@@ -309,3 +309,83 @@ export async function getCatalogNames(db: Db = adminClient()): Promise<AdminResu
   if (!guests.ok) return guests
   return { ok: true, value: { tracks: tracks.value, guests: guests.value } }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Termes interdits (maquette A6, docs/moderation/termes-interdits.md)
+// ---------------------------------------------------------------------------------------------
+
+export type MatchMode = 'word' | 'substring'
+
+/** Catégories de la liste initiale (migration 0002), dans l'ordre du document de modération. */
+export const TERM_CATEGORIES = [
+  'injure',
+  'injure_locale',
+  'injure_en',
+  'haine',
+  'sexuel',
+  'usurpation',
+] as const
+
+export type BlockedTerm = {
+  term: string
+  mode: MatchMode
+  category: string | null
+  createdAt: string
+}
+
+type TermRow = { term: string; match_mode: MatchMode; category: string | null; created_at: string }
+
+export function listBlockedTerms(db: Db = adminClient()): Promise<AdminResult<BlockedTerm[]>> {
+  return run(
+    db
+      .from('blocked_terms')
+      .select('term,match_mode,category,created_at')
+      .order('created_at', { ascending: false })
+      .order('term'),
+    (rows) =>
+      (rows as TermRow[]).map((r) => ({
+        term: r.term,
+        mode: r.match_mode,
+        category: r.category,
+        createdAt: r.created_at,
+      })),
+  )
+}
+
+/** Forme enregistrée d'un terme saisi : espaces de bord retirés, minuscules. */
+export const normalizeTerm = (term: string) => term.trim().toLowerCase()
+
+export function addBlockedTerm(
+  term: { term: string; mode: MatchMode; category: string },
+  db: Db = adminClient(),
+): Promise<AdminResult<null>> {
+  return run(
+    db.from('blocked_terms').insert({
+      term: normalizeTerm(term.term),
+      match_mode: term.mode,
+      category: term.category.trim() || null,
+    }),
+    () => null,
+  )
+}
+
+export function removeBlockedTerm(
+  term: string,
+  db: Db = adminClient(),
+): Promise<AdminResult<null>> {
+  return run(db.from('blocked_terms').delete().eq('term', term), () => null)
+}
+
+/** Les 200 derniers pseudos, pour tester un terme avant de l'ajouter (maquette A6). */
+export const RECENT_NICKNAMES = 200
+
+export function recentNicknames(db: Db = adminClient()): Promise<AdminResult<string[]>> {
+  return run(
+    db
+      .from('playlists')
+      .select('nickname')
+      .order('created_at', { ascending: false })
+      .limit(RECENT_NICKNAMES),
+    (rows) => (rows as { nickname: string }[]).map((r) => r.nickname),
+  )
+}
