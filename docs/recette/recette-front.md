@@ -124,7 +124,7 @@ Sur `https://hute-staging.ivan-coulibaly98.workers.dev/admin`, avec le compte ad
 | 8 | Catalogue (A3b) | « Importer un CSV » : modèle téléchargé, avec une erreur volontaire (type `featuring`, titre vide) | Erreurs ligne par ligne, « Importer » inactif. **Ne pas importer de titres de test** : le vrai import se fait avec le catalogue fourni (Notion -10) | ☐ |
 | 9 | Catalogue | Fichier avec un guillemet non fermé | « Fichier mal formé », avec la ligne | ☐ |
 | 10 | Set-lists (A5, A5b) | Exclure 8CH4BTEEMG avec un motif, puis la rétablir | Exclusion acceptée (correctif #32), puis rétablissement | ☐ |
-| 11 | Journal (A8) | Filtrer « Toutes les actions », période 24 h | Les actions 4 à 10 sont listées, en français, avec l'heure | ☐ |
+| 11 | Journal (A8) | Filtrer « Toutes les actions », « Dernières 24 h » | Les actions 4 à 10 sont listées, en français, avec l'heure | ☐ |
 | 12 | Export (A9) | Télécharger les set-lists, puis les classements | Deux CSV qui s'ouvrent dans un tableur, accents corrects | ☐ |
 | 13 | Téléphone | Ouvrir l'admin sur un téléphone | Menu replié, tableaux en cartes, pas de défilement horizontal | ☐ |
 
