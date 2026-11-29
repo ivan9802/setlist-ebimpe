@@ -4,6 +4,19 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (front, administration lot 4 : import CSV du catalogue)
+
+- Catalogue : « Importer un CSV » (maquette A3b, UC-13, CA-20). Le fichier est lu dans le navigateur (papaparse, séparateur « , » ou « ; » détecté, BOM retiré) puis vérifié par un essai à blanc de `admin_import_catalog` : lignes valides et en erreur, créations et mises à jour, erreurs ligne par ligne en français (« Le titre est vide. »), aperçu des 5 premières lignes valides. « Importer » reste inactif tant qu'une ligne est invalide (tout ou rien, RG-CAT-06). Si le catalogue a changé entre l'aperçu et l'import, le nouveau rapport s'affiche.
+- « Télécharger le modèle CSV » : le modèle `docs/modele-import-catalogue.csv`, importé tel quel dans le chunk admin pour qu'ils ne divergent jamais.
+- `Dialog` : option `wide` (720 px).
+- Faux Supabase : `admin_import_catalog` avec les mêmes règles et la même réponse que la base.
+- Tests : 8 tests unitaires et 1 test de bout en bout (fichier en erreur puis valide, axe compris).
+
+### Décisions (front, lot 4, à valider)
+
+- L'aperçu n'a pas la colonne « Action » (création ou mise à jour) de la maquette A3b : `admin_import_catalog` ne donne que les totaux, et refaire la correspondance dans le navigateur dupliquerait la règle de la base. Les totaux sont affichés au-dessus.
+- « Importer un CSV » est un lien à côté des onglets : à côté de « Ajouter un titre », les deux boutons ne tiennent pas sur une ligne à 1 440 px.
+
 ### Corrigé (front, administration : terme interdit vide)
 
 - Modération (A6) : un terme sans lettre ni chiffre (« *** ») en mode « Contenu dans le pseudo » est refusé dès le formulaire, avec un message qui dit pourquoi, au lieu de l'erreur générique renvoyée par la base (`HUTE_TERM_EMPTY`, trigger `blocked_terms_set_squashed`). Même compression que la base (`isEmptyTerm`), testée. Remarque de relecture de #16.

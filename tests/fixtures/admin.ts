@@ -6,6 +6,7 @@
 // - admin@exemple.ci : administrateur, TOTP déjà enrôlé ;
 // - nouveau@exemple.ci : administrateur, première connexion (enrôlement) ;
 // - fan@exemple.ci : compte sans droit d'administration.
+import { fakeImport } from './admin-import.ts'
 import { makeCatalog } from './catalog.ts'
 import { FIXTURE_CODE } from './stats.ts'
 
@@ -422,6 +423,19 @@ export class FakeSupabase {
       if (fn === 'is_admin') return { status: 200, body: this.isAdmin(req) }
       if (!this.isAdmin(req)) return denied
       if (fn === 'admin_set_playlist_status') return this.setStatus(req.body as Row)
+      if (fn === 'admin_import_catalog') {
+        const args = (req.body ?? {}) as { p_payload?: unknown; p_dry_run?: boolean }
+        const dryRun = args.p_dry_run ?? false
+        const report = fakeImport(
+          { projects: this.projects, tracks: this.tracks },
+          args.p_payload,
+          dryRun,
+          (name) => Math.max(0, ...this[name].map((r) => r.id as number)) + 1,
+        )
+        if (report.ok && !dryRun)
+          this.log('catalog_import', 'tracks', null, { ...report.projects, ...report.tracks })
+        return { status: 200, body: report }
+      }
       if (fn === 'admin_export_playlists') {
         const args = (req.body ?? {}) as { p_after_id?: number; p_limit?: number }
         const rows = [...this.playlists]

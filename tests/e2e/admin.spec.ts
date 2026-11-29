@@ -264,6 +264,80 @@ test.describe('campagne (maquette A7)', () => {
 })
 
 test.describe('catalogue et guests (maquettes A3 et A4)', () => {
+  test('import CSV : aperçu, erreurs ligne par ligne, import bloqué puis réussi (A3b)', async ({
+    page,
+  }, info) => {
+    desktopOnly(info)
+    const fake = await mockAdmin(page)
+    await signIn(page)
+    await page.getByRole('link', { name: 'Catalogue' }).click()
+    await page.getByRole('button', { name: 'Importer un CSV' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Importer le catalogue' })
+    await expect(dialog.getByRole('button', { name: 'Importer' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+
+    // Le modèle téléchargé est celui de la documentation.
+    const model = page.waitForEvent('download')
+    await dialog.getByRole('button', { name: 'Télécharger le modèle CSV' }).click()
+    expect((await model).suggestedFilename()).toBe('modele-import-catalogue.csv')
+
+    const header =
+      'projet,type_projet,annee_projet,titre,type_titre,featuring,annee,duree_s,ordre,pochette_url,actif'
+    const file = (name: string, lines: string[]) => ({
+      name,
+      mimeType: 'text/csv',
+      buffer: Buffer.from([header, ...lines].join('\n')),
+    })
+    const input = dialog.locator('input[type="file"]')
+    await input.setInputFiles(
+      file('catalogue-v2.csv', [
+        'Album Fictif,,,Éclaté,solo,,,,,,',
+        ',,,Nouveau freestyle,freestyle,,,,,,',
+        'Album Fictif,,,Mauvais type,featuring,,,,,,',
+        'Album Fictif,,,,solo,,,,,,',
+      ]),
+    )
+    await expect(dialog.getByText('catalogue-v2.csv · 4 lignes')).toBeVisible()
+    const errors = dialog.getByRole('table', { name: 'Erreurs à corriger' })
+    await expect(errors.getByRole('row')).toHaveCount(3)
+    await expect(
+      errors.getByText(
+        '« featuring » n’est pas une valeur reconnue. Valeurs : solo, collaboration, freestyle, autre.',
+      ),
+    ).toBeVisible()
+    await expect(errors.getByText('Le titre est vide.')).toBeVisible()
+    await expect(dialog.getByText(/Import bloqué : corrige les 2 lignes en erreur/)).toBeVisible()
+    const preview = dialog.getByRole('table', { name: 'Aperçu des lignes valides' })
+    await expect(preview.getByRole('row')).toHaveCount(3)
+    await expectNoSeriousViolations(page)
+    // Rien n'est importé tant qu'une ligne est invalide : le bouton reste désactivé.
+    await expect(dialog.getByRole('button', { name: 'Importer' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    expect(fake.tracks.some((t) => t.title === 'Nouveau freestyle')).toBe(false)
+
+    await input.setInputFiles(
+      file('catalogue-v3.csv', [
+        'Album Fictif,,,Éclaté,solo,Invité Test,,,,,',
+        ',,,Nouveau freestyle,freestyle,,,2:05,,,',
+      ]),
+    )
+    await expect(dialog.getByText('Tout est valide.', { exact: false })).toBeVisible()
+    await expect(dialog.getByText('créations')).toBeVisible()
+    await dialog.getByRole('button', { name: 'Importer' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(page.getByText('Catalogue importé : 1 titre créé, 1 mis à jour.')).toBeVisible()
+    expect(fake.tracks.at(-1)).toMatchObject({ title: 'Nouveau freestyle', duration_seconds: 125 })
+    await expect(
+      page
+        .getByRole('table', { name: 'Morceaux du catalogue' })
+        .getByRole('button', { name: 'Modifier « Nouveau freestyle »' }),
+    ).toBeVisible()
+  })
+
   test('filtrer, modifier un titre, en ajouter un, voir les projets', async ({ page }, info) => {
     desktopOnly(info)
     const fake = await mockAdmin(page)
