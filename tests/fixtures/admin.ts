@@ -6,6 +6,7 @@
 // - admin@exemple.ci : administrateur, TOTP déjà enrôlé ;
 // - nouveau@exemple.ci : administrateur, première connexion (enrôlement) ;
 // - fan@exemple.ci : compte sans droit d'administration.
+import { FAKE_SHARES, fakeDashboard } from './admin-dashboard.ts'
 import { fakeImport } from './admin-import.ts'
 import { makeCatalog } from './catalog.ts'
 import { FIXTURE_CODE } from './stats.ts'
@@ -423,6 +424,22 @@ export class FakeSupabase {
       if (fn === 'is_admin') return { status: 200, body: this.isAdmin(req) }
       if (!this.isAdmin(req)) return denied
       if (fn === 'admin_set_playlist_status') return this.setStatus(req.body as Row)
+      if (fn === 'admin_dashboard') {
+        const stats = this.stats()
+        return {
+          status: 200,
+          body: fakeDashboard({
+            now: this.now(),
+            playlists: this.playlists,
+            tracks: this.tracks,
+            guests: this.guests,
+            campaign: this.campaign,
+            trackStats: stats.tracks,
+            guestStats: stats.guests,
+            shares: { ...FAKE_SHARES },
+          }),
+        }
+      }
       if (fn === 'admin_import_catalog') {
         const args = (req.body ?? {}) as { p_payload?: unknown; p_dry_run?: boolean }
         const dryRun = args.p_dry_run ?? false

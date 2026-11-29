@@ -18,6 +18,7 @@ import { CampaignContext } from './ui.tsx'
 
 // Chemins absolus : sous la route « admin/* », un lien relatif partirait de l'adresse complète.
 const NAV = [
+  { to: '/admin/tableau-de-bord', label: a.pages.dashboard },
   { to: '/admin/catalogue', label: a.pages.catalog },
   { to: '/admin/guests', label: a.pages.guests },
   { to: '/admin/set-lists', label: a.pages.setlists },
