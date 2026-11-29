@@ -28,6 +28,18 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - Code `HUTE_IDEMPOTENCY_INVALID` ajouté à `SQL_ERROR_MAP` (traduit en `validation`).
 - Reportés : `admin_import_catalog` et `admin_dashboard` (interface admin, après l'ouverture), route `POST /api/submit` du Worker (tâche 1.7).
 
+### Ajouté (Worker, J3 : aperçu de /t/:code)
+
+- `GET /t/:code` (architecture §5.7.1, §5.8 et §8.3, CA-15) : la page de la SPA, avec un `<title>` et des balises Open Graph et Twitter qui ne reprennent que le pseudo de l'auteur (« La set-list de … ») et l'image de campagne (RG-PUB-04). Le pseudo est lu par `get_public_playlist` et gardé 60 s dans le cache du point de présence.
+- Code mal formé, set-list inconnue ou exclue, base injoignable : page générique, toujours 200 ; la SPA affiche ensuite l'écran « introuvable ». `X-Robots-Tag: noindex` sur toutes ces pages (RG-PUB-03), `Cache-Control: no-cache`.
+- 13 tests de la route.
+
+### Décisions (aperçu de /t/:code, à valider)
+
+- Balises insérées par traitement de texte du `index.html` (dont nous maîtrisons la forme), et non par `HTMLRewriter` comme le prévoit l'architecture §5.1.1 : `HTMLRewriter` n'existe que dans le runtime Cloudflare, ce chemin n'aurait donc jamais été testé en CI.
+- L'aperçu est mis en cache 60 s même pour une set-list inconnue ou exclue (décision du 26/11 sur la durée).
+- **À fournir** : l'image `public/og-default.png` (1200 × 630, 300 Ko au plus, architecture §9) n'existe pas encore. Tant qu'elle manque, l'aperçu WhatsApp s'affiche sans image.
+
 ### Ajouté (Worker, J1 : POST /api/submit)
 
 - Route `POST /api/submit` (architecture §5.1, §5.7.1 et §8.1, ADR-005) : gardes (`Content-Type` JSON, `Origin` en liste blanche, corps de 4 Ko au plus lu en flux, champ piège), puis Turnstile (`siteverify`, délai de 3 s, action `submit` et nom d'hôte vérifiés), puis le schéma Zod partagé, puis `submit_playlist` avec la clé secrète (délai de 5 s). Réponse `201 { code }` pour une création, `200 { code }` pour une répétition idempotente.
