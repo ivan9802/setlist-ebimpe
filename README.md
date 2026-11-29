@@ -89,3 +89,25 @@ Configuration GitHub attendue (Settings → Environments → `staging`) :
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Variable | Clé publiable `sb_publishable_…` du projet (publique par conception) |
 | `VITE_TURNSTILE_SITE_KEY` | Variable | Clé de site du widget Turnstile de préproduction |
 | `VITE_SENTRY_DSN` | Variable | DSN Sentry du front (facultatif) |
+
+Configuration GitHub attendue (Settings → Environments → `production`) :
+
+- **Relecteur obligatoire** (« Required reviewers ») : le job de production attend son approbation avant toute action.
+- **Branches de déploiement** : `main` seulement.
+
+| Nom | Type | Contenu |
+|---|---|---|
+| `CLOUDFLARE_API_TOKEN` | Secret | Jeton limité à « Workers Scripts : Edit » |
+| `SUPABASE_ACCESS_TOKEN` | Secret | Jeton personnel Supabase |
+| `SUPABASE_DB_PASSWORD` | Secret | Mot de passe de la base `hute-prod` |
+| `CLOUDFLARE_ACCOUNT_ID` | Variable | Identifiant du compte Cloudflare |
+| `SUPABASE_PROJECT_REF` | Variable | Référence du projet `hute-prod` (`fqkbrbdgzqptydjsvygo`) |
+| `PRODUCTION_URL` | Variable | URL `https://hute.<compte>.workers.dev` |
+| `VITE_SUPABASE_URL` | Variable | URL du projet `hute-prod` |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Variable | Clé publiable `sb_publishable_…` de `hute-prod` |
+| `VITE_TURNSTILE_SITE_KEY` | Variable | Clé de site du widget Turnstile de production |
+| `VITE_SENTRY_DSN` | Variable | DSN Sentry du front (facultatif) |
+
+Le job échoue si une valeur manque, ou si `SUPABASE_PROJECT_REF`, `VITE_SUPABASE_URL` et `SUPABASE_URL` (`wrangler.toml`) ne désignent pas le même projet. Les secrets du Worker `hute` se posent à part : `npx wrangler secret put SUPABASE_SECRET_KEY` et `npx wrangler secret put TURNSTILE_SECRET_KEY`, sans `--env`.
+
+Déploiement de production (`deploy.yml`, job `Production`), après la fusion d'une release dans `main` et l'approbation : état des migrations, liste de celles qui vont être appliquées, migrations, build, déploiement, puis smoke test. Le smoke test vérifie que `/api/health` sert la nouvelle version, que `/` répond et que `get_catalog` répond depuis la base. S'il échoue, le Worker revient à sa version précédente. Les migrations, elles, restent en place.

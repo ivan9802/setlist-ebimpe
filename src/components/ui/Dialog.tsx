@@ -19,6 +19,8 @@ type Props = {
   side?: boolean
   /** Bouton de fermeture « × » en haut à droite. */
   closeLabel?: string
+  /** Dialogue centré plus large (720 px, maquette A3b). */
+  wide?: boolean
   className?: string
 }
 
@@ -32,6 +34,7 @@ export function Dialog({
   initialFocus,
   side = false,
   closeLabel,
+  wide = false,
   className,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -69,7 +72,10 @@ export function Dialog({
       className={cx(
         side
           ? 'my-0 mr-0 ml-auto h-dvh max-h-none w-full max-w-[27.5rem] overflow-y-auto bg-stage p-7 text-paper backdrop:bg-night/75'
-          : 'm-auto w-full max-w-[37.5rem] rounded-paper bg-stage p-8 text-paper backdrop:bg-night/75',
+          : cx(
+              'm-auto w-full rounded-paper bg-stage p-8 text-paper backdrop:bg-night/75',
+              wide ? 'max-w-[45rem]' : 'max-w-[37.5rem]',
+            ),
         'max-lg:h-dvh max-lg:max-h-none max-lg:max-w-none max-lg:rounded-none max-lg:p-6',
         'flex-col open:flex',
         className,

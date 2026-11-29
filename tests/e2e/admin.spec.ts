@@ -70,13 +70,13 @@ test.describe('connexion (maquettes A1 et A1b)', () => {
     await typeCode(page, TOTP_CODE)
     await expect(page.getByLabel('Chiffre 6 sur 6')).toHaveValue('6')
     await page.getByRole('button', { name: 'Vérifier le code' }).click()
-    await expect(page).toHaveURL(/\/admin\/set-lists$/)
-    await expect(page.getByRole('heading', { level: 1, name: 'Set-lists' })).toBeVisible()
+    await expect(page).toHaveURL(/\/admin\/tableau-de-bord$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Tableau de bord' })).toBeVisible()
     await expect(page.getByText('Campagne ouverte')).toBeVisible()
 
     // La session survit au rechargement ; « Se déconnecter » ramène à la connexion.
     await page.reload()
-    await expect(page.getByRole('heading', { level: 1, name: 'Set-lists' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Tableau de bord' })).toBeVisible()
     await page.getByRole('button', { name: 'Se déconnecter' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Espace admin' })).toBeVisible()
   })
@@ -87,7 +87,7 @@ test.describe('connexion (maquettes A1 et A1b)', () => {
     desktopOnly(info)
     await mockAdmin(page)
     await signIn(page, NEW_ADMIN_EMAIL)
-    await expect(page.getByRole('heading', { level: 1, name: 'Set-lists' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Tableau de bord' })).toBeVisible()
   })
 
   test('le QR code et la clé sont proposés avant le premier code', async ({ page }, info) => {
@@ -111,11 +111,44 @@ test.describe('connexion (maquettes A1 et A1b)', () => {
   })
 })
 
+test.describe('tableau de bord (maquette A2)', () => {
+  test('tuiles, graphiques lisibles au lecteur d’écran, tops et quotas', async ({ page }, info) => {
+    desktopOnly(info)
+    const fake = await mockAdmin(page)
+    await signIn(page)
+    await expect(page.getByRole('heading', { level: 1, name: 'Tableau de bord' })).toBeVisible()
+    const valid = fake.playlists.filter((p) => p.status === 'valid').length
+    const tile = page.getByRole('definition').filter({ hasText: new RegExp(`^${valid}$`) })
+    await expect(tile).toBeVisible()
+    await expect(page.getByText(`dont ${fake.playlists.length - valid} exclue`)).toBeVisible()
+    await expect(page.getByText('Durée médiane')).toBeVisible()
+    await expect(page.getByText('WhatsApp')).toBeVisible()
+    // Les barres sont décoratives : les données sont dans un tableau pour les lecteurs d'écran.
+    await expect(page.getByRole('table', { name: 'Set-lists valides par jour' })).toBeAttached()
+    await expect(
+      page.getByRole('table', { name: 'Set-lists valides par heure de dépôt' }).getByRole('row'),
+    ).toHaveCount(25)
+    await expect(page.getByText('1 ÉCLATÉ ·')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Console Supabase' })).toHaveAttribute(
+      'href',
+      /supabase\.com/,
+    )
+    await expectNoSeriousViolations(page)
+
+    // « Actualiser » relit les chiffres.
+    const first = fake.playlists.find((p) => p.status === 'valid')
+    if (first) first.status = 'excluded'
+    await page.getByRole('button', { name: 'Actualiser' }).click()
+    await expect(page.getByText(`dont ${fake.playlists.length - valid + 1} exclue`)).toBeVisible()
+  })
+})
+
 test.describe('set-lists (maquettes A5 et A5b)', () => {
   test('chercher, voir, exclure avec un motif, puis rétablir', async ({ page }, info) => {
     desktopOnly(info)
     const fake = await mockAdmin(page)
     await signIn(page)
+    await page.getByRole('link', { name: 'Set-lists' }).click()
     const table = page.getByRole('table', { name: 'Set-lists déposées' })
     // Par défaut, les dernières 24 h (maquette A5) ; puis toute la campagne, page par page.
     await expect(page.getByText('1–39 sur 39')).toBeVisible()
@@ -167,6 +200,7 @@ test.describe('set-lists (maquettes A5 et A5b)', () => {
     desktopOnly(info)
     const fake = await mockAdmin(page)
     await signIn(page)
+    await page.getByRole('link', { name: 'Set-lists' }).click()
     const first = fake.playlists[0]
     await page
       .getByRole('button', { name: `Exclure la set-list ${String(first?.public_code)}` })
@@ -264,6 +298,80 @@ test.describe('campagne (maquette A7)', () => {
 })
 
 test.describe('catalogue et guests (maquettes A3 et A4)', () => {
+  test('import CSV : aperçu, erreurs ligne par ligne, import bloqué puis réussi (A3b)', async ({
+    page,
+  }, info) => {
+    desktopOnly(info)
+    const fake = await mockAdmin(page)
+    await signIn(page)
+    await page.getByRole('link', { name: 'Catalogue' }).click()
+    await page.getByRole('button', { name: 'Importer un CSV' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Importer le catalogue' })
+    await expect(dialog.getByRole('button', { name: 'Importer' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+
+    // Le modèle téléchargé est celui de la documentation.
+    const model = page.waitForEvent('download')
+    await dialog.getByRole('button', { name: 'Télécharger le modèle CSV' }).click()
+    expect((await model).suggestedFilename()).toBe('modele-import-catalogue.csv')
+
+    const header =
+      'projet,type_projet,annee_projet,titre,type_titre,featuring,annee,duree_s,ordre,pochette_url,actif'
+    const file = (name: string, lines: string[]) => ({
+      name,
+      mimeType: 'text/csv',
+      buffer: Buffer.from([header, ...lines].join('\n')),
+    })
+    const input = dialog.locator('input[type="file"]')
+    await input.setInputFiles(
+      file('catalogue-v2.csv', [
+        'Album Fictif,,,Éclaté,solo,,,,,,',
+        ',,,Nouveau freestyle,freestyle,,,,,,',
+        'Album Fictif,,,Mauvais type,featuring,,,,,,',
+        'Album Fictif,,,,solo,,,,,,',
+      ]),
+    )
+    await expect(dialog.getByText('catalogue-v2.csv · 4 lignes')).toBeVisible()
+    const errors = dialog.getByRole('table', { name: 'Erreurs à corriger' })
+    await expect(errors.getByRole('row')).toHaveCount(3)
+    await expect(
+      errors.getByText(
+        '« featuring » n’est pas une valeur reconnue. Valeurs : solo, collaboration, freestyle, autre.',
+      ),
+    ).toBeVisible()
+    await expect(errors.getByText('Le titre est vide.')).toBeVisible()
+    await expect(dialog.getByText(/Import bloqué : corrige les 2 lignes en erreur/)).toBeVisible()
+    const preview = dialog.getByRole('table', { name: 'Aperçu des lignes valides' })
+    await expect(preview.getByRole('row')).toHaveCount(3)
+    await expectNoSeriousViolations(page)
+    // Rien n'est importé tant qu'une ligne est invalide : le bouton reste désactivé.
+    await expect(dialog.getByRole('button', { name: 'Importer' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    expect(fake.tracks.some((t) => t.title === 'Nouveau freestyle')).toBe(false)
+
+    await input.setInputFiles(
+      file('catalogue-v3.csv', [
+        'Album Fictif,,,Éclaté,solo,Invité Test,,,,,',
+        ',,,Nouveau freestyle,freestyle,,,2:05,,,',
+      ]),
+    )
+    await expect(dialog.getByText('Tout est valide.', { exact: false })).toBeVisible()
+    await expect(dialog.getByText('créations')).toBeVisible()
+    await dialog.getByRole('button', { name: 'Importer' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(page.getByText('Catalogue importé : 1 titre créé, 1 mis à jour.')).toBeVisible()
+    expect(fake.tracks.at(-1)).toMatchObject({ title: 'Nouveau freestyle', duration_seconds: 125 })
+    await expect(
+      page
+        .getByRole('table', { name: 'Morceaux du catalogue' })
+        .getByRole('button', { name: 'Modifier « Nouveau freestyle »' }),
+    ).toBeVisible()
+  })
+
   test('filtrer, modifier un titre, en ajouter un, voir les projets', async ({ page }, info) => {
     desktopOnly(info)
     const fake = await mockAdmin(page)
@@ -353,6 +461,7 @@ test.describe('journal et export (maquettes A8 et A9)', () => {
     desktopOnly(info)
     const fake = await mockAdmin(page)
     await signIn(page)
+    await page.getByRole('link', { name: 'Set-lists' }).click()
     await page
       .getByRole('button', {
         name: `Exclure la set-list ${String(fake.playlists[4]?.public_code)}`,
@@ -417,13 +526,14 @@ test.describe('administration sur téléphone (règle sous 1 024 px)', () => {
     test.skip(info.project.name !== 'mobile-chrome', 'vérifié une fois, sur téléphone')
     await mockAdmin(page)
     await signIn(page)
-    await expect(page.getByRole('heading', { level: 1, name: 'Set-lists' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Tableau de bord' })).toBeVisible()
     const nav = page.getByRole('navigation', { name: 'Administration' })
     await expect(nav).toBeHidden()
     await page.getByRole('button', { name: 'Administration' }).click()
     await nav.getByRole('link', { name: 'Modération' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Modération' })).toBeVisible()
     for (const path of [
+      '/admin/tableau-de-bord',
       '/admin/catalogue',
       '/admin/guests',
       '/admin/set-lists',

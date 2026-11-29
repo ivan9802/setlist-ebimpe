@@ -1,23 +1,25 @@
 # Déploiement (architecture §11.2). Ordre fixe : migrations, puis code, puis smoke test.
 # develop → préproduction (hute-staging), là où se fait la recette (CONTRIBUTING.md).
-# main → production : job ajouté en phase 3, derrière l'environnement GitHub « production »
-# (approbation manuelle requise).
+# main → production (hute), derrière l'environnement GitHub « production » : le job attend
+# l'approbation manuelle d'un relecteur désigné avant toute action.
 name: Deploy
 
 on:
   push:
-    branches: [develop]
+    branches: [develop, main]
 
 permissions:
   contents: read
 
+# Un seul déploiement à la fois par environnement ; jamais d'annulation en cours de route.
 concurrency:
-  group: deploy-staging
+  group: deploy-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   staging:
     name: Préproduction
+    if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: staging
@@ -85,3 +87,99 @@ jobs:
       - name: Rollback si le smoke test échoue
         if: failure() && steps.deploy.outcome == 'success'
         run: npx wrangler rollback --env staging --message "Smoke test en échec (${GITHUB_SHA::7})" -y
+
+  production:
+    name: Production
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+      # Variables publiques PAR CONCEPTION, intégrées au bundle au moment du build (architecture §11.5).
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
+      VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # En production, une configuration incomplète fait échouer le job : une release ne doit
+      # jamais « réussir » sans avoir déployé.
+      - name: Vérifier la configuration de l'environnement production
+        run: |
+          missing=""
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF PRODUCTION_URL VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY VITE_TURNSTILE_SITE_KEY; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error title=Production non configurée::Absent de l'environnement GitHub production :$missing (README, section Environnements)."
+            exit 1
+          fi
+      # Garde-fou : la base visée par les migrations, celle du bundle et celle du Worker
+      # (wrangler.toml, [vars] de premier niveau) doivent être le même projet hute-prod.
+      - name: Vérifier que tout vise le même projet Supabase
+        run: |
+          worker_url=$(sed -n '/^\[vars\]/,/^\[/{s/^SUPABASE_URL *= *"\(.*\)"/\1/p}' wrangler.toml)
+          expected="https://${SUPABASE_PROJECT_REF}.supabase.co"
+          if [ "$worker_url" != "$expected" ] || [ "${VITE_SUPABASE_URL%/}" != "$expected" ]; then
+            echo "::error title=Projets Supabase différents::SUPABASE_PROJECT_REF, VITE_SUPABASE_URL et SUPABASE_URL (wrangler.toml) ne désignent pas le même projet. Rien n'a été modifié."
+            exit 1
+          fi
+          # La production ne doit jamais viser la base de préproduction (lue dans [env.staging.vars]).
+          staging_url=$(sed -n '/^\[env\.staging\.vars\]/,/^\[/{s/^SUPABASE_URL *= *"\(.*\)"/\1/p}' wrangler.toml)
+          if [ -z "$staging_url" ] || [ "$expected" = "$staging_url" ]; then
+            echo "::error title=Base de préproduction visée::La production désigne le projet de préproduction (ou wrangler.toml est illisible). Rien n'a été modifié."
+            exit 1
+          fi
+          echo "Projet visé : $SUPABASE_PROJECT_REF"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.1.0
+      - run: npm ci
+      - name: Migrations (hute-prod)
+        run: |
+          supabase link --project-ref "$SUPABASE_PROJECT_REF"
+          echo "État avant :"
+          supabase migration list
+          echo "Migrations qui vont être appliquées :"
+          supabase db push --remote --dry-run
+          supabase db push --remote --yes
+      - run: npm run build
+      - name: Déployer le Worker hute
+        id: deploy
+        run: npx wrangler deploy --var "APP_VERSION:${GITHUB_SHA::7}"
+      # Vérifie la chaîne complète : Worker (et la bonne version), statique, puis la base via
+      # get_catalog avec la clé publishable (publique par conception, rien de secret dans le journal).
+      - name: Smoke test
+        run: |
+          url="${PRODUCTION_URL%/}"
+          version="${GITHUB_SHA::7}"
+          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            body=$(curl --fail --silent --max-time 10 "$url/api/health" || true)
+            case "$body" in *"\"version\":\"$version\""*) echo "Worker : $body"; break ;; esac
+            echo "Version $version pas encore servie (essai $i)."
+            [ "$i" = 12 ] && { echo "::error::/api/health ne sert pas la version $version."; exit 1; }
+            sleep 10
+          done
+          retry="--retry 6 --retry-delay 10 --retry-all-errors"
+          curl --fail --silent --show-error --max-time 10 $retry --output /dev/null "$url/"
+          curl --fail --silent --show-error --max-time 10 $retry --output /dev/null             -X POST -H "apikey: $VITE_SUPABASE_PUBLISHABLE_KEY" -H "content-type: application/json"             --data '{}' "${VITE_SUPABASE_URL%/}/rest/v1/rpc/get_catalog"
+          echo "Statique et get_catalog : OK"
+      # Ramène le Worker à la version précédente. Les migrations ne sont pas annulées : elles
+      # sont rétrocompatibles (étendre puis contracter), voir architecture §11.3.
+      # Au tout premier déploiement, il n'y a pas de version précédente : le rollback échoue.
+      - name: Rollback si le smoke test échoue
+        if: failure() && steps.deploy.outcome == 'success'
+        run: npx wrangler rollback --message "Smoke test en échec (${GITHUB_SHA::7})" -y

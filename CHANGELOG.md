@@ -4,6 +4,48 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (exploitation : déploiement de production)
+
+- `deploy.yml` : job `Production`, lancé à chaque push sur `main`, derrière l'environnement GitHub `production` (approbation manuelle). Ordre fixe : migrations sur `hute-prod` (état et liste affichés avant), build, `wrangler deploy` du Worker `hute`, smoke test, puis rollback du Worker si le smoke test échoue (architecture §11.2 et §11.3).
+- Garde-fous : le job échoue si la configuration est incomplète, ou si la base des migrations, celle du bundle et celle du Worker ne sont pas le même projet.
+- Smoke test de production : la nouvelle version est bien servie par `/api/health`, `/` répond, `get_catalog` répond depuis la base.
+- Garde-fou supplémentaire : le job de production échoue si sa base est celle de la préproduction (lue dans `[env.staging.vars]` de `wrangler.toml`).
+- README : configuration attendue de l'environnement `production`.
+
+### Modifié (exploitation)
+
+- `wrangler.toml` : le Worker `hute` vise le projet `hute-prod` (`fqkbrbdgzqptydjsvygo`, eu-west-1), créé le 29/11. L'ancienne référence `siszqxlwaezhvgmdefpu` ne correspondait à aucun projet du compte.
+- `deploy.yml` : un groupe de concurrence par branche, au lieu d'un groupe unique, pour que la préproduction et la production ne s'attendent pas l'une l'autre. Le job de préproduction ne tourne plus que sur `develop`. Ses étapes sont inchangées.
+
+### Ajouté (front, administration lot 4 : tableau de bord)
+
+- `/admin/tableau-de-bord` (maquette A2, UC-19, D-2), nouvelle page d'arrivée de l'admin et premier lien du menu. Tout vient de `admin_dashboard` :
+  - 5 tuiles : set-lists valides (dont exclues), aujourd'hui (évolution sur la veille), durée médiane de composition avec Q1 et Q3, partages (par set-list), set-lists en attente de comptage ;
+  - set-lists par jour sur les 14 derniers jours (jours sans dépôt à 0, aujourd'hui en rouge), et par heure ;
+  - partages par canal, top 3 des titres et des guests (en % des set-lists), rappel des quotas avec les liens vers les consoles ;
+  - heure du calcul et « Actualiser ».
+- Les barres sont décoratives : leurs données sont aussi dans un tableau lu par les lecteurs d'écran.
+- Faux Supabase : `admin_dashboard`, même réponse que la base.
+- Tests : 4 tests unitaires et 1 test de bout en bout (axe compris).
+
+### Décisions (front, tableau de bord, à valider)
+
+- 5e tuile « En attente » (set-lists pas encore comptées dans les classements) au lieu de « Titres choisis » de la maquette : `admin_dashboard` ne renvoie pas le total des titres choisis.
+- « Par heure » porte sur toute la campagne, et non sur aujourd'hui comme le dit la maquette : c'est ce que calcule `admin_dashboard`.
+
+### Ajouté (front, administration lot 4 : import CSV du catalogue)
+
+- Catalogue : « Importer un CSV » (maquette A3b, UC-13, CA-20). Le fichier est lu dans le navigateur (papaparse, séparateur « , » ou « ; » détecté, BOM retiré) puis vérifié par un essai à blanc de `admin_import_catalog` : lignes valides et en erreur, créations et mises à jour, erreurs ligne par ligne en français (« Le titre est vide. »), aperçu des 5 premières lignes valides. « Importer » reste inactif tant qu'une ligne est invalide (tout ou rien, RG-CAT-06). Si le catalogue a changé entre l'aperçu et l'import, le nouveau rapport s'affiche.
+- « Télécharger le modèle CSV » : le modèle `docs/modele-import-catalogue.csv`, importé tel quel dans le chunk admin pour qu'ils ne divergent jamais.
+- `Dialog` : option `wide` (720 px).
+- Faux Supabase : `admin_import_catalog` avec les mêmes règles et la même réponse que la base.
+- Tests : 8 tests unitaires et 1 test de bout en bout (fichier en erreur puis valide, axe compris).
+
+### Décisions (front, lot 4, à valider)
+
+- L'aperçu n'a pas la colonne « Action » (création ou mise à jour) de la maquette A3b : `admin_import_catalog` ne donne que les totaux, et refaire la correspondance dans le navigateur dupliquerait la règle de la base. Les totaux sont affichés au-dessus.
+- « Importer un CSV » est un lien à côté des onglets : à côté de « Ajouter un titre », les deux boutons ne tiennent pas sur une ligne à 1 440 px.
+
 ### Ajouté (Worker, aperçu de /t/:code : image par défaut)
 
 - `public/og-default.png` (1200 × 630, 153 Ko), l'image `og:image` et `twitter:image` des liens partagés (CA-15). Visuel 100 % typographique aux couleurs et polices de la DA : titre, date, feuille de set-list scotchée, aucun titre de morceau ni visuel de l'artiste.

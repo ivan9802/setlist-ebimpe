@@ -29,6 +29,7 @@ import {
 import type { AdminFailure } from '../../features/admin/data.ts'
 import { cx } from '../../lib/cx.ts'
 import { formatNumber } from '../../lib/format.ts'
+import { ImportDialog } from './ImportDialog.tsx'
 import { a } from './messages.fr.ts'
 import {
   FailureBanner,
@@ -59,6 +60,7 @@ export function CatalogPage() {
   const [data, setData] = useState<Data | null>(null)
   const [failure, setFailure] = useState<AdminFailure | null>(null)
   const [version, setVersion] = useState(0)
+  const [importing, setImporting] = useState(false)
   const [tab, setTab] = useState<Tab>('titres')
   const [search, setSearch] = useState('')
   const [project, setProject] = useState('all')
@@ -142,17 +144,23 @@ export function CatalogPage() {
 
       {data && (
         <>
-          <Tabs
-            className="mt-6"
-            label={t.tabs}
-            idPrefix={TABS_ID}
-            tabs={[
-              { id: 'titres', label: t.tracksTab(data.tracks.length) },
-              { id: 'projets', label: t.projectsTab(data.projects.length) },
-            ]}
-            selected={tab}
-            onSelect={(id) => setTab(id as Tab)}
-          />
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <Tabs
+              className="min-w-0 flex-1"
+              label={t.tabs}
+              idPrefix={TABS_ID}
+              tabs={[
+                { id: 'titres', label: t.tracksTab(data.tracks.length) },
+                { id: 'projets', label: t.projectsTab(data.projects.length) },
+              ]}
+              selected={tab}
+              onSelect={(id) => setTab(id as Tab)}
+            />
+            {/* Import CSV des titres et des projets (maquette A3b). */}
+            <button type="button" className={LINK_BUTTON} onClick={() => setImporting(true)}>
+              {a.importCsv.open}
+            </button>
+          </div>
           <div role="tabpanel" id={panelId(TABS_ID, tab)} aria-labelledby={tabId(TABS_ID, tab)}>
             {tab === 'titres' ? (
               <>
@@ -301,6 +309,14 @@ export function CatalogPage() {
         project={editing?.kind === 'project' ? editing.project : null}
         onClose={close}
         onSaved={onSaved}
+      />
+      <ImportDialog
+        open={importing}
+        onClose={() => setImporting(false)}
+        onImported={(message) => {
+          setImporting(false)
+          onSaved(message)
+        }}
       />
     </>
   )
