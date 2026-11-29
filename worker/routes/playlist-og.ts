@@ -4,6 +4,7 @@
 // Code invalide, inconnu, set-list exclue ou base injoignable : page générique, toujours 200
 // (la SPA affiche l'écran « introuvable »). Jamais indexée (RG-PUB-03).
 import { PUBLIC_CODE_PATTERN } from '../../shared/api-types.ts'
+import { securityHeaders } from '../../shared/security-headers.ts'
 import { rpc } from '../db.ts'
 import type { Env } from '../env.ts'
 
@@ -123,7 +124,9 @@ export async function playlistOg(
   headers.set('content-type', 'text/html; charset=utf-8')
   headers.set('cache-control', 'no-cache')
   headers.set('x-robots-tag', 'noindex')
-  headers.set('x-content-type-options', 'nosniff')
-  headers.set('referrer-policy', 'strict-origin-when-cross-origin')
+  // Normalement posés par `_headers` sur la page de la SPA ; complétés s'ils manquent (§5.1.2).
+  for (const [name, value] of Object.entries(securityHeaders({ supabaseUrl: env.SUPABASE_URL }))) {
+    if (!headers.has(name)) headers.set(name, value)
+  }
   return new Response(request.method === 'HEAD' ? null : html, { status: 200, headers })
 }
