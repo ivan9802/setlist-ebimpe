@@ -43,7 +43,7 @@ Légende : **Auto** = vérifié par un test automatique ; **Manuel** = à vérif
 | CA-17 Set-list exclue : plus disponible | Auto (front) + Back | `tests/e2e/public-results.spec.ts`, `tests/e2e/share.spec.ts` ; exclusion : `040_statistiques.test.sql` |
 | CA-18 Données admin refusées sans TOTP | Back + Auto (front) | `010_droits.test.sql` ; interface : `tests/e2e/admin.spec.ts` (code TOTP exigé, compte sans droit refusé) |
 | CA-19 Cellule « = » neutralisée dans l'export CSV | Auto | `tests/unit/admin-journal-export.test.ts`, `tests/e2e/admin.spec.ts` (fichier téléchargé et relu) |
-| CA-20 Import CSV tout ou rien | Admin | Lot 4 de la v1.1, pas encore développé (attend `admin_import_catalog`) |
+| CA-20 Import CSV tout ou rien | Auto | `admin-import.test.ts` (une ligne invalide bloque tout, rien n'est écrit) ; `admin.spec.ts` « import CSV » (import bloqué puis réussi). À rejouer en préproduction avec le vrai catalogue |
 
 ## 3. Critères non fonctionnels (cadrage §11.2)
 
