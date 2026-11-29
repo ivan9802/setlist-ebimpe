@@ -4,6 +4,11 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (catalogue : images)
+
+- Seau Supabase Storage `catalogue` (migration `20261129000400`) pour les pochettes et les portraits des guests : lecture publique, dépôt et suppression réservés à l'admin en aal2, 500 Ko au plus, WebP, JPEG ou PNG. La CSP n'autorise que les images du site et du projet Supabase : une image doit être hébergée ici.
+- Test pgTAP `100_stockage_catalogue` (8 assertions) et procédure `docs/procedures/images.md` (préparer, déposer, relier, retirer ; accord de l'ayant droit obligatoire).
+
 ### Ajouté (exploitation : test de charge CA-NF-03)
 
 - `tests/load/charge.js` (k6) : 20 soumissions par seconde (`submit_playlist`, comme le Worker) et 300 lectures par seconde (`get_catalog`, `get_stats`, `/t/:code`, répartis comme le trafic réel), 10 minutes, seuils CA-NF-03 (0 erreur serveur) et repères de latence.
