@@ -7,7 +7,9 @@ import { AdminAuthProvider, useAdminAuth } from '../../features/admin/useAdminAu
 import { AdminLayout } from './AdminLayout.tsx'
 import { CampaignPage } from './CampaignPage.tsx'
 import { CatalogPage } from './CatalogPage.tsx'
+import { ExportPage } from './ExportPage.tsx'
 import { GuestsPage } from './GuestsPage.tsx'
+import { JournalPage } from './JournalPage.tsx'
 import { LoginPage } from './LoginPage.tsx'
 import { a } from './messages.fr.ts'
 import { ModerationPage } from './ModerationPage.tsx'
@@ -49,6 +51,8 @@ function AdminRoutes() {
         <Route path="set-lists" element={<SetlistsPage />} />
         <Route path="moderation" element={<ModerationPage />} />
         <Route path="campagne" element={<CampaignPage />} />
+        <Route path="journal" element={<JournalPage />} />
+        <Route path="export" element={<ExportPage />} />
         <Route path="*" element={<Navigate to="/admin/set-lists" replace />} />
       </Route>
     </Routes>
