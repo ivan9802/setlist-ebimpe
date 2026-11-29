@@ -59,11 +59,20 @@ export function ImportDialog({ open, onClose, onImported }: Props) {
     if (file.size > IMPORT_MAX_BYTES) return setNotice(t.tooBig)
     if (!/\.csv$/i.test(file.name) && !/csv|text\/plain/.test(file.type)) return setNotice(t.notCsv)
     setReading(true)
-    const { rows } = parseCatalogCsv(await file.text())
-    const result = await importCatalog(rows, true)
-    setReading(false)
-    if (!result.ok) return setFailure(result.failure)
-    setChecked({ name: file.name, rows, report: result.value })
+    try {
+      const { rows, malformed } = parseCatalogCsv(await file.text())
+      // Guillemet mal fermé : les lignes devinées par papaparse ne sont pas fiables, on ne les
+      // envoie pas à la base.
+      if (malformed) return setNotice(t.malformed[malformed.issue](malformed.line))
+      const result = await importCatalog(rows, true)
+      if (!result.ok) return setFailure(result.failure)
+      setChecked({ name: file.name, rows, report: result.value })
+    } catch {
+      // Fichier illisible (supprimé ou déplacé après le choix, accès refusé…).
+      setNotice(t.unreadable)
+    } finally {
+      setReading(false)
+    }
   }
 
   const submit = async () => {

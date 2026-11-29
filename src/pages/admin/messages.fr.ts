@@ -330,6 +330,14 @@ export const a = {
     file: (name: string, n: string) => `${name} · ${n} lignes`,
     tooBig: 'Fichier trop lourd (1 Mo au plus) : coupe-le en plusieurs imports.',
     notCsv: 'Ce fichier n’est pas un CSV.',
+    unreadable:
+      'Impossible de lire ce fichier. Vérifie qu’il est toujours là, puis choisis-le de nouveau.',
+    malformed: {
+      unclosed: (line: number) =>
+        `Fichier mal formé : un guillemet ouvert ligne ${line} n’est jamais refermé. Corrige-le, puis choisis le fichier de nouveau.`,
+      misplaced: (line: number) =>
+        `Fichier mal formé : guillemet mal placé ligne ${line}. Une cellule entre guillemets doit se terminer juste après le guillemet fermant.`,
+    },
     valid: 'lignes valides',
     invalid: 'lignes en erreur',
     created: 'créations',
