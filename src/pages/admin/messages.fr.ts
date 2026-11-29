@@ -10,6 +10,7 @@ import type {
   PeriodFilter,
   StatusFilter,
 } from '../../features/admin/data.ts'
+import type { ShareChannel } from '../../../shared/api-types.ts'
 
 const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
 
@@ -45,6 +46,7 @@ export const a = {
   range: (from: string, to: string, total: string) => `${from}–${to} sur ${total}`,
 
   pages: {
+    dashboard: 'Tableau de bord',
     catalog: 'Catalogue',
     guests: 'Guests',
     setlists: 'Set-lists',
@@ -277,6 +279,84 @@ export const a = {
     opened_toast: 'Campagne ouverte.',
   },
 
+  dashboard: {
+    title: 'Tableau de bord',
+    valid: 'Set-lists valides',
+    excluded: (n: string, count: number) => `dont ${n} ${plural(count, 'exclue', 'exclues')}`,
+    today: 'Aujourd’hui',
+    vsYesterday: (pct: number) => `${pct > 0 ? '+' : ''}${pct}\u00a0% vs hier`,
+    yesterday: (n: string) => `hier : ${n}`,
+    median: 'Durée médiane',
+    quartiles: (q1: string, q3: string) => `Q1 ${q1} · Q3 ${q3}`,
+    noDuration: 'aucune mesure',
+    shares: 'Partages',
+    perSetlist: (n: string) => `${n} par set-list`,
+    pending: 'En attente',
+    pendingNote: 'pas encore dans les classements',
+    byDay: (n: number) => `Set-lists par jour · ${n} derniers jours`,
+    byDayLabel: 'Set-lists valides par jour',
+    byHour: 'Par heure · toute la campagne',
+    byHourLabel: 'Set-lists valides par heure de dépôt',
+    hour: (h: number) => `${h}\u00a0h`,
+    channels: 'Partages par canal',
+    channelNames: {
+      whatsapp: 'WhatsApp',
+      download: 'Image téléchargée',
+      native: 'Partage natif',
+      copy: 'Lien copié',
+    } satisfies Record<ShareChannel, string>,
+    topTracks: 'Top titres',
+    topGuests: 'Top guests',
+    noTop: 'Pas encore de set-list.',
+    quotas: 'Quotas gratuits',
+    quotasText:
+      'Vérifier chaque semaine (chaque jour pendant les pics) : requêtes Cloudflare Workers, trafic sortant et stockage Supabase. Alerte à 70\u00a0%.',
+    cloudflare: 'Console Cloudflare',
+    supabase: 'Console Supabase',
+    computedAt: (time: string) => `Calculé à ${time}`,
+    refresh: 'Actualiser',
+    columns: ['Jour', 'Set-lists'],
+    hourColumns: ['Heure', 'Set-lists'],
+  },
+  importCsv: {
+    open: 'Importer un CSV',
+    title: 'Importer le catalogue',
+    close: 'Fermer l’import',
+    choose: 'Choisir un fichier CSV',
+    chooseAnother: 'Choisir un autre fichier',
+    hint: 'Une ligne par titre, en-têtes en première ligne. Une cellule vide ne change rien à un titre existant.',
+    model: 'Télécharger le modèle CSV',
+    reading: 'Lecture et vérification du fichier…',
+    file: (name: string, n: string) => `${name} · ${n} lignes`,
+    tooBig: 'Fichier trop lourd (1 Mo au plus) : coupe-le en plusieurs imports.',
+    notCsv: 'Ce fichier n’est pas un CSV.',
+    valid: 'lignes valides',
+    invalid: 'lignes en erreur',
+    created: 'créations',
+    updated: 'mises à jour',
+    unchanged: (n: string) => `${n} sans changement`,
+    projects: (created: string, updated: string) =>
+      `Projets : ${created} créés, ${updated} mis à jour.`,
+    errorsTitle: 'Erreurs à corriger',
+    errorColumns: ['Ligne', 'Colonne', 'Problème'],
+    errorsLabel: 'Erreurs à corriger',
+    wholeFile: 'fichier',
+    preview: 'Aperçu des 5 premières lignes valides',
+    previewColumns: ['Titre', 'Projet', 'Type'],
+    previewLabel: 'Aperçu des lignes valides',
+    noProject: 'Hors projet',
+    blocked: (n: number) =>
+      `Import bloqué : corrige ${n > 1 ? `les ${n} lignes` : 'la ligne'} en erreur. Rien n’est importé tant qu’une ligne est invalide.`,
+    blockedFile:
+      'Import bloqué : corrige le fichier. Rien n’est importé tant qu’il contient une erreur.',
+    ready: 'Tout est valide. Rien n’est écrit avant « Importer ».',
+    cancel: 'Annuler',
+    submit: 'Importer',
+    submitting: 'Import…',
+    done: (created: string, nCreated: number, updated: string) =>
+      `Catalogue importé : ${created} ${plural(nCreated, 'titre créé', 'titres créés')}, ${updated} mis à jour.`,
+    changed: 'Le catalogue a changé depuis la vérification : vérifie de nouveau le fichier.',
+  },
   catalog: {
     title: 'Catalogue',
     tabs: 'Catalogue',
