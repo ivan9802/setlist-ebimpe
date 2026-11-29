@@ -14,17 +14,20 @@ export type AdminFailure =
   /** Doublon (terme déjà présent). */
   | 'conflict'
   | 'not_found'
+  /** Suppression refusée : l'élément figure dans des set-lists (ou un projet a des titres). */
+  | 'referenced'
   | 'unknown'
 
 export type AdminResult<T> = { ok: true; value: T } | { ok: false; failure: AdminFailure }
 
-type Db = Pick<SupabaseClient, 'from' | 'rpc'>
+export type Db = Pick<SupabaseClient, 'from' | 'rpc'>
 
 export function failureOf(error: Pick<PostgrestError, 'code' | 'message'> | null): AdminFailure {
   if (!error) return 'unknown'
   if (error.code === '42501' || error.code === 'PGRST301' || error.code === 'PGRST303')
     return 'forbidden'
   if (error.code === '23505') return 'conflict'
+  if (error.message === 'HUTE_ITEM_REFERENCED' || error.code === '23503') return 'referenced'
   if (error.code === '23514' || error.code === '22P02' || error.code === '22007') return 'invalid'
   if (error.code === 'PGRST116' || error.message === 'HUTE_NOT_FOUND') return 'not_found'
   if (error.code === 'P0001') return 'invalid'
@@ -33,7 +36,7 @@ export function failureOf(error: Pick<PostgrestError, 'code' | 'message'> | null
   return 'unknown'
 }
 
-async function run<T>(
+export async function run<T>(
   query: PromiseLike<{ data: unknown; error: PostgrestError | null; count?: number | null }>,
   map: (data: unknown, count: number | null) => T,
 ): Promise<AdminResult<T>> {

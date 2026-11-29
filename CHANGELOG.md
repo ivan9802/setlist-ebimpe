@@ -4,6 +4,27 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (front, v1.1 lot 2 : catalogue, guests, journal et export)
+
+Lot 2 de la v1.1 (`docs/planning/sprints.md` §2.2), maquettes A3, A4, A8 et A9.
+
+- Catalogue (A3) : morceaux et projets en onglets, recherche sans accents, filtres par projet, type et statut. Panneau d'édition sur le côté (titre, projet, type, artistes invités, année, durée, pochette, ordre, actif), ajout d'un titre ou d'un projet.
+- Guests (A4) : la galerie dans son ordre, nombre de set-lists qui citent chaque guest, « ↑ ↓ » pour réordonner, ajout et modification dans le même panneau.
+- Journal (A8) : toutes les actions, de la plus récente à la plus ancienne, filtrées par type et par période, décrites en français (« Exclusion · Set-list … · Motif : … », « Titre modifié · STRIP · Invités : — → Gazo »). Une action faite depuis la console SQL est signalée.
+- Export CSV (A9, CA-19) : set-lists (code, pseudo, date, statut, 20 titres et 5 guests en clair, durée), exclues sur demande, par lots de 1 000 ; classements des titres, des guests et des projets. Toute cellule qui commence par =, +, -, @, une tabulation ou un retour chariot est neutralisée. Séparateur « ; » et BOM, pour Excel en français.
+- Un élément déjà choisi ne se supprime pas (refus `HUTE_ITEM_REFERENCED` de la base) : le panneau le dit et propose de le désactiver. « Supprimer » n'apparaît que pour un élément jamais choisi.
+- Formulaires contrôlés comme les tables (longueurs, années de 1990 à 2100, adresses en https).
+- `Dialog` en panneau latéral, `SelectField` et interrupteur « Actif ».
+- Faux Supabase : tables projets, titres et guests modifiables, statistiques recalculées, journal tenu à chaque écriture, export paginé.
+- Tests : 12 tests unitaires et 4 tests de bout en bout (axe compris, fichiers CSV téléchargés et relus).
+
+### Décisions (front, v1.1 lot 2, à valider)
+
+- Un nouveau guest arrive en fin de galerie. Réordonner renumérote les guests 1, 2, 3… dans l'ordre affiché.
+- Un projet qui contient des titres ne se supprime pas (contrainte de la base) : on le désactive.
+- **CSV écrit sans papaparse** (prévu par l'architecture pour le chunk admin) : l'export n'en a pas besoin, une fonction de 15 lignes testée suffit. papaparse viendra, si besoin, avec l'import CSV (lot 4).
+- Période par défaut du journal : 7 jours, comme la maquette.
+
 ### Ajouté (front, v1.1 lot 1 : administration)
 
 Lot 1 de la v1.1 (`docs/planning/sprints.md` §2.2), maquettes A1, A1b, A5, A5b, A6 et A7 (page 3, « à valider »).
