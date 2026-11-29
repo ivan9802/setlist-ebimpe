@@ -67,6 +67,14 @@ const BUDGETS: Budget[] = [
     measure: 'gzip',
   },
   { label: 'polices (WOFF2)', dir: FONTS, match: /\.woff2$/, maxKb: 120, measure: 'raw' },
+  // Aperçu des liens partagés (og:image de /t/:code, architecture §9) : 300 Ko au plus.
+  {
+    label: 'image Open Graph (PNG)',
+    dir: 'dist',
+    match: /^og-default\.png$/,
+    maxKb: 300,
+    measure: 'raw',
+  },
 ]
 
 const sizeOf = (path: string, measure: Budget['measure']) =>
@@ -84,6 +92,16 @@ for (const { label, dir, match, maxKb, measure } of BUDGETS) {
   const ok = total <= maxKb * KB
   if (!ok) failed = true
   console.log(`${ok ? 'OK ' : 'KO '} ${label} : ${(total / KB).toFixed(1)} Ko / ${maxKb} Ko`)
+}
+
+// L'image Open Graph doit faire 1200 × 630 : c'est ce que le Worker annonce (og:image:width/height).
+const OG_IMAGE = join('dist', 'og-default.png')
+if (existsSync(OG_IMAGE)) {
+  const png = readFileSync(OG_IMAGE)
+  const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)]
+  const ok = png.subarray(1, 4).toString('ascii') === 'PNG' && width === 1200 && height === 630
+  if (!ok) failed = true
+  console.log(`${ok ? 'OK ' : 'KO '} image Open Graph : ${width} × ${height} (1200 × 630 attendu)`)
 }
 
 if (failed) {

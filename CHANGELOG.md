@@ -4,6 +4,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+<<<<<<< HEAD
 ### Ajouté (exploitation : déploiement de production)
 
 - `deploy.yml` : job `Production`, lancé à chaque push sur `main`, derrière l'environnement GitHub `production` (approbation manuelle). Ordre fixe : migrations sur `hute-prod` (état et liste affichés avant), build, `wrangler deploy` du Worker `hute`, smoke test, puis rollback du Worker si le smoke test échoue (architecture §11.2 et §11.3).
@@ -14,6 +15,18 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ### Modifié (exploitation)
 
 - `deploy.yml` : un groupe de concurrence par branche, au lieu d'un groupe unique, pour que la préproduction et la production ne s'attendent pas l'une l'autre. Le job de préproduction ne tourne plus que sur `develop`. Ses étapes sont inchangées.
+=======
+### Ajouté (Worker, aperçu de /t/:code : image par défaut)
+
+- `public/og-default.png` (1200 × 630, 153 Ko), l'image `og:image` et `twitter:image` des liens partagés (CA-15). Visuel 100 % typographique aux couleurs et polices de la DA : titre, date, feuille de set-list scotchée, aucun titre de morceau ni visuel de l'artiste.
+- Source `scripts/og-image/og-default.html`, régénérée par `npm run og:image` (Chromium de Playwright). `npm run check:budgets` contrôle sa présence, ses dimensions et son poids.
+
+### Ajouté (sécurité, revue finale RLS, administration et secrets)
+
+- `docs/recette/revue-securite.md` : revue avant publication. Verdict : go pour le code ; 10 réglages à cocher sur les consoles Supabase, Cloudflare et GitHub, en préproduction puis en production ; risques acceptés.
+- Migration `20261129000200_default_privileges` : retire les droits que Supabase accorde par défaut à `anon` et `authenticated` sur les futurs objets de `public`.
+- Test pgTAP `080_revue_droits` (13 assertions) : fige la liste exacte des droits de chaque rôle de l'API (tables, fonctions, politiques, `search_path`, schéma `private`).
+>>>>>>> origin/develop
 
 ### Corrigé (front, administration : terme interdit vide)
 
