@@ -4,6 +4,11 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Corrigé (administration : exclusion impossible depuis l'écran admin)
+
+- Exclure, rétablir une set-list ou lancer un recalcul complet depuis l'écran admin échouait sur Supabase hébergé (« L'opération a échoué », constaté en préproduction le 29/11). Les requêtes de l'API chargent pg-safeupdate, qui refuse les `DELETE` sans `WHERE` ; `private.refresh_stats_full` vidait les tables de statistiques ainsi. Migration `20261129000300` : même fonction avec `where true`.
+- Test 080 : aucun `DELETE` ni `UPDATE` sans `WHERE` dans les fonctions de `public` et `private`. Nouveau test 090 : rejoue l'exclusion, le rétablissement et le recalcul avec pg-safeupdate chargé (image Supabase de la CI ; sauté ailleurs).
+
 ### Ajouté (exploitation : déploiement de production)
 
 - `deploy.yml` : job `Production`, lancé à chaque push sur `main`, derrière l'environnement GitHub `production` (approbation manuelle). Ordre fixe : migrations sur `hute-prod` (état et liste affichés avant), build, `wrangler deploy` du Worker `hute`, smoke test, puis rollback du Worker si le smoke test échoue (architecture §11.2 et §11.3).
