@@ -172,7 +172,9 @@ export function ResultsPage() {
 
   return (
     <>
-      <div className="gutter-x pt-1 pb-10 lg:mx-auto lg:max-w-3xl lg:pt-6">
+      {/* Avec l'en-tête et la barre collante, la page remplit l'écran : le pied de page reste sous
+          le pli et ne saute pas à l'arrivée des chiffres (CA-NF-01). */}
+      <div className="gutter-x min-h-[calc(100dvh-4rem-5.25rem)] pt-1 pb-10 lg:mx-auto lg:max-w-3xl lg:pt-6">
         <p className="text-[0.8125rem] leading-none font-semibold tracking-[0.08em] text-signal uppercase">
           {t.results.eyebrow}
         </p>

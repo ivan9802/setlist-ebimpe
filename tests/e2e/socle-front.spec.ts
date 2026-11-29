@@ -31,6 +31,9 @@ test.describe('socle front (phase 1)', () => {
 
   test('le lien d’évitement est le premier élément atteint au clavier', async ({ page }) => {
     await page.goto('/')
+    // Une personne n'appuie pas sur Tab avant que la page soit affichée : on attend le premier
+    // rendu de React, sinon la touche part pendant le chargement (test instable, 7 cas sur 30).
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await page.keyboard.press('Tab')
     const skip = page.getByRole('link', { name: 'Aller au contenu' })
     await expect(skip).toBeFocused()

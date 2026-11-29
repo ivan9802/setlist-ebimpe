@@ -16,6 +16,7 @@ Initiative indépendante, sans lien officiel avec l'artiste ni avec l'organisati
 | `docs/maquettes/README.md` | Index des maquettes Figma |
 | `docs/planning/sprints.md` | Plan de réalisation |
 | `docs/procedures/` | Procédures d'exploitation |
+| `docs/recette/recette-front.md` | Recette du front : critères vérifiés, mesures, tests sur appareils réels, bloquants avant l'ouverture |
 
 ## Stack
 

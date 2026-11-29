@@ -1,0 +1,148 @@
+# Cahier de recette du front (parcours fan)
+
+| | |
+|---|---|
+| **Date** | 28 novembre 2026 |
+| **Périmètre** | Interface publique : accueil, composition (Morceaux, Guests, Récap), confirmation et carte, page partagée, résultats, pages légales, 404 |
+| **Données** | Fictives (`npm run build:mock`) : le Worker `/api/submit` et les fonctions SQL ne sont pas encore branchés |
+| **Référence** | Critères d'acceptation du cadrage (§11.1 et §11.2) |
+| **Auteur** | Adomon Roch N'CHO (front), avec Claude Code |
+
+## 1. Synthèse
+
+- **Automatisé :** 245 tests unitaires et 115 tests de bout en bout (Chromium, profils Pixel 7 et ordinateur), lancés en CI sur chaque PR.
+- **Critères du parcours fan :** tous ceux qui relèvent du front sont vérifiés automatiquement, sauf ceux qui demandent un vrai téléphone ou le vrai serveur (voir §4).
+- **Performance (Lighthouse mobile) :** 96 à 99 ; LCP de 2,0 à 2,5 s ; CLS de 0 à 0,06 ; 171 à 180 Ko transférés.
+- **Accessibilité :** 100 sur Lighthouse et aucune violation axe sérieuse sur tous les écrans du fan ; parcours complet au clavier seul vérifié.
+- **Sécurité :** 0 secret dans le bundle, 0 vulnérabilité dans les dépendances de production.
+- **Bloquants avant l'ouverture :** côté back (envoi, aperçu WhatsApp, CSP), côté porteur (identité de l'éditeur), et tests sur appareils réels (§5 et §6).
+
+## 2. Critères fonctionnels (cadrage §11.1)
+
+Légende : **Auto** = vérifié par un test automatique ; **Manuel** = à vérifier sur appareil ; **Back** = relève du Worker ou de la base ; **Admin** = interface d'administration (v1.1).
+
+| Critère | Statut | Preuve |
+|---|---|---|
+| CA-01 Accueil visible sans défiler à 360 px | Auto | `tests/e2e/home.spec.ts` |
+| CA-02 « eclate » trouve « Éclaté » | Auto | `tests/e2e/tracks.spec.ts`, `tests/unit/catalog-search.test.ts` |
+| CA-03 21e titre refusé, raison écrite | Auto | `tests/e2e/tracks.spec.ts`, `tests/unit/tracks-step.test.tsx` |
+| CA-04 Impossible de continuer avec une set-list vide | Auto | `tests/e2e/tracks.spec.ts`, `tests/unit/recap-step.test.tsx` |
+| CA-05 Ordre réordonné au clavier = ordre déposé | Auto | `tests/e2e/recette.spec.ts` (corps de la requête vérifié) |
+| CA-06 6e guest refusé | Auto | `tests/e2e/compose.spec.ts`, `tests/unit/guests-step.test.tsx` |
+| CA-07 Participation sans guest acceptée | Auto (front) | `tests/e2e/recette.spec.ts` ; acceptation réelle : Back |
+| CA-08 Pseudo invalide refusé par le serveur | Back | Règles de format partagées testées : `tests/unit/shared-nickname.test.ts` |
+| CA-09 Pseudo déjà utilisé accepté | Back | Le front ne bloque jamais un pseudo déjà vu |
+| CA-10 Requête invalide refusée par le serveur | Back | Schéma partagé testé : `tests/unit/shared-nickname.test.ts` |
+| CA-11 Campagne close : refus et orientation vers les résultats | Auto (front) | `tests/e2e/recette.spec.ts` (catalogue clos et refus du serveur) |
+| CA-12 Double appui : une seule set-list | Auto (front) | `tests/e2e/compose.spec.ts` (une seule requête) ; unicité en base : Back |
+| CA-13 Coupure réseau puis « Réessayer » : un seul enregistrement, rien de perdu | Auto (front) | `tests/e2e/recette.spec.ts` (rechargement compris, même clé) |
+| CA-14 Carte PNG 1 080 × 1 350 lisible | Auto + Manuel | `tests/e2e/share.spec.ts` (vrai PNG décodé) ; Android de référence : §5 |
+| CA-15 Aperçu WhatsApp avec le pseudo | Back + Manuel | Balises OG posées par le Worker ; test réel : §5 |
+| CA-16 Résultats identiques à un recalcul, moins de 2 min | Back | Front : relecture toutes les 60 s testée (`tests/unit/public-results.test.tsx`) |
+| CA-17 Set-list exclue : plus disponible | Auto (front) | `tests/e2e/public-results.spec.ts`, `tests/e2e/share.spec.ts` ; exclusion : Back |
+| CA-18 à CA-20 Administration | Admin | Hors du parcours fan |
+
+## 3. Critères non fonctionnels (cadrage §11.2)
+
+| Critère | Statut | Mesure ou preuve |
+|---|---|---|
+| CA-NF-01 Performance (LCP < 2,5 s, INP < 200 ms, CLS < 0,1) | Conforme | Voir §3.1. CLS mesuré aussi en CI : `tests/e2e/recette.spec.ts` |
+| CA-NF-02 Poids de l'accueil ≤ 500 Ko | Conforme | 171 Ko transférés (Lighthouse) ; budgets en CI : chargement initial 95,5 Ko de JS compressé |
+| CA-NF-03 Test de charge | Back | Préproduction |
+| CA-NF-04 Accessibilité | Conforme | axe sur tous les écrans du fan ; parcours complet au clavier seul (`tests/e2e/recette.spec.ts`) ; Lighthouse 100 |
+| CA-NF-05 Sécurité | Conforme (front) | `check-secrets` en CI ; `npm audit --omit=dev` : 0 vulnérabilité. 10 vulnérabilités modérées dans les outils de développement (typescript-eslint), aucune `high`. RLS : Back |
+| CA-NF-06 Données | Conforme (front) | Seul le pseudo part (schéma strict, champ inattendu refusé) ; Sentry sans donnée personnelle |
+| CA-NF-07 Compatibilité | Manuel | Chromium seul en automatique ; matrice §5 |
+| CA-NF-08 Responsive | Conforme | 12 pages × 7 largeurs (320 à 1 440 px), sans défilement horizontal (`tests/e2e/recette.spec.ts`) |
+| CA-NF-09 Continuité | Back | Sauvegarde et rollback |
+| CA-NF-10 Animations | Conforme | `prefers-reduced-motion` : aucune animation en cours (`tests/e2e/recette.spec.ts`) ; le partage répond dès l'arrivée |
+| CA-NF-11 Juridique | Partiel | Pages en ligne ; **identité de l'éditeur, contact et dates à fournir** (en ambre) ; mention d'indépendance testée |
+| CA-NF-12 Design | Manuel | Comparaison au pixel faite écran par écran ; validation du porteur à obtenir |
+
+### 3.1. Lighthouse mobile (12.8.2, réseau simulé, build de production)
+
+| Page | Performance | Accessibilité | Bonnes pratiques | LCP | TBT | CLS | Poids |
+|---|---|---|---|---|---|---|---|
+| Accueil | 99 | 100 | 100 | 2,0 s | 10 ms | 0 | 171 Ko |
+| Morceaux | 96 | 100 | 100 | 2,5 s | 20 ms | 0,059 | 180 Ko |
+| Résultats | 98 | 100 | 100 | 2,4 s | 40 ms | 0 | 177 Ko |
+| Mentions légales | 97 | 100 | 100 | 2,4 s | 70 ms | 0 | 173 Ko |
+
+- Mesures faites sans données réelles : les pages affichent leur état d'erreur de chargement. À refaire en préproduction.
+- Le score SEO (54) est attendu avant l'ouverture : `noindex` volontaire dans `index.html`.
+- Morceaux, ouvert directement par son adresse, est à la limite (2,5 s) : le script d'entrée puis celui de l'étape se chargent l'un après l'autre. Le fan y arrive en général depuis l'accueil, où l'entrée est déjà chargée.
+
+## 4. Défauts trouvés pendant la recette, et corrigés
+
+| Défaut | Correction |
+|---|---|
+| Page partagée : débordement horizontal de 16 px à 360 px (bouton « Partager » poussé hors de l'écran) | Boutons de la barre en taille compacte ; libellés qui passent à la ligne sous 360 px |
+| Page partagée sur ordinateur : la page sautait à l'arrivée des données (CLS 0,33) | Même conteneur pendant le chargement et après |
+| Résultats sur ordinateur : le pied de page sautait (CLS 0,18) | Écran de chargement et pages qui occupent la hauteur de l'écran |
+| Barre de la page partagée : cibles tactiles de 44 px, sous le minimum de la DA (48 px) | Taille compacte portée à 48 px (revue de code) |
+| Le budget de taille ne comptait pas les chunks préchargés par l'entrée | Le contrôle mesure tout le chargement initial |
+| Deux tests instables (appui sur Tab avant le premier rendu, clic avant la fin d'une navigation) | Les tests attendent l'affichage, comme le ferait une personne |
+
+## 5. Tests sur appareils réels (CA-NF-07, CA-14, CA-15)
+
+À faire en préproduction, avec le vrai serveur. Chaque case est validée quand le scénario passe sans aide.
+
+| Scénario | Android entrée de gamme (Chrome) | iPhone (Safari) | WhatsApp intégré (Android) | WhatsApp intégré (iOS) | Instagram intégré | Chrome, Firefox, Edge (ordinateur) |
+|---|---|---|---|---|---|---|
+| Parcours complet, de l'accueil à la confirmation | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
+| Réordonner au doigt (glisser) et avec ↑ ↓ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
+| Fermer l'onglet en cours de route, revenir : brouillon intact | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
+| Mode avion pendant le dépôt, puis « Réessayer » : une seule set-list | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
+| « Image » : la carte se télécharge, lisible, 1 080 × 1 350 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
+| « Partager » (partage natif, avec l'image si proposé) | ☐ | ☐ | ☐ | ☐ | ☐ | — |
+| « Lien » : le lien est copié | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
+| Lien `/t/:code` collé dans WhatsApp : aperçu avec le pseudo (CA-15) | ☐ | ☐ | ☐ | ☐ | — | — |
+| Police du téléphone agrandie (200 %) : rien n'est coupé | ☐ | ☐ | ☐ | ☐ | ☐ | — |
+| Paysage : le tiroir de la set-list reste utilisable | ☐ | ☐ | ☐ | ☐ | ☐ | — |
+| Lecteur d'écran (TalkBack, VoiceOver) : annonces des ajouts et déplacements | ☐ | ☐ | — | — | — | — |
+
+Points à surveiller dans les navigateurs intégrés : le téléchargement de l'image (souvent bloqué : le lien reste le repli) et Turnstile (il peut demander une action).
+
+## 6. Test avec 5 fans (cadrage §11.3)
+
+Sur leur propre téléphone, sans aide, en préproduction. Observer sans intervenir, chronométrer, puis poser les questions.
+
+| Mesure | Seuil | Fan 1 | Fan 2 | Fan 3 | Fan 4 | Fan 5 |
+|---|---|---|---|---|---|---|
+| Comprend le concept après 10 s sur l'accueil (« que peux-tu faire ici ? ») | 4 sur 5 | | | | | |
+| Participation complète en moins de 2 min, sans aide | 4 sur 5 | | | | | |
+| Partagerait sa carte (« la partagerais-tu ? ») | 4 sur 5 | | | | | |
+| Blocage ou incompréhension majeure | 0 | | | | | |
+
+Noter aussi chaque hésitation (où, combien de temps) : c'est la matière des retouches.
+
+## 7. Avant l'ouverture : ce qui manque au front
+
+| Élément | Qui | Effet tant qu'il manque |
+|---|---|---|
+| Route `/api/submit` du Worker et `submit_playlist` | Back | Aucun dépôt réel possible |
+| `featuredArtists` dans `get_public_playlist` | Back | Pas de « feat. » sur la page partagée et la confirmation ouverte par le code |
+| Balises OG de `/t/:code` et `X-Robots-Tag: noindex` | Back (Worker) | Pas d'aperçu WhatsApp (CA-15) |
+| CSP autorisant `challenges.cloudflare.com` (script et frame) | Back | Turnstile bloqué par le navigateur |
+| `normalize_nickname` : apostrophe typographique → apostrophe droite | Back | Un pseudo comme « N’Cho » serait refusé par la base |
+| Clés Turnstile de production et de préproduction | Back | Vérification anti-robot impossible |
+| Identité de l'éditeur, directeur de la publication, contact, date de mise à jour | Porteur | Mentions légales incomplètes (CA-NF-11) |
+| Catalogue, guests, date et lieu (« 26.12 · Stade d'Ebimpé ») confirmés | Porteur | Données fictives à l'écran |
+| Adresse définitive du site | Équipe | `sitemap.xml` et retrait du `noindex` à faire à l'ouverture (sprint 3.3) |
+| Page hors ligne (maquette 13), carte story (maquette 17) | Front | Reportées à la v1.1 (D-7) et en priorité C |
+
+## 8. Relancer la recette
+
+```bash
+npm run ci
+```
+
+```bash
+npm run build:mock
+```
+
+```bash
+npx playwright test
+```
+
+Lighthouse (hors CI) : `npm run build`, `npm run preview`, puis `npx lighthouse@12 http://localhost:8787/ --chrome-flags="--headless=new"`.
