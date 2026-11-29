@@ -37,6 +37,15 @@ export function squash(value: string, strip: boolean): string {
   return v.replace(/(.)\1\1+/gu, '$1$1')
 }
 
+/**
+ * Vrai si le terme, une fois comprimé comme le fait le trigger blocked_terms_set_squashed, est
+ * vide : la base le refuserait (HUTE_TERM_EMPTY). Seul le mode « contenu » retire la ponctuation,
+ * donc « *** » est refusé en contenu mais accepté en mot entier.
+ */
+export function isEmptyTerm(term: string, mode: MatchMode): boolean {
+  return squash(term, mode === 'substring') === ''
+}
+
 export function isBlockedBy(nickname: string, term: string, mode: MatchMode): boolean {
   // Comme le trigger blocked_terms_set_squashed : le terme n'est dépouillé qu'en mode « contenu ».
   const target = squash(term, mode === 'substring')
