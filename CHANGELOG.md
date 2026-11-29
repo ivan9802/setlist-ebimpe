@@ -4,6 +4,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (sécurité, revue finale RLS, administration et secrets)
+
+- `docs/recette/revue-securite.md` : revue avant publication. Verdict : go pour le code ; 10 réglages à cocher sur les consoles Supabase, Cloudflare et GitHub, en préproduction puis en production ; risques acceptés.
+- Migration `20261129000200_default_privileges` : retire les droits que Supabase accorde par défaut à `anon` et `authenticated` sur les futurs objets de `public`.
+- Test pgTAP `080_revue_droits` (13 assertions) : fige la liste exacte des droits de chaque rôle de l'API (tables, fonctions, politiques, `search_path`, schéma `private`).
+
 ### Ajouté (administration, lot 4 côté base : import CSV et tableau de bord)
 
 - `admin_import_catalog(p_payload, p_dry_run)` (UC-13, RG-CAT-06, RG-CAT-07, CA-20) : import tout ou rien des projets et des morceaux depuis les lignes du CSV lues par papaparse. Aperçu sans écriture (`p_dry_run`), rapport d'erreurs ligne par ligne (colonne inconnue, champ manquant, valeur invalide, doublon, contradiction entre lignes), correspondance sans casse ni accents, jamais de renommage, cellule vide = valeur inconnue ou conservée. Un seul import à la fois, journalisé.
