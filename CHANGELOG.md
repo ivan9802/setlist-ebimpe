@@ -4,6 +4,57 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (base de données, J1 : schéma, RLS, soumission, statistiques)
+
+- Migrations `0001_schema` à `0005_audit` (architecture §5.2 à §6, ADR-002 à 006) :
+  - tables du catalogue, de la campagne (une ligne, fermée par défaut), des participations (une ligne par set-list, tableaux d'identifiants), des statistiques, des partages et de l'administration ; RLS sur toutes les tables, aucun droit de table pour `anon` ;
+  - pseudo : normalisation et règles de format, miroir de `shared/nickname.ts` ; termes interdits en modes `word` et `substring` sur la forme comprimée, jeu initial chargé depuis `docs/moderation/termes-interdits.md` (105 termes) ;
+  - fonctions publiques `get_catalog`, `get_stats`, `get_public_playlist`, `increment_share` ; `submit_playlist` réservée à `service_role`, transactionnelle et idempotente ;
+  - statistiques par instantané : `refresh_stats` incrémental planifié chaque minute par pg_cron, recalcul complet après chaque exclusion ;
+  - administration : `is_admin()` (admin_users et aal2 par l'API), politiques RLS, `admin_set_playlist_status`, `admin_refresh_stats_full`, `admin_export_playlists`, interdiction de supprimer un élément déjà choisi, participations immuables, journal `admin_actions` alimenté par trigger.
+- Seed de développement fictif, identique à `tests/fixtures/catalog.ts`.
+- Tests SQL pgTAP : 174 assertions (droits et RLS, pseudo et termes interdits, soumission, statistiques et modération, garde-fous admin), couvrant CA-06 à CA-13, CA-16 à CA-18.
+- Test unitaire de cohérence entre les migrations et `shared/` (limites, seuils, codes d'erreur, règles du pseudo).
+
+### Décisions (base de données, à valider)
+
+- La clé d'idempotence est vérifiée **avant** les autres règles, et non après comme le décrit l'architecture §5.3 : une reprise après coupure renvoie le code déjà attribué même si la campagne a fermé ou si un titre a été désactivé entre-temps (CA-13).
+- `title_search` et la forme comprimée des termes sont remplis par trigger, pas par une colonne `GENERATED` : une colonne générée vérifie les droits sur la fonction de normalisation au moment de l'écriture, ce qui bloquerait l'admin passant par l'API.
+- `is_admin()` vaut aussi vrai pour une connexion SQL directe (éditeur Supabase), pour les opérations admin par console SQL du 17 au 22/12 (D-6). Par l'API, il faut `admin_users` et une session aal2.
+- Un titre dont le projet est désactivé n'est plus proposé ni accepté, même s'il est lui-même actif.
+- Le classement par projet nomme « Hors projet » les morceaux sans projet (RG-CAT-02) : seule chaîne destinée à l'humain produite par la base, imposée par le contrat `Stats`.
+- Les classements comptent aussi les titres et guests désactivés depuis (RG-RES-01 : toutes les set-lists valides).
+- Ligne de campagne créée fermée, avec le libellé provisoire « HIMRA ULTRA » : l'admin renseigne le vrai libellé et les dates avant l'ouverture.
+- Code `HUTE_IDEMPOTENCY_INVALID` ajouté à `SQL_ERROR_MAP` (traduit en `validation`).
+- Reportés : `admin_import_catalog` et `admin_dashboard` (interface admin, après l'ouverture), route `POST /api/submit` du Worker (tâche 1.7).
+
+### Ajouté (Worker, J3 : aperçu de /t/:code)
+
+- `GET /t/:code` (architecture §5.7.1, §5.8 et §8.3, CA-15) : la page de la SPA, avec un `<title>` et des balises Open Graph et Twitter qui ne reprennent que le pseudo de l'auteur (« La set-list de … ») et l'image de campagne (RG-PUB-04). Le pseudo est lu par `get_public_playlist` et gardé 60 s dans le cache du point de présence.
+- Code mal formé, set-list inconnue ou exclue, base injoignable : page générique, toujours 200 ; la SPA affiche ensuite l'écran « introuvable ». `X-Robots-Tag: noindex` sur toutes ces pages (RG-PUB-03), `Cache-Control: no-cache`.
+- 13 tests de la route.
+
+### Décisions (aperçu de /t/:code, à valider)
+
+- Balises insérées par traitement de texte du `index.html` (dont nous maîtrisons la forme), et non par `HTMLRewriter` comme le prévoit l'architecture §5.1.1 : `HTMLRewriter` n'existe que dans le runtime Cloudflare, ce chemin n'aurait donc jamais été testé en CI.
+- L'aperçu est mis en cache 60 s même pour une set-list inconnue ou exclue (décision du 26/11 sur la durée).
+- **À fournir** : l'image `public/og-default.png` (1200 × 630, 300 Ko au plus, architecture §9) n'existe pas encore. Tant qu'elle manque, l'aperçu WhatsApp s'affiche sans image.
+
+### Ajouté (Worker, J1 : POST /api/submit)
+
+- Route `POST /api/submit` (architecture §5.1, §5.7.1 et §8.1, ADR-005) : gardes (`Content-Type` JSON, `Origin` en liste blanche, corps de 4 Ko au plus lu en flux, champ piège), puis Turnstile (`siteverify`, délai de 3 s, action `submit` et nom d'hôte vérifiés), puis le schéma Zod partagé, puis `submit_playlist` avec la clé secrète (délai de 5 s). Réponse `201 { code }` pour une création, `200 { code }` pour une répétition idempotente.
+- Modules `errors.ts` (corps `ApiErrorBody` unique, statut tiré de `HTTP_STATUS`), `db.ts` (client PostgREST, traduction des codes `HUTE_*` avec leurs champs et identifiants), `guards.ts`, `turnstile.ts`, `log.ts` (une ligne JSON par requête, sans IP, pseudo, corps ni secret).
+- En-têtes des réponses de l'API : `no-store`, `nosniff`, `no-referrer`, `same-origin`, `noindex`, et `x-request-id` (dérivé de `cf-ray`).
+- Les routes `/api/*` inconnues renvoient maintenant le corps d'erreur normalisé (`not_found`) ; `GET /api/submit` renvoie 405.
+- 31 tests de la route (succès, idempotence, gardes, Turnstile, schéma, traduction des refus SQL, journaux).
+
+### Décisions (Worker, à valider)
+
+- Turnstile injoignable renvoie `503 unavailable` (le fan peut réessayer), et non `403 verification` : rien n'est enregistré dans les deux cas.
+- L'adresse IP du fan n'est pas transmise à `siteverify` (paramètre facultatif), conformément à « aucune IP » (ADR-005).
+- Un jeton n'est accepté que pour le nom d'hôte du Worker ou d'une origine de `ALLOWED_ORIGINS`. Le widget Turnstile de préproduction doit donc être déclaré pour le nom de domaine de `hute-staging`.
+- La clé secrète Supabase récente (`sb_secret_…`) est envoyée dans `apikey` seul ; l'ancienne clé JWT `service_role` l'est aussi en `Authorization: Bearer`.
+
 ### Modifié
 
 - CI et déploiement : la version de prévisualisation et le déploiement de préproduction sautent avec un avertissement tant que les secrets et variables de l'environnement GitHub `staging` sont absents, au lieu d'échouer.
