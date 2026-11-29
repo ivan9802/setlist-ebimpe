@@ -138,7 +138,7 @@ Dans `develop` (PR #10, qui regroupe #5, #6 et #7). Testé par l'équipe back, �
 | Clés Turnstile de production et de préproduction | Back | Vérification anti-robot impossible |
 | Image `public/og-default.png` (1 200 × 630, 300 Ko au plus) | Porteur ou design | Aperçu WhatsApp sans image |
 | CSP (sprint 3.4) qui autorise `challenges.cloudflare.com` en `script-src` et `frame-src` | Back | Une fois la CSP posée, Turnstile serait bloqué sans cette autorisation |
-| Contrôle « Workers Builds » rouge sur les PR (cause probable : Worker nommé `hute` dans `wrangler.toml`, `setlist-ebimpe` dans Cloudflare) | Équipe (DevOps) | Ne bloque pas la fusion, mais un vrai échec de build passerait inaperçu |
+| Contrôle « Workers Builds » rouge sur les PR et sur `develop`. Le Worker relié s'appelle désormais `hute`, comme dans `wrangler.toml`, et l'échec continue : la cause est à lire dans les journaux du build, sur le tableau de bord Cloudflare | Équipe (DevOps) | Ne bloque pas la fusion, mais un vrai échec de build passerait inaperçu |
 | Identité de l'éditeur, directeur de la publication, contact, date de mise à jour | Porteur | Mentions légales incomplètes (CA-NF-11) |
 | Catalogue, guests, date et lieu (« 26.12 · Stade d'Ebimpé ») confirmés | Porteur | Données fictives à l'écran |
 | Adresse définitive du site | Équipe | `sitemap.xml` et retrait du `noindex` à faire à l'ouverture (sprint 3.3) |
