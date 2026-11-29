@@ -18,6 +18,7 @@ import {
   statsBelowThreshold,
   statsFull,
 } from '../tests/fixtures/stats.ts'
+import { FakeSupabase } from '../tests/fixtures/admin.ts'
 import { FAKE_TURNSTILE_SCRIPT } from '../tests/fixtures/turnstile.ts'
 
 export const MOCK_PREFIX = '/__mock__'
@@ -104,6 +105,28 @@ export function mockApi(): Plugin {
       { tag: 'script', children: FAKE_TURNSTILE_SCRIPT, injectTo: 'head' },
     ],
     configureServer(server) {
+      // Espace /admin : faux Supabase (Auth, TOTP, tables). Comptes dans tests/fixtures/admin.ts.
+      const admin = new FakeSupabase()
+      server.middlewares.use(MOCK_PREFIX, (req: IncomingMessage, res: ServerResponse, next) => {
+        const url = new URL(req.url ?? '/', 'http://mock')
+        const publicRpc =
+          /^\/rest\/v1\/rpc\/(get_catalog|get_stats|get_public_playlist|increment_share)$/
+        if (publicRpc.test(url.pathname)) return next()
+        void (async () => {
+          const reply = admin.handle({
+            method: req.method ?? 'GET',
+            path: url.pathname,
+            search: url.searchParams,
+            headers: req.headers as Record<string, string | undefined>,
+            body: req.method === 'GET' || req.method === 'DELETE' ? null : await readBody(req),
+          })
+          res.statusCode = reply.status
+          for (const [key, value] of Object.entries(reply.headers ?? {})) res.setHeader(key, value)
+          if (reply.body === undefined) return res.end()
+          res.setHeader('content-type', 'application/json')
+          res.end(JSON.stringify(reply.body))
+        })()
+      })
       server.middlewares.use('/api/submit', (req: IncomingMessage, res: ServerResponse) => {
         void (async () => {
           const body = await readBody(req)

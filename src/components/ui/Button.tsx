@@ -2,7 +2,7 @@
 // ghost (texte seul en capitales), link (texte en bas de casse). Hauteur de 52 px, cible tactile
 // d'au moins 48 px.
 // Désactivé : aria-disabled (le bouton reste atteignable au clavier) et raison écrite à côté.
-import { useId, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react'
+import { useId, type ButtonHTMLAttributes, type MouseEvent, type ReactNode, type Ref } from 'react'
 import { Link, type LinkProps } from 'react-router'
 import { cx } from '../../lib/cx.ts'
 import { t } from '../../lib/messages.fr.ts'
@@ -47,6 +47,8 @@ export function buttonClasses(
 }
 
 type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'disabled'> & {
+  /** Pour donner le focus au bouton (« Annuler » à l'ouverture d'un dialogue). */
+  ref?: Ref<HTMLButtonElement>
   variant?: ButtonVariant
   fullWidth?: boolean
   /** Envoi en cours : indicateur, libellé conservé ou remplacé, double appui ignoré. */

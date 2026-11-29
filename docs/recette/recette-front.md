@@ -41,7 +41,9 @@ Légende : **Auto** = vérifié par un test automatique ; **Manuel** = à vérif
 | CA-15 Aperçu WhatsApp avec le pseudo | Back + Manuel | Balises OG posées par le Worker : `tests/worker/playlist-og.test.ts` ; image `og-default.png` encore absente ; test réel : §5 |
 | CA-16 Résultats identiques à un recalcul, moins de 2 min | Back | `040_statistiques.test.sql` ; front : relecture toutes les 60 s testée (`tests/unit/public-results.test.tsx`) |
 | CA-17 Set-list exclue : plus disponible | Auto (front) + Back | `tests/e2e/public-results.spec.ts`, `tests/e2e/share.spec.ts` ; exclusion : `040_statistiques.test.sql` |
-| CA-18 à CA-20 Administration | Admin | Hors du parcours fan |
+| CA-18 Données admin refusées sans TOTP | Back + Auto (front) | `010_droits.test.sql` ; interface : `tests/e2e/admin.spec.ts` (code TOTP exigé, compte sans droit refusé) |
+| CA-19 Cellule « = » neutralisée dans l'export CSV | Auto | `tests/unit/admin-journal-export.test.ts`, `tests/e2e/admin.spec.ts` (fichier téléchargé et relu) |
+| CA-20 Import CSV tout ou rien | Admin | Lot 4 de la v1.1, pas encore développé (attend `admin_import_catalog`) |
 
 ## 3. Critères non fonctionnels (cadrage §11.2)
 
