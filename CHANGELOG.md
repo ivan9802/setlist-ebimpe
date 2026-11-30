@@ -4,6 +4,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Modifié (exploitation : adresse de production)
+
+- Le Worker de production `hute` devient `tracklist`, pour une adresse plus lisible : `https://tracklist.concert-ebimpe.workers.dev` (sous-domaine de compte `concert-ebimpe`). Le Worker n'avait jamais été déployé : aucune adresse publique ne change.
+- La préproduction garde le nom `hute-staging` (le test de charge refuse toute autre cible) et devient `https://hute-staging.concert-ebimpe.workers.dev` dès le changement du sous-domaine de compte.
+- `wrangler.toml`, `deploy.yml`, README, architecture §11.1, ADR-009 et recette mis à jour.
+
 ### Ajouté (catalogue : images)
 
 - Seau Supabase Storage `catalogue` (migration `20261129000400`) pour les pochettes et les portraits des guests : lecture publique, dépôt et suppression réservés à l'admin en aal2, 500 Ko au plus, WebP, JPEG ou PNG. La CSP n'autorise que les images du site et du projet Supabase : une image doit être hébergée ici.
