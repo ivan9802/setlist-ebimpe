@@ -42,7 +42,7 @@ SPA React servie en Static Assets par un Worker Cloudflare, qui ne s'exécute qu
 
 ## 3. Architecture cible
 
-La même, rendue exploitable : Supabase Pro sur la production, sauvegarde hors Supabase, Sentry et UptimeRobot actifs avec alertes, limitation de débit sur les écritures publiques, domaine optionnel. **Ni migration de plateforme, ni VPS, ni nouveau service.** Voir [ARCHITECTURE_TARGET.md](ARCHITECTURE_TARGET.md).
+La même, rendue exploitable, sur les offres gratuites (décision du 30/11) : sauvegarde planifiée hors Supabase, images servies par Cloudflare, Sentry et UptimeRobot actifs avec alertes, limitation de débit sur les écritures publiques, domaine optionnel. **Ni migration de plateforme, ni VPS, ni nouveau service.** Voir [ARCHITECTURE_TARGET.md](ARCHITECTURE_TARGET.md).
 
 ## 4. Comparaison
 
@@ -172,17 +172,17 @@ Modèle de branches existant conservé, workflow d'évolution en 17 étapes, pro
 
 ## 16. Budget
 
-Recommandé : **25 USD / mois ≈ 15 000 F CFA** (Supabase Pro sur la production seulement), soit environ **50 USD ≈ 30 000 F CFA** pour décembre et janvier. Tarifs de référence non vérifiés en temps réel : [COST_ESTIMATE.md](COST_ESTIMATE.md).
+**Décision du porteur (30/11) : 0 $.** Toutes les offres restent gratuites, Supabase compris, pour une durée de vie de moins d'un mois. Ce choix n'est acceptable qu'avec trois compensations : sauvegarde planifiée chiffrée et restauration testée (T-05), images servies par Cloudflare et non par Supabase Storage (T-26), contrôle quotidien des quotas (T-12). Une réserve éventuelle de 10 $ n'est pas dépensée d'avance : elle servirait à passer Workers en offre payante (5 $) si le quota journalier était atteint. Détail : [COST_ESTIMATE.md](COST_ESTIMATE.md).
 
 ## 17. Tâches prioritaires
 
 | Ordre | ID | Tâche | Prio |
 |---|---|---|---|
-| 1 | T-04 | Vérifier l'offre de `hute-prod`, passer en Pro | P0 |
+| 1 | T-05 | Sauvegarde planifiée chiffrée et restauration testée (indispensable avec l'offre gratuite) | P0 |
 | 2 | T-02 | Porteur : identité légale, catalogue réel | P0 |
 | 3 | T-03 | Revue de configuration §4.1–4.10 sur staging puis prod | P0 |
 | 4 | T-06 | Sentry (DSN) et UptimeRobot, alertes testées | P0 |
-| 5 | T-05 | Sauvegarde hors Supabase et restauration testée | P0 |
+| 5 | T-26 | Images du catalogue servies par Cloudflare (ou monogrammes) | P0 |
 | 6 | T-08 | Rollback écrit et exécuté en staging | P0 |
 | 7 | T-07 | Test de charge k6 (ajouter le secret staging) | P0 |
 | 8 | T-01 | Recette réelle et matrice d'appareils | P0 |
@@ -192,7 +192,7 @@ Recommandé : **25 USD / mois ≈ 15 000 F CFA** (Supabase Pro sur la production
 ## 18. Recommandations finales
 
 1. Ne pas ouvrir sans sauvegarde restaurée une fois et sans alerte reçue une fois. Ce sont deux demi-journées.
-2. Passer `hute-prod` en Pro pour la durée de la campagne : c'est la dépense la plus utile du projet, et elle résout à la fois la sauvegarde, la pause et le quota de trafic sortant.
+2. Rester sur les offres gratuites (décision du 30/11), à condition de compenser ce qu'elles n'apportent pas : sauvegarde toutes les 6 h, images hors Supabase, coup d'œil quotidien aux quotas. Si un jour l'argent existe, Supabase Pro (25 $) est la première dépense à faire.
 3. Faire le premier déploiement de production **campagne fermée**, un jour avant l'ouverture : au premier déploiement, le rollback automatique ne peut pas fonctionner.
 4. Ne pas acheter de VPS, de compute supérieur ni de PITR sans mesure : le test de charge tranchera.
 5. Ne rien ajouter au périmètre fonctionnel d'ici l'ouverture. La v1.1 attendra.

@@ -6,6 +6,20 @@ Rapport principal : [REPORT.md](REPORT.md).
 
 **Taux indicatif : 1 USD = 600 F CFA** (le F CFA est arrimé à l'euro, 1 EUR = 655,957 F CFA ; le taux USD varie). Montants arrondis.
 
+## 0. Décision du 30/11 : 0 $
+
+Le porteur n'a pas de budget, et le projet vivra moins d'un mois (concert le 26/12). **Le scénario minimal (§2.1) est retenu**, ce qui ajoute trois tâches obligatoires :
+
+| Manque de l'offre gratuite | Compensation | Tâche |
+|---|---|---|
+| Aucune sauvegarde gérée par Supabase | Dump chiffré toutes les 6 h par GitHub Actions, export CSV quotidien, restauration testée | T-05 |
+| 5 Go de trafic sortant par mois | Images servies par Cloudflare Static Assets (gratuit, sans quota), jamais par Supabase Storage | T-26 |
+| Aucune marge sur les quotas | Contrôle quotidien des pages Usage ; seuil d'alerte à 60 % | T-12 |
+
+Les tarifs de Supabase Pro ont été confirmés par le porteur le 30/11, depuis la page de l'offre : 100 000 MAU, 8 Go de disque, 250 Go de sortie, 250 Go de sortie en cache, 100 Go de stockage, sauvegardes conservées 7 jours. Ceux de l'offre Free aussi : 50 000 MAU, 500 Mo de base, processeur partagé avec 500 Mo de RAM, 5 Go de sortie, 5 Go de sortie en cache, 1 Go de stockage. Ils correspondent aux valeurs de référence ci-dessous.
+
+**Réserve de 10 $, si elle existe :** ne pas la dépenser d'avance. Le seul usage utile serait de passer Workers en offre payante (5 $) si le quota de 100 000 requêtes par jour était atteint. Un domaine (environ 10 $ par an) n'est pas justifié pour moins d'un mois.
+
 ## 1. Ce qui consomme chez HUTE
 
 | Poste | Source dans le code | Ordre de grandeur pendant la campagne |
@@ -28,7 +42,7 @@ Rapport principal : [REPORT.md](REPORT.md).
 | GitHub | Free, dépôt public | 0 | 0 | Actions sans limite de minutes pour un dépôt public | — |
 | Sentry | Developer (gratuit) | 0 | 0 | ~5 000 erreurs / mois | Une boucle d'erreurs peut épuiser le quota |
 | UptimeRobot | Free | 0 | 0 | Sondes toutes les 5 min | Pas d'alerte SMS |
-| **Total** | | **0** | **0** | | **Non recommandé pour la production** : la sauvegarde devient entièrement artisanale (T-05) et le risque de pause impose un `keepalive` |
+| **Total** | | **0** | **0** | | **Retenu le 30/11**, à condition de faire T-05, T-12 et T-26. La pause après 7 jours d'inactivité est sans objet pendant la campagne |
 
 ### 2.2. Production recommandée
 

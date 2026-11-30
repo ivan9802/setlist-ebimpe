@@ -12,7 +12,7 @@ Statuts : **COMPLET ET VÉRIFIÉ** (preuve d'exécution), **IMPLÉMENTÉ MAIS NO
 
 | Élément | État actuel | Cible | Écart | Risque | Prio | Action |
 |---|---|---|---|---|---|---|
-| Offre Supabase | NON VÉRIFIÉ. La documentation prévoit deux projets gratuits (architecture §11.1) | Pro sur `hute-prod` | Offre réelle inconnue | Gratuit : pas de sauvegarde exploitable, pause après inactivité, 5 Go de trafic sortant | P0 | T-04 |
+| Offre Supabase | Projets `hute-prod` et `hute-staging` dans la même organisation (CLI, 30/11). **Décision du 30/11 : rester en Free** (budget nul) | Free avec compensations (T-05, T-12, T-26) | Offre réelle inconnue | Gratuit : pas de sauvegarde exploitable, pause après inactivité, 5 Go de trafic sortant | P0 | T-04 |
 | Schéma, contraintes, migrations | COMPLET ET VÉRIFIÉ : 10 migrations, appliquées en préproduction par `deploy.yml` (run du 29/11) | Idem | Aucun | — | — | — |
 | RLS sur les 12 tables | COMPLET ET VÉRIFIÉ en local/CI (`supabase/tests/080_revue_droits.test.sql` fige les droits de chaque rôle) | Vérifiée aussi sur l'environnement déployé | Rejeu manuel sur staging et prod non fait (revue §4.10) | Écart entre base locale et base distante | P0 | T-03 |
 | Fonctions SECURITY DEFINER | COMPLET ET VÉRIFIÉ : `search_path = ''` partout, `revoke` par défaut, droits par défaut retirés (`20261129000200`) | Idem | Aucun | — | — | — |
@@ -26,7 +26,7 @@ Statuts : **COMPLET ET VÉRIFIÉ** (preuve d'exécution), **IMPLÉMENTÉ MAIS NO
 | Realtime, Edge Functions | NON APPLICABLE (non utilisés, choix ADR-004) | — | — | — | — | — |
 | Sauvegardes | NON IMPLÉMENTÉ : `backup.yml` prévu (architecture §11.4) mais absent ; offre NON VÉRIFIÉE | Sauvegarde quotidienne + copie hors Supabase | Total | Perte des participations | P0 | T-04, T-05 |
 | Restauration testée | NON IMPLÉMENTÉ (CA-NF-09 ouvert) | Une restauration réussie | Total | Sauvegarde inutilisable le jour J | P0 | T-05 |
-| Anti-pause (offre gratuite) | NON IMPLÉMENTÉ : `keepalive.yml` prévu, absent | Inutile si Pro | Dépend de T-04 | Projet en pause = site en panne | P1 | T-04 |
+| Anti-pause (offre gratuite) | NON IMPLÉMENTÉ : `keepalive.yml` prévu, absent | Sans objet pendant la campagne (activité continue) ; export final avant la fin | Aucun pendant la campagne | Pause après la campagne, sans conséquence si l'export est fait | P2 | T-23 |
 
 ### Cloudflare
 

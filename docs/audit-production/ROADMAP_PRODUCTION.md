@@ -34,7 +34,8 @@ Priorités : **P0** bloque la production, **P1** indispensable avant l'ouverture
 
 | ID | Description | Prio | Risque couvert | Dépend de | Estim. | Critère d'acceptation | Statut |
 |---|---|---|---|---|---|---|---|
-| T-04 | Vérifier l'offre réelle de `hute-prod`. Passer en **Pro** (compute Micro). Garder `hute-staging` gratuit dans une organisation séparée (l'offre Supabase s'applique par organisation : à vérifier) | P0 | Pause du projet, absence de sauvegarde, 5 Go de trafic sortant | Accord budget | 1 h | Console : offre Pro, sauvegardes quotidiennes visibles, plafond de dépense actif | À faire |
+| T-04 | Choisir l'offre Supabase | P0 | Pause du projet, absence de sauvegarde, 5 Go de trafic sortant | — | — | Décision écrite | **Fait (30/11)** : Free pour les deux projets, budget nul, durée de vie de moins d'un mois. Compensations obligatoires : T-05, T-12, T-26 |
+| T-26 | Images du catalogue (pochettes, portraits) placées dans `public/images/` et servies par Cloudflare, ou monogrammes sans image ; seau Supabase `catalogue` laissé vide | P0 | Épuisement des 5 Go de trafic sortant du Free | T-02 | 2 h | Aucune URL `supabase.co/storage` dans le catalogue ; poids des images vérifié (WebP, < 100 Ko) | À faire |
 | T-03 | Dérouler la revue de sécurité §4.1 à 4.10 (`docs/recette/revue-securite.md`) sur staging puis prod : inscriptions fermées, TOTP, mot de passe ≥ 12, Site URL, schémas exposés, un seul admin enrôlé, secrets du Worker `hute` du bon projet, rejeu anon | P0 | Prise de contrôle admin, `/api/submit` indisponible, fuite de données | T-04 | 0,5 j | Toutes les cases cochées, avec date et auteur | À faire |
 | T-14 | Environnement GitHub `staging` : limiter aux branches `develop` et de PR (ou ajouter un relecteur pour `workflow_dispatch`) | P1 | Exfiltration des secrets de préproduction depuis une branche quelconque | — | 30 min | Règle visible dans l'API `environments/staging` | À faire |
 
@@ -58,9 +59,9 @@ Priorités : **P0** bloque la production, **P1** indispensable avant l'ouverture
 | ID | Description | Prio | Risque couvert | Dépend de | Estim. | Critère d'acceptation | Statut |
 |---|---|---|---|---|---|---|---|
 | T-06 | Sentry : projet créé, `VITE_SENTRY_DSN` dans `staging` et `production`, alerte e-mail sur nouvelle erreur. UptimeRobot : sondes `/`, `/api/health`, mot-clé sur `get_stats`, toutes les 5 min, alerte e-mail et téléphone. Test : une erreur volontaire en staging et une sonde mise en échec | P0 | Panne ou erreur invisible | T-04 | 0,5 j | Une alerte Sentry et une alerte UptimeRobot effectivement reçues | À faire |
-| T-05 | Sauvegarde hors Supabase : `backup.yml` (`pg_dump` chiffré GPG, artefact 30 jours, comme prévu en architecture §11.4) + **restauration testée** dans un projet temporaire | P0 | Perte des participations | T-04 | 1 j | Restauration complète d'un dump de staging, comptage des lignes identique, durée notée | À faire |
+| T-05 | Sauvegarde hors Supabase, **seule sauvegarde du projet avec l'offre gratuite** : `backup.yml` planifié toutes les 6 h pendant la campagne (dump des données chiffré GPG, clé privée hors ligne chez le porteur, artefact 30 jours ; le dépôt est public) ; export CSV quotidien depuis l'admin en second filet ; **restauration testée** sur la préproduction | P0 | Perte des participations | Paire de clés GPG (porteur) | 1 j | Restauration complète d'un dump de staging, comptage des lignes identique, durée notée | À faire |
 | T-08 | Rollback : rédiger `docs/procedures/rollback.md` (Worker, migration corrective, données) et l'exécuter une fois en staging (`wrangler rollback --env staging`) | P0 | Rollback qui échoue en incident | — | 0,5 j | Rollback réussi en staging, durée notée, procédure relue | À faire |
-| T-12 | Seuils de quotas à surveiller pendant la campagne (requêtes Worker / jour, trafic sortant Supabase, taille base) et qui regarde quand | P1 | Quota atteint pendant un pic | T-04 | 1 h | Tableau dans le runbook | À faire |
+| T-12 | Contrôle **quotidien** des quotas pendant la campagne (page Usage de Supabase, tableau de bord Workers) ; alerte interne à 60 % du trafic sortant ; réserve éventuelle de 10 $ gardée pour passer Workers en payant (5 $) si le quota journalier était atteint | P0 (offre gratuite) | Quota atteint pendant un pic | T-04 | 1 h | Tableau dans le runbook | À faire |
 | T-13 | Runbook d'incident : qui est d'astreinte, comment fermer la campagne, message aux fans, contacts, escalade | P1 | Improvisation | T-08 | 2 h | Document relu par l'équipe | À faire |
 | T-15 | Contrôle « Workers Builds » en échec : lire la cause ou déconnecter l'intégration (le déploiement passe par GitHub Actions) | P1 | Faux rouge qui masque un vrai rouge | — | 1 h | Contrôle vert ou absent | À faire |
 
@@ -85,7 +86,7 @@ Priorités : **P0** bloque la production, **P1** indispensable avant l'ouverture
 | ID | Description | Prio | Dépend de | Estim. |
 |---|---|---|---|---|
 | T-18 | E2E sur WebKit (et Firefox) en CI | P2 | — | 0,5 j |
-| T-23 | Après le 26/12 : clôture, export, archivage chiffré, retour à l'offre gratuite ou suppression du projet selon la durée de conservation annoncée | P2 | Fin de campagne | 0,5 j |
+| T-23 | Après le 26/12 : clôture de la campagne, export final, archive chiffrée, puis suppression des données ou du projet selon la durée de conservation annoncée dans la politique de confidentialité (le projet Free se mettra en pause après 7 jours sans activité) | P1 | Fin de campagne | 0,5 j |
 | T-24 | Index trigram pour la recherche admin par pseudo, si le volume le justifie | P3 | Mesure | 1 h |
 | T-25 | Interrupteur d'activation (feature flag) pour la carte story et la page hors ligne reportées en v1.1 | P3 | — | 0,5 j |
 
@@ -93,9 +94,11 @@ Priorités : **P0** bloque la production, **P1** indispensable avant l'ouverture
 
 ```mermaid
 flowchart LR
-  T04[T-04 Pro] --> T03[T-03 revue config]
+  T04[T-04 Free, fait] --> T03[T-03 revue config]
   T04 --> T05[T-05 sauvegarde + restauration]
   T04 --> T06[T-06 Sentry + UptimeRobot]
+  T02 --> T26[T-26 images Cloudflare]
+  T26 --> T09
   T02[T-02 légal + catalogue] --> T07[T-07 charge]
   T03 --> T07
   T02 --> T01[T-01 recette réelle]

@@ -27,9 +27,9 @@ flowchart LR
     TS["Turnstile (widget prod)"]
     WL["Workers Logs"]
   end
-  subgraph SB["Supabase hute-prod (Pro)"]
+  subgraph SB["Supabase hute-prod (Free)"]
     PR["PostgREST + RLS"]
-    PG[("PostgreSQL<br/>sauvegardes quotidiennes 7 j")]
+    PG[("PostgreSQL<br/>dump chiffré toutes les 6 h")]
     AU["Auth : inscriptions fermées,<br/>TOTP, mot de passe ≥ 12"]
     ST["Storage catalogue"]
   end
@@ -61,14 +61,15 @@ flowchart LR
 
 | Domaine | Cible | Pourquoi pour HUTE |
 |---|---|---|
-| Base | Supabase **Pro** sur `hute-prod` (compute Micro), préproduction sur l'offre gratuite dans une organisation séparée | Sauvegardes quotidiennes gérées, pas de mise en pause, 250 Go de trafic sortant au lieu de 5 Go. Le pic de la campagne passe par des RPC servies directement par Supabase : c'est là que se trouve le risque de quota. Micro suffit tant que le test de charge le confirme |
+| Base | Supabase **Free** pour `hute-prod` et `hute-staging`, dans l'organisation actuelle (décision du 30/11 : budget nul, durée de vie de moins d'un mois) | Volumes de HUTE très en dessous des quotas : 1 à 2 MAU (seul l'admin se connecte), moins de 100 Mo de base, quelques Mo de fichiers. Les manques du Free sont compensés : pas de sauvegarde gérée → T-05 ; 5 Go de trafic sortant → images hors Supabase (T-26) et suivi quotidien (T-12) ; processeur partagé → test de charge (T-07). Pro (25 $) reste la première dépense à faire si un budget apparaît |
+| Images du catalogue | Fichiers dans `public/images/`, servis par Cloudflare Static Assets (gratuits, sans quota), ou monogrammes sans image | Une première visite avec images servies par Supabase Storage coûterait 1 à 3 Mo de trafic sortant : quelques milliers de visiteurs suffiraient à épuiser les 5 Go du Free. La CSP autorise déjà `'self'` |
 | Pooling | Aucun changement | Aucune connexion directe dans le code : le Worker et le front passent par PostgREST |
 | Auth | Inscriptions et connexion anonyme fermées, TOTP activé, mot de passe ≥ 12, URL de site = URL de production, un seul compte admin enrôlé le jour de sa création | Revue de sécurité §4.1 à 4.6 |
 | Worker | Worker Free, avec une limite de débit sur `/api/submit` | 100 000 requêtes par jour : seules les soumissions et `/t/*` comptent (le statique est gratuit). CPU faible (attentes réseau non comptées) |
 | Limitation de débit | Binding Rate Limiting du Worker si disponible sur l'offre et sur `*.workers.dev` (à vérifier), sinon règle WAF une fois un domaine relié. Pour `increment_share` : plafond en base ou passage par le Worker | Aucun mécanisme aujourd'hui ; Turnstile protège le dépôt mais pas `increment_share` |
 | Domaine | Optionnel. Un domaine relié à une zone Cloudflare débloque les règles WAF et de limitation, une URL mémorisable et un vrai cache CDN | `caches.default` est sans effet sur `*.workers.dev` : le cache de `/t/:code` ne fonctionne pas aujourd'hui |
 | Surveillance | Sentry (DSN posé en staging et prod, alerte sur nouvelle erreur), UptimeRobot (3 sondes, toutes les 5 min, alerte), Workers Logs | Prévu par l'architecture §11.4, absent en pratique |
-| Sauvegarde | Sauvegardes Pro + `pg_dump` chiffré quotidien conservé hors Supabase (prévu `backup.yml`), restauration testée une fois | Sans restauration testée, la sauvegarde n'existe pas (CA-NF-09) |
+| Sauvegarde | Workflow GitHub planifié toutes les 6 h pendant la campagne : dump des données, chiffré GPG (le dépôt est public), conservé 30 jours comme artefact ; export CSV quotidien depuis l'admin en second filet ; restauration testée une fois sur la préproduction | Sans restauration testée, la sauvegarde n'existe pas (CA-NF-09) |
 | CI/CD | Inchangé, plus : restriction de branche sur l'environnement `staging`, tag de version à chaque release | Les secrets de préproduction sont aujourd'hui utilisables depuis n'importe quelle branche du dépôt |
 
 ## 4. Sécurité cible
