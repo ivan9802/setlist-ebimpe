@@ -108,7 +108,7 @@ Points à surveiller dans les navigateurs intégrés : le téléchargement de l'
 
 ### 5.1. Administration en préproduction (CA-18 à CA-20)
 
-Sur `https://hute-staging.ivan-coulibaly98.workers.dev/admin`, avec le compte admin de `hute-staging` (revue de sécurité, point 4.6). Le code TOTP est lié au téléphone qui l'a enrôlé : la séance se fait avec son détenteur, à 2, en 30 minutes environ. Faire les étapes dans l'ordre : chaque action doit ensuite apparaître dans le journal.
+Sur `/admin` de la préproduction (variable GitHub `STAGING_URL` ; `https://hute-staging.concert-ebimpe.workers.dev` une fois le sous-domaine de compte changé, voir #39), avec le compte admin de `hute-staging` (revue de sécurité, point 4.6). Le code TOTP est lié au téléphone qui l'a enrôlé : la séance se fait avec son détenteur, à 2, en 30 minutes environ. Faire les étapes dans l'ordre : chaque action doit ensuite apparaître dans le journal.
 
 **Avant la séance** : si le test de charge (`docs/procedures/test-de-charge.md`) a tourné, faire son nettoyage SQL, sinon le tableau de bord et les classements montrent des milliers de set-lists de test.
 
