@@ -1242,7 +1242,7 @@ Toute dépendance ajoutée plus tard passe par une PR qui précise son usage, so
 |---|---|---|---|---|
 | **Local** | `vite` + `wrangler dev` | Supabase CLI (Docker) | `seed.sql` fictif | Développement, tests |
 | **Préproduction** | Worker distinct `hute-staging` (ADR-009). Chaque PR y publie une version de prévisualisation (`wrangler versions upload --env staging`) avec une URL propre | Projet Supabase `hute-staging` (gratuit n° 1) | Fictives et jeux de charge | Recette, tests de bout en bout, tests de charge |
-| **Production** | Worker `hute` (`wrangler deploy`) | Projet Supabase `hute-prod` (gratuit n° 2) | Réelles | Public |
+| **Production** | Worker `tracklist` (`wrangler deploy`, servi sur `tracklist.concert-ebimpe.workers.dev`) | Projet Supabase `hute-prod` (gratuit n° 2) | Réelles | Public |
 
 Les clés de préproduction et de production sont distinctes, ainsi que les clés Turnstile (un widget par environnement).
 

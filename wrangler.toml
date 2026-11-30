@@ -1,7 +1,7 @@
 # Worker HUTE : fichiers statiques + routes /api/* et /t/* (architecture §5.1.2, ADR-001).
 # Secrets (jamais ici) : `wrangler secret put SUPABASE_SECRET_KEY` et `TURNSTILE_SECRET_KEY`, par environnement.
 
-name = "hute"
+name = "tracklist"
 main = "worker/index.ts"
 compatibility_date = "2026-11-10"
 workers_dev = true
@@ -17,7 +17,7 @@ run_worker_first = ["/api/*", "/t/*"]
 enabled = true
 
 # Production : projet Supabase hute-prod (fqkbrbdgzqptydjsvygo, eu-west-1). Pas de domaine propre : le site est servi
-# sur hute.<compte>.workers.dev, déjà admis comme même origine ; ALLOWED_ORIGINS reste vide.
+# sur tracklist.concert-ebimpe.workers.dev, déjà admis comme même origine ; ALLOWED_ORIGINS reste vide.
 [vars]
 APP_VERSION = "dev"
 SUPABASE_URL = "https://fqkbrbdgzqptydjsvygo.supabase.co"

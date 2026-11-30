@@ -73,7 +73,7 @@ npm run build:mock && npm run test:e2e  # Playwright + axe, données fictives in
 |---|---|---|
 | Local | `wrangler dev` | Supabase CLI (Docker), données fictives |
 | Préproduction | `hute-staging`, une URL par PR | Projet `hute-staging` |
-| Production | `hute` | Projet `hute-prod` |
+| Production | `tracklist` | Projet `hute-prod` |
 
 Configuration GitHub attendue (Settings → Environments → `staging`) :
 
@@ -84,7 +84,7 @@ Configuration GitHub attendue (Settings → Environments → `staging`) :
 | `SUPABASE_DB_PASSWORD` | Secret | Mot de passe de la base `hute-staging` |
 | `CLOUDFLARE_ACCOUNT_ID` | Variable | Identifiant du compte Cloudflare |
 | `SUPABASE_PROJECT_REF` | Variable | Référence du projet `hute-staging` |
-| `STAGING_URL` | Variable | URL `https://hute-staging.<compte>.workers.dev` |
+| `STAGING_URL` | Variable | URL `https://hute-staging.concert-ebimpe.workers.dev` |
 | `VITE_SUPABASE_URL` | Variable | URL du projet Supabase `hute-staging` (publique, intégrée au bundle) |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Variable | Clé publiable `sb_publishable_…` du projet (publique par conception) |
 | `VITE_TURNSTILE_SITE_KEY` | Variable | Clé de site du widget Turnstile de préproduction |
@@ -102,12 +102,12 @@ Configuration GitHub attendue (Settings → Environments → `production`) :
 | `SUPABASE_DB_PASSWORD` | Secret | Mot de passe de la base `hute-prod` |
 | `CLOUDFLARE_ACCOUNT_ID` | Variable | Identifiant du compte Cloudflare |
 | `SUPABASE_PROJECT_REF` | Variable | Référence du projet `hute-prod` (`fqkbrbdgzqptydjsvygo`) |
-| `PRODUCTION_URL` | Variable | URL `https://hute.<compte>.workers.dev` |
+| `PRODUCTION_URL` | Variable | URL `https://tracklist.concert-ebimpe.workers.dev` |
 | `VITE_SUPABASE_URL` | Variable | URL du projet `hute-prod` |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Variable | Clé publiable `sb_publishable_…` de `hute-prod` |
 | `VITE_TURNSTILE_SITE_KEY` | Variable | Clé de site du widget Turnstile de production |
 | `VITE_SENTRY_DSN` | Variable | DSN Sentry du front (facultatif) |
 
-Le job échoue si une valeur manque, ou si `SUPABASE_PROJECT_REF`, `VITE_SUPABASE_URL` et `SUPABASE_URL` (`wrangler.toml`) ne désignent pas le même projet. Les secrets du Worker `hute` se posent à part : `npx wrangler secret put SUPABASE_SECRET_KEY` et `npx wrangler secret put TURNSTILE_SECRET_KEY`, sans `--env`.
+Le job échoue si une valeur manque, ou si `SUPABASE_PROJECT_REF`, `VITE_SUPABASE_URL` et `SUPABASE_URL` (`wrangler.toml`) ne désignent pas le même projet. Les secrets du Worker `tracklist` se posent à part : `npx wrangler secret put SUPABASE_SECRET_KEY` et `npx wrangler secret put TURNSTILE_SECRET_KEY`, sans `--env`.
 
 Déploiement de production (`deploy.yml`, job `Production`), après la fusion d'une release dans `main` et l'approbation : état des migrations, liste de celles qui vont être appliquées, migrations, build, déploiement, puis smoke test. Le smoke test vérifie que `/api/health` sert la nouvelle version, que `/` répond et que `get_catalog` répond depuis la base. S'il échoue, le Worker revient à sa version précédente. Les migrations, elles, restent en place.

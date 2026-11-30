@@ -11,7 +11,7 @@ L'architecture (§11.1) prévoyait des versions de prévisualisation du Worker d
 
 ## Décision
 
-La préproduction est un Worker distinct, `hute-staging` (`[env.staging]` dans `wrangler.toml`), avec ses propres secrets (projet `hute-staging`, widget Turnstile de préproduction). Chaque PR y publie une version de prévisualisation avec un alias `pr-<numéro>`. Le Worker de production `hute` n'a pas d'URL de prévisualisation.
+La préproduction est un Worker distinct, `hute-staging` (`[env.staging]` dans `wrangler.toml`), avec ses propres secrets (projet `hute-staging`, widget Turnstile de préproduction). Chaque PR y publie une version de prévisualisation avec un alias `pr-<numéro>`. Le Worker de production `tracklist` (nommé `hute` jusqu'au 30/11) n'a pas d'URL de prévisualisation.
 
 ## Conséquences
 
