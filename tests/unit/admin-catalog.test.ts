@@ -52,7 +52,7 @@ describe('formulaires du catalogue', () => {
       title: 'required',
       year: 'year',
       durationS: 'positive',
-      coverUrl: 'https',
+      coverUrl: 'image',
       displayOrder: 'integer',
     })
   })
@@ -62,8 +62,16 @@ describe('formulaires du catalogue', () => {
       name: 'too_long',
     })
     expect(guestRow({ ...guestForm(null), name: 'Gazo', imageUrl: 'ftp://x' }).errors).toEqual({
-      imageUrl: 'https',
+      imageUrl: 'image',
     })
+    expect(
+      guestRow({
+        ...guestForm(null),
+        name: 'Gazo',
+        imageUrl: '/images/guests/gazo.webp',
+        referenceUrl: '/images/x.webp',
+      }).errors,
+    ).toEqual({ referenceUrl: 'https' })
     expect(guestRow({ ...guestForm(null), name: ' Gazo ', category: 'Rap' }).row).toMatchObject({
       artist_name: 'Gazo',
       category: 'Rap',

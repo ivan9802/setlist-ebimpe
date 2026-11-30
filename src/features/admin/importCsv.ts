@@ -153,7 +153,7 @@ export function describeIssue(e: ImportError, row?: ImportRow): string {
     case 'out_of_range':
       return 'Année hors de la plage acceptée (1990 à 2100).'
     case 'not_https':
-      return 'L’adresse doit commencer par https://.'
+      return 'Pochette : chemin /images/… (.webp, .png ou .jpg) ou adresse https:// attendu.'
     case 'duplicate':
       return e.detail
         ? `Ce titre apparaît déjà ligne ${e.detail} pour le même projet.`

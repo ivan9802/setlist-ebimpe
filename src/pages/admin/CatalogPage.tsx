@@ -462,7 +462,7 @@ function TrackPanel({
         />
         <Field label={t.fields.year} inputMode="numeric" {...text('year')} />
         <Field label={t.fields.durationS} inputMode="numeric" {...text('durationS')} />
-        <Field label={t.fields.coverUrl} type="url" className="col-span-2" {...text('coverUrl')} />
+        <Field label={t.fields.coverUrl} className="col-span-2" {...text('coverUrl')} />
         <Field label={t.fields.displayOrder} inputMode="numeric" {...text('displayOrder')} />
         <SwitchField
           label={t.fields.isActive}
@@ -599,7 +599,7 @@ function ProjectPanel({
         </SelectField>
         <Field label={t.fields.year} inputMode="numeric" {...text('year')} />
         <Field label={t.fields.displayOrder} inputMode="numeric" {...text('displayOrder')} />
-        <Field label={t.fields.coverUrl} type="url" className="col-span-2" {...text('coverUrl')} />
+        <Field label={t.fields.coverUrl} className="col-span-2" {...text('coverUrl')} />
         <SwitchField
           label={t.fields.isActive}
           checked={form.isActive}
