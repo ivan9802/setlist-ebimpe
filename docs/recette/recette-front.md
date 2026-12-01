@@ -106,6 +106,30 @@ Légende : **Auto** = vérifié par un test automatique ; **Manuel** = à vérif
 
 Points à surveiller dans les navigateurs intégrés : le téléchargement de l'image (souvent bloqué : le lien reste le repli) et Turnstile (il peut demander une action).
 
+### 5.1. Administration en préproduction (CA-18 à CA-20)
+
+Sur `/admin` de la préproduction (variable GitHub `STAGING_URL` ; `https://hute-staging.concert-ebimpe.workers.dev` une fois le sous-domaine de compte changé, voir #39), avec le compte admin de `hute-staging` (revue de sécurité, point 4.6). Le code TOTP est lié au téléphone qui l'a enrôlé : la séance se fait avec son détenteur, à 2, en 30 minutes environ. Faire les étapes dans l'ordre : chaque action doit ensuite apparaître dans le journal.
+
+**Avant la séance** : si le test de charge (`docs/procedures/test-de-charge.md`) a tourné, faire son nettoyage SQL, sinon le tableau de bord et les classements montrent des milliers de set-lists de test.
+
+| # | Écran | Scénario | Attendu | Résultat |
+|---|---|---|---|---|
+| 1 | Connexion (A1, A1b) | Mauvais mot de passe, puis le bon, puis le code TOTP | Message neutre, sans dire lequel est faux ; arrivée sur le tableau de bord | ☐ |
+| 2 | Connexion | Recharger la page, puis « Se déconnecter » | Toujours connecté après le rechargement ; retour à l'écran de connexion | ☐ |
+| 3 | Tableau de bord (A2) | Ouvrir, puis « Actualiser » | Aucune erreur, même à 0 set-list ; l'heure du calcul change | ☐ |
+| 4 | Campagne (A7) | Modifier un paramètre et enregistrer | Message de confirmation ; la valeur reste après rechargement | ☐ |
+| 5 | Campagne | « Ouvrir maintenant », puis « Clôturer maintenant » | Confirmation demandée ; la pastille passe à « Campagne ouverte », puis « fermée » | ☐ |
+| 6 | Modération (A6) | Tester un terme, l'ajouter, puis le retirer | Pseudos bloqués listés ; terme ajouté puis retiré | ☐ |
+| 7 | Modération | Saisir `***` en mode « Contenu dans le pseudo » | Refusé dans le formulaire, avec l'explication | ☐ |
+| 8 | Catalogue (A3b) | « Importer un CSV » : modèle téléchargé, avec une erreur volontaire (type `featuring`, titre vide) | Erreurs ligne par ligne, « Importer » inactif. **Ne pas importer de titres de test** : le vrai import se fait avec le catalogue fourni (Notion -10) | ☐ |
+| 9 | Catalogue | Fichier avec un guillemet non fermé | « Fichier mal formé », avec la ligne | ☐ |
+| 10 | Set-lists (A5, A5b) | Exclure 8CH4BTEEMG avec un motif, puis la rétablir | Exclusion acceptée (correctif #32), puis rétablissement | ☐ |
+| 11 | Journal (A8) | Filtrer « Toutes les actions », « Dernières 24 h » | Les actions 4 à 10 sont listées, en français, avec l'heure | ☐ |
+| 12 | Export (A9) | Télécharger les set-lists, puis les classements | Deux CSV qui s'ouvrent dans un tableur, accents corrects | ☐ |
+| 13 | Téléphone | Ouvrir l'admin sur un téléphone | Menu replié, tableaux en cartes, pas de défilement horizontal | ☐ |
+
+Quand toutes les cases sont cochées, la tâche Notion -19 (administration) passe en « Terminé ». Avec le vrai catalogue, refaire l'étape 8 jusqu'à l'import, puis vérifier les titres dans le catalogue et sur `/composer/morceaux`.
+
 ## 6. Test avec 5 fans (cadrage §11.3)
 
 Sur leur propre téléphone, sans aide, en préproduction. Observer sans intervenir, chronométrer, puis poser les questions.
@@ -140,7 +164,7 @@ Dans `develop` (PR #10, qui regroupe #5, #6 et #7). Testé par l'équipe back, �
 | Clés Turnstile de production et de préproduction | Back | Vérification anti-robot impossible |
 | Image `public/og-default.png` (1 200 × 630, 300 Ko au plus) | Porteur ou design | Aperçu WhatsApp sans image |
 | CSP (sprint 3.4) qui autorise `challenges.cloudflare.com` en `script-src` et `frame-src` | Back | Une fois la CSP posée, Turnstile serait bloqué sans cette autorisation |
-| Contrôle « Workers Builds » rouge sur les PR et sur `develop`. Le Worker relié s'appelle désormais `hute`, comme dans `wrangler.toml`, et l'échec continue : la cause est à lire dans les journaux du build, sur le tableau de bord Cloudflare | Équipe (DevOps) | Ne bloque pas la fusion, mais un vrai échec de build passerait inaperçu |
+| Contrôle « Workers Builds » rouge sur les PR et sur `develop`. Le Worker de production a été renommé `tracklist` le 30/11 : l'intégration doit être reliée à ce nom, ou déconnectée puisque le déploiement passe par GitHub Actions. La cause de l'échec est à lire dans les journaux du build, sur le tableau de bord Cloudflare | Équipe (DevOps) | Ne bloque pas la fusion, mais un vrai échec de build passerait inaperçu |
 | Identité de l'éditeur, directeur de la publication, contact, date de mise à jour | Porteur | Mentions légales incomplètes (CA-NF-11) |
 | Catalogue, guests, date et lieu (« 26.12 · Stade d'Ebimpé ») confirmés | Porteur | Données fictives à l'écran |
 | Adresse définitive du site | Équipe | Préparé : le jour de l'ouverture, renseigner la variable GitHub `VITE_INDEX_SITE_URL` de l'environnement `production` (adresse https définitive). Le build publie alors `sitemap.xml`, le cite dans `robots.txt` et retire le `noindex` (`shared/seo.ts`) |

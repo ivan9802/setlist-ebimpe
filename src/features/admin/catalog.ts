@@ -2,6 +2,7 @@
 // création, modification, suppression directes sous RLS. Le journal est tenu par les triggers
 // private.audit_row ; une suppression d'un élément déjà choisi est refusée par la base
 // (HUTE_ITEM_REFERENCED) : on le désactive à la place.
+import { isImageUrl } from '../../../shared/image-url.ts'
 import { adminClient } from './client.ts'
 import { run, type AdminResult, type Db } from './data.ts'
 
@@ -169,7 +170,8 @@ export async function listGuests(db: Db = adminClient()): Promise<AdminResult<Ad
 // ---------------------------------------------------------------------------------------------
 
 export type FormErrors<K extends string> = Partial<Record<K, FieldIssue>>
-export type FieldIssue = 'required' | 'too_long' | 'year' | 'positive' | 'integer' | 'https'
+export type FieldIssue =
+  'required' | 'too_long' | 'year' | 'positive' | 'integer' | 'https' | 'image'
 
 const text = (v: string) => v.trim()
 const optional = (v: string) => text(v) || null
@@ -212,6 +214,12 @@ function checkUrl<K extends string>(errors: FormErrors<K>, key: K, value: string
   if (v && !/^https:\/\/\S+$/.test(v)) errors[key] = 'https'
 }
 
+/** Pochette ou portrait : https://… ou chemin du site /images/… (shared/image-url.ts). */
+function checkImageUrl<K extends string>(errors: FormErrors<K>, key: K, value: string) {
+  const v = text(value)
+  if (v && !isImageUrl(v)) errors[key] = 'image'
+}
+
 export type TrackForm = {
   title: string
   projectId: string
@@ -245,7 +253,7 @@ export function trackRow(form: TrackForm): {
   const errors: FormErrors<keyof TrackForm> = {}
   checkText(errors, 'title', form.title, 120, true)
   checkText(errors, 'featuredArtists', form.featuredArtists, 160, false)
-  checkUrl(errors, 'coverUrl', form.coverUrl)
+  checkImageUrl(errors, 'coverUrl', form.coverUrl)
   const release = parseInteger(errors, 'year', form.year, year)
   const duration = parseInteger(errors, 'durationS', form.durationS, positive)
   const order = parseInteger(errors, 'displayOrder', form.displayOrder, () => null)
@@ -292,7 +300,7 @@ export function projectRow(form: ProjectForm): {
 } {
   const errors: FormErrors<keyof ProjectForm> = {}
   checkText(errors, 'name', form.name, 120, true)
-  checkUrl(errors, 'coverUrl', form.coverUrl)
+  checkImageUrl(errors, 'coverUrl', form.coverUrl)
   const release = parseInteger(errors, 'year', form.year, year)
   const order = parseInteger(errors, 'displayOrder', form.displayOrder, () => null)
   if (Object.keys(errors).length > 0) return { errors, row: null }
@@ -337,7 +345,7 @@ export function guestRow(form: GuestForm): {
   checkText(errors, 'name', form.name, 80, true)
   checkText(errors, 'category', form.category, 40, false)
   checkText(errors, 'description', form.description, 200, false)
-  checkUrl(errors, 'imageUrl', form.imageUrl)
+  checkImageUrl(errors, 'imageUrl', form.imageUrl)
   checkUrl(errors, 'referenceUrl', form.referenceUrl)
   if (Object.keys(errors).length > 0) return { errors, row: null }
   return {

@@ -1,6 +1,6 @@
 # Déploiement (architecture §11.2). Ordre fixe : migrations, puis code, puis smoke test.
 # develop → préproduction (hute-staging), là où se fait la recette (CONTRIBUTING.md).
-# main → production (hute), derrière l'environnement GitHub « production » : le job attend
+# main → production (tracklist), derrière l'environnement GitHub « production » : le job attend
 # l'approbation manuelle d'un relecteur désigné avant toute action.
 name: Deploy
 
@@ -159,7 +159,7 @@ jobs:
           supabase db push --remote --dry-run
           supabase db push --remote --yes
       - run: npm run build
-      - name: Déployer le Worker hute
+      - name: Déployer le Worker tracklist
         id: deploy
         run: npx wrangler deploy --var "APP_VERSION:${GITHUB_SHA::7}"
       # Vérifie la chaîne complète : Worker (et la bonne version), statique, puis la base via

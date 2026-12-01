@@ -104,6 +104,26 @@ if (existsSync(OG_IMAGE)) {
   console.log(`${ok ? 'OK ' : 'KO '} image Open Graph : ${width} × ${height} (1200 × 630 attendu)`)
 }
 
+// Images du catalogue (audit T-26) : servies par Cloudflare depuis public/images/, 100 Ko au plus
+// chacune et seulement en WebP, PNG ou JPEG (le motif de shared/image-url.ts). Dossier facultatif.
+const IMAGES = join('dist', 'images')
+if (existsSync(IMAGES)) {
+  const files = readdirSync(IMAGES, { recursive: true, withFileTypes: true }).filter(
+    (e) => e.isFile() && !e.name.startsWith('.'),
+  )
+  let imagesOk = true
+  for (const file of files) {
+    const path = join(file.parentPath, file.name)
+    const ok = /\.(webp|png|jpe?g)$/.test(file.name) && statSync(path).size <= 100 * KB
+    if (!ok) {
+      failed = true
+      imagesOk = false
+      console.log(`KO  image du catalogue : ${path} (WebP, PNG ou JPEG de 100 Ko au plus)`)
+    }
+  }
+  if (imagesOk) console.log(`OK  images du catalogue : ${files.length} fichier(s) vérifié(s)`)
+}
+
 if (failed) {
   console.error('Budget de taille dépassé.')
   process.exit(1)

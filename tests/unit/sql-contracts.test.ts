@@ -7,6 +7,8 @@ import moderationSql from '../../supabase/migrations/20261128000200_moderation.s
 import lot4Sql from '../../supabase/migrations/20261129000100_admin_lot4.sql?raw'
 import templateCsv from '../../docs/modele-import-catalogue.csv?raw'
 import { IMPORT_COLUMNS, IMPORT_ISSUES, IMPORT_MAX_ROWS } from '../../shared/admin-contracts.ts'
+import imagePathsSql from '../../supabase/migrations/20261130000100_image_paths.sql?raw'
+import { IMAGE_URL_PATTERN, isImageUrl } from '../../shared/image-url.ts'
 import {
   COMPOSE_DURATION_MAX_S,
   MAX_GUESTS,
@@ -101,5 +103,26 @@ describe('import du catalogue : SQL, contrat partagé et modèle CSV (lot 4)', (
 
   it('même nombre de lignes maximal', () => {
     expect(lot4Sql).toContain(`c_max_rows constant integer := ${IMPORT_MAX_ROWS};`)
+  })
+})
+
+describe("adresses d'images : même règle dans la base et dans l'écran admin (T-26)", () => {
+  it("chaque contrainte et l'import reprennent le motif de shared/image-url.ts", () => {
+    const uses = imagePathsSql.split(`'${IMAGE_URL_PATTERN}'`).length - 1
+    expect(uses).toBe(4)
+  })
+
+  it.each([
+    ['/images/projets/omega.webp', true],
+    ['/images/guests/la-fouine.png', true],
+    ['/images/titres/a/b_1.jpeg', true],
+    ['https://exemple.ci/a.webp', true],
+    ['/images/../secret.webp', false],
+    ['/images/.cache/a.webp', false],
+    ['/images/a.gif', false],
+    ['/autre/a.webp', false],
+    ['http://exemple.ci/a.webp', false],
+  ])('%s → %s', (value, expected) => {
+    expect(isImageUrl(value)).toBe(expected)
   })
 })

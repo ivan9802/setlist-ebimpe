@@ -439,10 +439,14 @@ test.describe('catalogue et guests (maquettes A3 et A4)', () => {
     await page.getByRole('button', { name: 'Ajouter un guest' }).click()
     const add = page.getByRole('dialog', { name: 'Ajouter un guest' })
     await add.getByLabel('Artiste *').fill('Artiste Test Iota')
-    await add.getByLabel('Portrait (URL https, seulement s’il est autorisé)').fill('http://x')
+    await add
+      .getByLabel('Portrait (/images/… ou https, seulement s’il est autorisé)')
+      .fill('http://x')
     await add.getByRole('button', { name: 'Enregistrer' }).click()
-    await expect(add.getByText('Adresse en https:// attendue.')).toBeVisible()
-    await add.getByLabel('Portrait (URL https, seulement s’il est autorisé)').fill('')
+    await expect(
+      add.getByText('Chemin /images/… (.webp, .png ou .jpg) ou adresse https:// attendu.'),
+    ).toBeVisible()
+    await add.getByLabel('Portrait (/images/… ou https, seulement s’il est autorisé)').fill('')
     await add.getByRole('button', { name: 'Enregistrer' }).click()
     await expect(page.getByText('« Artiste Test Iota » enregistré.')).toBeVisible()
     expect(fake.guests.at(-1)).toMatchObject({ artist_name: 'Artiste Test Iota', display_order: 9 })

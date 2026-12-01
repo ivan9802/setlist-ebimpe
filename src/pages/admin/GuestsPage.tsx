@@ -270,7 +270,7 @@ function GuestPanel({
         <Field ref={first} label={`${t.fields.name} *`} maxLength={80} {...text('name')} />
         <Field label={t.fields.category} maxLength={40} {...text('category')} />
         <Field label={t.fields.description} maxLength={200} {...text('description')} />
-        <Field label={t.fields.imageUrl} type="url" {...text('imageUrl')} />
+        <Field label={t.fields.imageUrl} {...text('imageUrl')} />
         <Field label={t.fields.referenceUrl} type="url" {...text('referenceUrl')} />
         <SwitchField
           label={t.fields.isActive}

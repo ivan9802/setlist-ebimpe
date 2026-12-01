@@ -1,0 +1,136 @@
+# Sauvegarde hors Supabase (audit de production T-05, architecture §11.4) : seule sauvegarde du
+# projet avec l'offre gratuite. Toutes les 6 heures, données du schéma public de la production,
+# chiffrées avec la clé publique GPG du porteur (docs/securite/cle-sauvegarde.asc ; la clé privée
+# reste hors ligne chez lui), gardées 30 jours comme artefact. Le dépôt est public : rien n'est
+# publié en clair. Restauration : docs/procedures/restauration.md.
+name: Sauvegarde
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Base à sauvegarder
+        type: choice
+        options: [production, staging]
+        default: production
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-${{ inputs.target || 'production' }}
+  cancel-in-progress: false
+
+jobs:
+  sauvegarde:
+    name: Sauvegarde (${{ inputs.target || 'production' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # L'environnement production exige une approbation manuelle (déploiement) : une sauvegarde
+    # planifiée resterait bloquée. Les secrets de la base de production sont donc aussi rangés dans
+    # l'environnement « sauvegarde », sans règle d'approbation et sans accès à Cloudflare.
+    environment: ${{ (inputs.target || 'production') == 'staging' && 'staging' || 'sauvegarde' }}
+    env:
+      TARGET: ${{ inputs.target || 'production' }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      PUBLIC_KEY: docs/securite/cle-sauvegarde.asc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Vérifier la configuration et la cible
+        id: config
+        run: |
+          # Tant que la sauvegarde n'est pas mise en place (clé du porteur, environnement « sauvegarde »),
+          # le passage planifié s'arrête sur un avertissement ; un lancement manuel échoue franchement.
+          not_ready() {
+            if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+              echo "::warning title=$1::$2"
+              echo "ready=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::error title=$1::$2"
+            exit 1
+          }
+          missing=""
+          for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            not_ready "Configuration incomplète" "Absent de l'environnement GitHub de la sauvegarde :$missing (docs/procedures/restauration.md, « Mise en place »). Aucune sauvegarde faite."
+          fi
+          if [ ! -s "$PUBLIC_KEY" ]; then
+            not_ready "Clé publique absente" "$PUBLIC_KEY manque : la clé publique GPG du porteur doit être versée dans le dépôt. Aucune sauvegarde faite (jamais de copie en clair)."
+          fi
+          # La base visée doit être celle que wrangler.toml associe à la cible.
+          if [ "$TARGET" = staging ]; then
+            section='env\.staging\.vars'
+          else
+            section='vars'
+          fi
+          expected=$(sed -n "/^\[$section\]/,/^\[/{s/^SUPABASE_URL *= *\"\(.*\)\"/\1/p}" wrangler.toml)
+          if [ "$expected" != "https://${SUPABASE_PROJECT_REF}.supabase.co" ]; then
+            echo "::error title=Projet inattendu::SUPABASE_PROJECT_REF ne correspond pas à la base $TARGET de wrangler.toml ($expected)."
+            exit 1
+          fi
+          echo "Cible : $TARGET ($SUPABASE_PROJECT_REF)"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        if: steps.config.outputs.ready == 'true'
+        with:
+          version: 3.1.0
+      - name: Extraire les données
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          supabase link --project-ref "$SUPABASE_PROJECT_REF"
+          # Données du schéma public seulement : le schéma vient des migrations du dépôt. Les comptes
+          # admin (admin_users, liés à auth.users) se recréent avec admin-console-sql.md §1.
+          supabase db dump --remote --data-only --use-copy --schema public \
+            -x public.admin_users -f donnees.sql
+          if ! grep -q 'COPY "public"."playlists"' donnees.sql; then
+            echo "::error title=Sauvegarde incomplète::La table playlists est absente de l'extraction."
+            exit 1
+          fi
+      - name: Compter les lignes par table
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          # Comptage tiré de l'extraction elle-même : il sert de référence à la restauration.
+          awk '
+            /^COPY "public"\."/ { split($2, p, "\""); table = p[4]; n = 0; inside = 1; next }
+            inside && /^\\\.$/ { printf "%s\t%d\n", table, n; inside = 0; next }
+            inside { n++ }
+          ' donnees.sql | LC_ALL=C sort > comptage.tsv
+          cat comptage.tsv
+      - name: Chiffrer
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          stamp=$(date -u +%Y%m%dT%H%MZ)
+          echo "NAME=sauvegarde-${TARGET}-${stamp}" >> "$GITHUB_ENV"
+          gpg --batch --yes --trust-model always --recipient-file "$PUBLIC_KEY" \
+            --output "donnees-${TARGET}-${stamp}.sql.gpg" --encrypt donnees.sql
+          cp comptage.tsv "comptage-${TARGET}-${stamp}.tsv"
+          shred -u donnees.sql
+          ls -l ./*.gpg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.config.outputs.ready == 'true'
+        with:
+          name: ${{ env.NAME }}
+          path: |
+            *.sql.gpg
+            comptage-*.tsv
+          retention-days: 30
+          if-no-files-found: error
+      - name: Résumé
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          {
+            echo "## Sauvegarde ${TARGET} : ${NAME}"
+            echo ""
+            echo "Chiffrée pour la clé \`$(gpg --show-keys --with-colons "$PUBLIC_KEY" | awk -F: '/^fpr/ {print $10; exit}')\`, gardée 30 jours."
+            echo ""
+            echo "| Table | Lignes |"
+            echo "|---|---|"
+            awk -F'\t' '{ printf "| %s | %s |\n", $1, $2 }' comptage-*.tsv
+          } >> "$GITHUB_STEP_SUMMARY"
