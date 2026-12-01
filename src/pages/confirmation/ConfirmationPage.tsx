@@ -20,8 +20,12 @@ import { ShareCard, type CardTrack } from '../../features/share/ShareCard.tsx'
 import { isPublicCode, usePublicPlaylist } from '../../features/share/usePublicPlaylist.ts'
 import { useShare } from '../../features/share/useShare.ts'
 import type { ApiError } from '../../lib/api.ts'
+import { cx } from '../../lib/cx.ts'
 import { messageFor, t } from '../../lib/messages.fr.ts'
 import { readSubmitted, type SubmittedSetlist } from './state.ts'
+
+/** Même conteneur dans tous les états (CA-NF-01, CLS), au moins un écran de haut. */
+const PAGE = 'gutter-x min-h-[calc(100dvh-4rem)] pt-1 pb-10 lg:mx-auto lg:max-w-3xl lg:pt-6'
 
 /** Titres visibles sur la feuille de la confirmation avant « + n autres titres » (maquette 06). */
 const PREVIEW_TRACKS = 5
@@ -115,7 +119,7 @@ function Confirmation({ code, setlist }: { code: string; setlist: Setlist }) {
         aria-hidden="true"
         className="spotlight-center pointer-events-none absolute inset-x-0 -top-16 h-[36rem]"
       />
-      <div className="gutter-x relative pt-1 pb-10 lg:mx-auto lg:max-w-3xl lg:pt-6">
+      <div className={cx(PAGE, 'relative')}>
         <Heading />
 
         <div className="mx-auto mt-9 w-full max-w-[17rem] sm:max-w-sm">
@@ -175,7 +179,7 @@ function Confirmation({ code, setlist }: { code: string; setlist: Setlist }) {
 
 function Loading() {
   return (
-    <div className="gutter-x pt-6 pb-10">
+    <div className={PAGE}>
       <Heading />
       <div role="status" className="mx-auto mt-9 max-w-[17rem]">
         <span className="sr-only">{t.loading}</span>
@@ -187,7 +191,7 @@ function Loading() {
 
 function LoadError({ error, reload }: { error: ApiError; reload: () => void }) {
   return (
-    <div className="gutter-x pt-6 pb-10">
+    <div className={PAGE}>
       <Heading />
       <Banner
         blocking

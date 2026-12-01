@@ -1,0 +1,128 @@
+// La base reste la référence (RG-VAL-01) : ces tests vérifient que les migrations SQL et le code
+// partagé disent la même chose (architecture §5.6, ADR-008).
+import { describe, expect, it } from 'vitest'
+import schemaSql from '../../supabase/migrations/20261128000100_schema.sql?raw'
+import functionsSql from '../../supabase/migrations/20261128000300_functions.sql?raw'
+import moderationSql from '../../supabase/migrations/20261128000200_moderation.sql?raw'
+import lot4Sql from '../../supabase/migrations/20261129000100_admin_lot4.sql?raw'
+import templateCsv from '../../docs/modele-import-catalogue.csv?raw'
+import { IMPORT_COLUMNS, IMPORT_ISSUES, IMPORT_MAX_ROWS } from '../../shared/admin-contracts.ts'
+import imagePathsSql from '../../supabase/migrations/20261130000100_image_paths.sql?raw'
+import { IMAGE_URL_PATTERN, isImageUrl } from '../../shared/image-url.ts'
+import {
+  COMPOSE_DURATION_MAX_S,
+  MAX_GUESTS,
+  MAX_TRACKS,
+  NICKNAME_MAX,
+  NICKNAME_MIN,
+  RESULTS_BY_PROJECT_THRESHOLD,
+  RESULTS_THRESHOLD,
+} from '../../shared/constants.ts'
+import { SQL_ERROR_MAP } from '../../shared/errors.ts'
+import { NICKNAME_ISSUES } from '../../shared/nickname.ts'
+
+describe('constantes partagées et migration SQL (§5.6)', () => {
+  it('limites de composition par défaut identiques', () => {
+    expect(schemaSql).toContain(`max_tracks smallint not null default ${MAX_TRACKS}`)
+    expect(schemaSql).toContain(`max_guests smallint not null default ${MAX_GUESTS}`)
+    expect(schemaSql).toContain(`cardinality(track_ids) between 1 and ${MAX_TRACKS}`)
+    expect(schemaSql).toContain(`cardinality(guest_ids) <= ${MAX_GUESTS}`)
+  })
+
+  it('longueur du pseudo identique', () => {
+    expect(schemaSql).toContain(
+      `nickname varchar(${NICKNAME_MAX}) not null check (char_length(nickname) between ${NICKNAME_MIN} and ${NICKNAME_MAX})`,
+    )
+  })
+
+  it('plafond de la durée de composition identique (D-2)', () => {
+    expect(schemaSql).toContain(
+      `compose_duration_s smallint check (compose_duration_s between 0 and ${COMPOSE_DURATION_MAX_S})`,
+    )
+  })
+
+  it('seuils de publication des classements identiques (RG-RES-04)', () => {
+    expect(functionsSql).toContain(`v_participations >= ${RESULTS_THRESHOLD} then`)
+    expect(functionsSql).toContain(`v_participations >= ${RESULTS_BY_PROJECT_THRESHOLD} then`)
+  })
+})
+
+describe('codes d’erreur SQL (ADR-008)', () => {
+  const submit = functionsSql.slice(
+    functionsSql.indexOf('create or replace function public.submit_playlist'),
+    functionsSql.indexOf('-- Statistiques (ADR-004)'),
+  )
+  const raised = [
+    ...new Set([...submit.matchAll(/raise exception '(HUTE_[A-Z_]+)'/g)].map((m) => m[1] ?? '')),
+  ]
+
+  it('submit_playlist lève au moins les codes attendus', () => {
+    expect(raised).toEqual(
+      expect.arrayContaining([
+        'HUTE_CLOSED',
+        'HUTE_NICKNAME_INVALID',
+        'HUTE_NICKNAME_BLOCKED',
+        'HUTE_TRACKS_INVALID',
+        'HUTE_GUESTS_INVALID',
+        'HUTE_INACTIVE_ITEMS',
+        'HUTE_NOTICE_OUTDATED',
+      ]),
+    )
+  })
+
+  it('chaque code levé par submit_playlist a sa traduction pour le Worker', () => {
+    for (const code of raised) expect(SQL_ERROR_MAP, code).toHaveProperty(code)
+  })
+
+  it('les règles du pseudo renvoyées par la base sont des clés de message connues', () => {
+    const issues = [...moderationSql.matchAll(/return '([a-z_]+)';/g)].map((m) => m[1] ?? '')
+    expect(issues.length).toBeGreaterThan(0)
+    for (const issue of issues) expect(NICKNAME_ISSUES).toContain(issue)
+  })
+})
+
+describe('import du catalogue : SQL, contrat partagé et modèle CSV (lot 4)', () => {
+  it('les colonnes acceptées par la base sont celles du contrat', () => {
+    const declared = /c_columns constant text\[\] := array\[([^\]]+)\]/.exec(lot4Sql)?.[1] ?? ''
+    const columns = [...declared.matchAll(/'([a-z_]+)'/g)].map((m) => m[1] ?? '')
+    expect(columns).toEqual([...IMPORT_COLUMNS, '_line'])
+  })
+
+  it('le modèle CSV a exactement les en-têtes du contrat', () => {
+    const header = templateCsv.split(/\r?\n/)[0] ?? ''
+    expect(header.split(',')).toEqual([...IMPORT_COLUMNS])
+  })
+
+  it('chaque erreur renvoyée par la base a sa clé de message', () => {
+    const issues = [
+      ...new Set([...lot4Sql.matchAll(/'issue', '([a-z_]+)'/g)].map((m) => m[1] ?? '')),
+    ]
+    expect(issues.length).toBeGreaterThan(5)
+    for (const issue of issues) expect(IMPORT_ISSUES).toContain(issue)
+  })
+
+  it('même nombre de lignes maximal', () => {
+    expect(lot4Sql).toContain(`c_max_rows constant integer := ${IMPORT_MAX_ROWS};`)
+  })
+})
+
+describe("adresses d'images : même règle dans la base et dans l'écran admin (T-26)", () => {
+  it("chaque contrainte et l'import reprennent le motif de shared/image-url.ts", () => {
+    const uses = imagePathsSql.split(`'${IMAGE_URL_PATTERN}'`).length - 1
+    expect(uses).toBe(4)
+  })
+
+  it.each([
+    ['/images/projets/omega.webp', true],
+    ['/images/guests/la-fouine.png', true],
+    ['/images/titres/a/b_1.jpeg', true],
+    ['https://exemple.ci/a.webp', true],
+    ['/images/../secret.webp', false],
+    ['/images/.cache/a.webp', false],
+    ['/images/a.gif', false],
+    ['/autre/a.webp', false],
+    ['http://exemple.ci/a.webp', false],
+  ])('%s → %s', (value, expected) => {
+    expect(isImageUrl(value)).toBe(expected)
+  })
+})

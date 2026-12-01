@@ -56,6 +56,8 @@ export const SQL_ERROR_MAP: Readonly<Record<string, ErrorCode>> = {
   HUTE_GUESTS_INVALID: 'validation',
   HUTE_INACTIVE_ITEMS: 'inactive_items',
   HUTE_NOTICE_OUTDATED: 'notice_outdated',
+  // Inatteignable en pratique : le Worker refuse déjà une clé qui n'est pas un UUID v4 (Zod).
+  HUTE_IDEMPOTENCY_INVALID: 'validation',
 }
 
 const CODES: ReadonlySet<string> = new Set(ERROR_CODES)

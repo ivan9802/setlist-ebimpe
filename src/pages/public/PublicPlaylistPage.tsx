@@ -17,8 +17,17 @@ import { useLinkShare } from '../../features/share/useLinkShare.ts'
 import { formatDate } from '../../lib/format.ts'
 import { messageFor, t } from '../../lib/messages.fr.ts'
 
-/** Libellés de la barre en 14 px, sur une ligne, comme la maquette 07 (212 px et 107 px). */
-const BAR_BUTTON = 'px-2 text-[0.875rem] whitespace-nowrap'
+/**
+ * Libellés de la barre en 14 px (maquette 07). Ils tiennent sur une ligne à partir de 360 px ;
+ * plus étroit, ils passent à la ligne dans le bouton plutôt que d'en déborder.
+ */
+const BAR_BUTTON = 'text-center text-[0.875rem] leading-tight text-balance'
+/**
+ * Même conteneur pendant le chargement et après (CA-NF-01, CLS). Avec l'en-tête (4 rem) et la
+ * barre collante (5,5 rem), il remplit l'écran : le pied de page reste juste sous le pli et ne
+ * saute pas quand la set-list arrive, sans faire défiler une page courte pour rien.
+ */
+const PAGE = 'gutter-x min-h-[calc(100dvh-4rem-5.5rem)] pt-1 pb-10 lg:mx-auto lg:max-w-3xl lg:pt-6'
 
 export function PublicPlaylistPage() {
   const { code } = useParams()
@@ -48,7 +57,7 @@ function PublicPlaylist({ code }: { code: string }) {
   if (data === null) return <UnavailableSetlist />
   if (data === undefined) {
     return (
-      <div className="gutter-x pt-1 pb-10">
+      <div className={PAGE}>
         <Eyebrow />
         {error ? (
           <Banner
@@ -82,7 +91,7 @@ function PublicPlaylist({ code }: { code: string }) {
 
   return (
     <>
-      <div className="gutter-x pt-1 pb-10 lg:mx-auto lg:max-w-3xl lg:pt-6">
+      <div className={PAGE}>
         <Eyebrow />
         <h1 className="mt-2.5 font-display text-[2.625rem] leading-[0.89] font-black uppercase lg:text-section-l">
           {t.publicPlaylist.title(data.nickname)}
@@ -108,17 +117,22 @@ function PublicPlaylist({ code }: { code: string }) {
       </div>
 
       {/* Barre d'action collante (maquette 07) : elle s'arrête au-dessus du pied de page. */}
-      <div className="gutter-x sticky bottom-0 z-20 grid grid-cols-[2fr_1fr] gap-2.5 bg-stage pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] lg:mx-auto lg:max-w-3xl lg:bg-transparent">
+      <div className="gutter-x sticky bottom-0 z-20 grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-2.5 bg-stage pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] lg:mx-auto lg:max-w-3xl lg:bg-transparent">
         {closed ? (
-          <ButtonLink to="/resultats" className={BAR_BUTTON}>
+          <ButtonLink to="/resultats" size="compact" className={BAR_BUTTON}>
             {t.confirmation.results}
           </ButtonLink>
         ) : (
-          <ButtonLink to="/composer/morceaux" className={BAR_BUTTON}>
+          <ButtonLink to="/composer/morceaux" size="compact" className={BAR_BUTTON}>
             {t.publicPlaylist.compose}
           </ButtonLink>
         )}
-        <Button variant="secondary" onClick={() => void share()} className={BAR_BUTTON}>
+        <Button
+          variant="secondary"
+          size="compact"
+          onClick={() => void share()}
+          className={BAR_BUTTON}
+        >
           {t.publicPlaylist.share}
         </Button>
       </div>

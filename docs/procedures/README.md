@@ -5,8 +5,12 @@ Rédigées et testées au sprint 3 (voir `docs/planning/sprints.md`, tâche 3.10
 | Procédure | Fichier | Statut |
 |---|---|---|
 | Rollback du Worker et migration corrective | `rollback.md` | À rédiger (S3) |
-| Restauration d'une sauvegarde | `restauration.md` | À rédiger (S3) |
-| Exclusion et annulation d'une set-list | `exclusion.md` | À rédiger (S3) |
-| Demande de retrait (D-5 : 7 jours) | `retrait.md` | À rédiger (S3) |
-| Ouverture et clôture de la campagne | `campagne.md` | À rédiger (S3) |
-| Opérations admin par console SQL, du 17 au 22/12 (D-6) | `admin-console-sql.md` | À rédiger (S3) |
+| Sauvegarde et restauration (T-05) | `restauration.md` | Rédigée ; sauvegarde `backup.yml`, répétée en local le 30/11, à répéter en préproduction |
+| Exclusion et annulation d'une set-list | `exclusion.md` | Rédigée, testée par `supabase/tests/060_procedures.test.sql` |
+| Demande de retrait (D-5 : 7 jours) | `retrait.md` | Rédigée, testée par `supabase/tests/060_procedures.test.sql` |
+| Ouverture et clôture de la campagne | `campagne.md` | Rédigée, testée par `supabase/tests/060_procedures.test.sql` |
+| Opérations admin par console SQL, du 17 au 22/12 (D-6) | `admin-console-sql.md` | Rédigée, testée par `supabase/tests/060_procedures.test.sql` |
+| Test de charge en préproduction (CA-NF-03) | `test-de-charge.md` | Rédigée ; workflow `load-test.yml` |
+| Ajouter une pochette ou un portrait (images servies par Cloudflare, T-26) | `images.md` | Rédigée |
+
+Chaque requête des fiches rédigées est rejouée par `supabase/tests/060_procedures.test.sql` : si une migration casse une procédure, la CI échoue. Toute modification d'une fiche doit être reportée dans ce test.

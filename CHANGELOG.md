@@ -4,9 +4,261 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (exploitation : sauvegarde et restauration, T-05)
+
+- Workflow `backup.yml` : toutes les 6 heures (et à la demande, production ou préproduction), données du schéma `public` extraites par `supabase db dump`, chiffrées avec la clé publique GPG du porteur (`docs/securite/cle-sauvegarde.asc`), gardées 30 jours en artefact avec le comptage des lignes par table. Refuse de tourner sans clé publique ou si le projet ne correspond pas à `wrangler.toml`. Environnement GitHub `sauvegarde` sans approbation pour la production.
+- `supabase/restauration/vider.sql` et `comptage.sql`, et la fiche `docs/procedures/restauration.md` (mise en place, restauration en une seule transaction, vérification). Répétée en local le 30/11 : comptages et données identiques, chargement interrompu sans effet.
+
+### Modifié (catalogue : images servies par Cloudflare, T-26)
+
+- Migration `20261130000100` : une pochette ou un portrait peut être un chemin du site `/images/…` (`.webp`, `.png`, `.jpg`), identique en préproduction et en production, en plus d'une adresse `https://`. Même règle dans la base, l'import CSV et l'écran admin (`shared/image-url.ts`, vérifiée par `sql-contracts`). Test pgTAP `110_chemins_images` (12 assertions).
+- `check:budgets` refuse toute image de `public/images/` de plus de 100 Ko ou d'un autre format. Fiche `images.md` réécrite : images dans le dépôt, seau Supabase `catalogue` laissé vide.
+
+### Modifié (sécurité)
+
+- `docs/recette/revue-securite.md` : checklist §4 cochée pour la préproduction (29/11) et en partie pour la production ; Site URL de production à refaire après le renommage du Worker.
+
+### Modifié (exploitation : adresse de production)
+
+- Le Worker de production `hute` devient `tracklist`, pour une adresse plus lisible : `https://tracklist.concert-ebimpe.workers.dev` (sous-domaine de compte `concert-ebimpe`). Le Worker n'avait jamais été déployé : aucune adresse publique ne change.
+- La préproduction garde le nom `hute-staging` (le test de charge refuse toute autre cible) et devient `https://hute-staging.concert-ebimpe.workers.dev` dès le changement du sous-domaine de compte.
+- `wrangler.toml`, `deploy.yml`, README, architecture §11.1, ADR-009 et recette mis à jour.
+
+### Ajouté (catalogue : images)
+
+- Seau Supabase Storage `catalogue` (migration `20261129000400`) pour les pochettes et les portraits des guests : lecture publique, dépôt et suppression réservés à l'admin en aal2, 500 Ko au plus, WebP, JPEG ou PNG. La CSP n'autorise que les images du site et du projet Supabase : une image doit être hébergée ici.
+- Test pgTAP `100_stockage_catalogue` (8 assertions) et procédure `docs/procedures/images.md` (préparer, déposer, relier, retirer ; accord de l'ayant droit obligatoire).
+
+### Ajouté (exploitation : test de charge CA-NF-03)
+
+- `tests/load/charge.js` (k6) : 20 soumissions par seconde (`submit_playlist`, comme le Worker) et 300 lectures par seconde (`get_catalog`, `get_stats`, `/t/:code`, répartis comme le trafic réel), 10 minutes, seuils CA-NF-03 (0 erreur serveur) et repères de latence.
+- Workflow manuel `load-test.yml` : préproduction uniquement (cible vérifiée contre `wrangler.toml`), résumé sur la page du job.
+- Procédure `docs/procedures/test-de-charge.md` : prérequis (secret `SUPABASE_SECRET_KEY` dans l'environnement `staging`), lancement, lecture des seuils, nettoyage.
+
+### Corrigé (administration : exclusion impossible depuis l'écran admin)
+
+- Exclure, rétablir une set-list ou lancer un recalcul complet depuis l'écran admin échouait sur Supabase hébergé (« L'opération a échoué », constaté en préproduction le 29/11). Les requêtes de l'API chargent pg-safeupdate, qui refuse les `DELETE` sans `WHERE` ; `private.refresh_stats_full` vidait les tables de statistiques ainsi. Migration `20261129000300` : même fonction avec `where true`.
+- Test 080 : aucun `DELETE` ni `UPDATE` sans `WHERE` dans les fonctions de `public` et `private`. Nouveau test 090 : rejoue l'exclusion, le rétablissement et le recalcul avec pg-safeupdate chargé (image Supabase de la CI ; sauté ailleurs).
+
+### Ajouté (exploitation : déploiement de production)
+
+- `deploy.yml` : job `Production`, lancé à chaque push sur `main`, derrière l'environnement GitHub `production` (approbation manuelle). Ordre fixe : migrations sur `hute-prod` (état et liste affichés avant), build, `wrangler deploy` du Worker `hute`, smoke test, puis rollback du Worker si le smoke test échoue (architecture §11.2 et §11.3).
+- Garde-fous : le job échoue si la configuration est incomplète, ou si la base des migrations, celle du bundle et celle du Worker ne sont pas le même projet.
+- Smoke test de production : la nouvelle version est bien servie par `/api/health`, `/` répond, `get_catalog` répond depuis la base.
+- Garde-fou supplémentaire : le job de production échoue si sa base est celle de la préproduction (lue dans `[env.staging.vars]` de `wrangler.toml`).
+- README : configuration attendue de l'environnement `production`.
+
+### Modifié (exploitation)
+
+- `wrangler.toml` : le Worker `hute` vise le projet `hute-prod` (`fqkbrbdgzqptydjsvygo`, eu-west-1), créé le 29/11. L'ancienne référence `siszqxlwaezhvgmdefpu` ne correspondait à aucun projet du compte.
+- `deploy.yml` : un groupe de concurrence par branche, au lieu d'un groupe unique, pour que la préproduction et la production ne s'attendent pas l'une l'autre. Le job de préproduction ne tourne plus que sur `develop`. Ses étapes sont inchangées.
+
+### Ajouté (front, administration lot 4 : tableau de bord)
+
+- `/admin/tableau-de-bord` (maquette A2, UC-19, D-2), nouvelle page d'arrivée de l'admin et premier lien du menu. Tout vient de `admin_dashboard` :
+  - 5 tuiles : set-lists valides (dont exclues), aujourd'hui (évolution sur la veille), durée médiane de composition avec Q1 et Q3, partages (par set-list), set-lists en attente de comptage ;
+  - set-lists par jour sur les 14 derniers jours (jours sans dépôt à 0, aujourd'hui en rouge), et par heure ;
+  - partages par canal, top 3 des titres et des guests (en % des set-lists), rappel des quotas avec les liens vers les consoles ;
+  - heure du calcul et « Actualiser ».
+- Les barres sont décoratives : leurs données sont aussi dans un tableau lu par les lecteurs d'écran.
+- Faux Supabase : `admin_dashboard`, même réponse que la base.
+- Tests : 4 tests unitaires et 1 test de bout en bout (axe compris).
+
+### Décisions (front, tableau de bord, à valider)
+
+- 5e tuile « En attente » (set-lists pas encore comptées dans les classements) au lieu de « Titres choisis » de la maquette : `admin_dashboard` ne renvoie pas le total des titres choisis.
+- « Par heure » porte sur toute la campagne, et non sur aujourd'hui comme le dit la maquette : c'est ce que calcule `admin_dashboard`.
+
+### Ajouté (front, administration lot 4 : import CSV du catalogue)
+
+- Catalogue : « Importer un CSV » (maquette A3b, UC-13, CA-20). Le fichier est lu dans le navigateur (papaparse, séparateur « , » ou « ; » détecté, BOM retiré) puis vérifié par un essai à blanc de `admin_import_catalog` : lignes valides et en erreur, créations et mises à jour, erreurs ligne par ligne en français (« Le titre est vide. »), aperçu des 5 premières lignes valides. « Importer » reste inactif tant qu'une ligne est invalide (tout ou rien, RG-CAT-06). Si le catalogue a changé entre l'aperçu et l'import, le nouveau rapport s'affiche.
+- « Télécharger le modèle CSV » : le modèle `docs/modele-import-catalogue.csv`, importé tel quel dans le chunk admin pour qu'ils ne divergent jamais.
+- `Dialog` : option `wide` (720 px).
+- Faux Supabase : `admin_import_catalog` avec les mêmes règles et la même réponse que la base.
+- Tests : 8 tests unitaires et 1 test de bout en bout (fichier en erreur puis valide, axe compris).
+
+### Décisions (front, lot 4, à valider)
+
+- L'aperçu n'a pas la colonne « Action » (création ou mise à jour) de la maquette A3b : `admin_import_catalog` ne donne que les totaux, et refaire la correspondance dans le navigateur dupliquerait la règle de la base. Les totaux sont affichés au-dessus.
+- « Importer un CSV » est un lien à côté des onglets : à côté de « Ajouter un titre », les deux boutons ne tiennent pas sur une ligne à 1 440 px.
+
+### Ajouté (Worker, aperçu de /t/:code : image par défaut)
+
+- `public/og-default.png` (1200 × 630, 153 Ko), l'image `og:image` et `twitter:image` des liens partagés (CA-15). Visuel 100 % typographique aux couleurs et polices de la DA : titre, date, feuille de set-list scotchée, aucun titre de morceau ni visuel de l'artiste.
+- Source `scripts/og-image/og-default.html`, régénérée par `npm run og:image` (Chromium de Playwright). `npm run check:budgets` contrôle sa présence, ses dimensions et son poids.
+
+### Ajouté (sécurité, revue finale RLS, administration et secrets)
+
+- `docs/recette/revue-securite.md` : revue avant publication. Verdict : go pour le code ; 10 réglages à cocher sur les consoles Supabase, Cloudflare et GitHub, en préproduction puis en production ; risques acceptés.
+- Migration `20261129000200_default_privileges` : retire les droits que Supabase accorde par défaut à `anon` et `authenticated` sur les futurs objets de `public`.
+- Test pgTAP `080_revue_droits` (13 assertions) : fige la liste exacte des droits de chaque rôle de l'API (tables, fonctions, politiques, `search_path`, schéma `private`).
+
+### Corrigé (front, administration : terme interdit vide)
+
+- Modération (A6) : un terme sans lettre ni chiffre (« *** ») en mode « Contenu dans le pseudo » est refusé dès le formulaire, avec un message qui dit pourquoi, au lieu de l'erreur générique renvoyée par la base (`HUTE_TERM_EMPTY`, trigger `blocked_terms_set_squashed`). Même compression que la base (`isEmptyTerm`), testée. Remarque de relecture de #16.
+
+### Ajouté (administration, lot 4 côté base : import CSV et tableau de bord)
+
+- `admin_import_catalog(p_payload, p_dry_run)` (UC-13, RG-CAT-06, RG-CAT-07, CA-20) : import tout ou rien des projets et des morceaux depuis les lignes du CSV lues par papaparse. Aperçu sans écriture (`p_dry_run`), rapport d'erreurs ligne par ligne (colonne inconnue, champ manquant, valeur invalide, doublon, contradiction entre lignes), correspondance sans casse ni accents, jamais de renommage, cellule vide = valeur inconnue ou conservée. Un seul import à la fois, journalisé.
+- `admin_dashboard()` (UC-19, D-2, maquette A2) : participations, exclusions et partages, volumes par jour et par heure (heure d'Abidjan), médiane et quartiles de la durée de composition, partages par canal, 10 premiers titres et 5 premiers guests, état de la campagne.
+- `shared/admin-contracts.ts` (colonnes, clés d'erreur, types des réponses) et modèle `docs/modele-import-catalogue.csv`, tenus alignés sur la migration par `tests/unit/sql-contracts.test.ts`.
+- Test pgTAP `070_import_tableau_de_bord` (42 assertions) : refus pour anon, service_role, non-admin et admin en aal1, chaque erreur du rapport, aucune écriture en cas d'erreur ou d'aperçu, réimport sans effet, chiffres exacts du tableau de bord.
+
+### Ajouté (exploitation, procédures admin)
+
+- Fiches d'exploitation (plan tâche 3.7, UC-15 à UC-17 et UC-20, D-3, D-5, D-6) : `admin-console-sql.md` (compte admin, termes interdits, catalogue, statistiques, journal, remise à zéro avant ouverture, suppression à 12 mois), `exclusion.md`, `retrait.md` et `campagne.md`.
+- Test pgTAP `060_procedures` (30 assertions) qui rejoue chaque requête des fiches telle qu'elle est écrite.
+
+### Ajouté (front, v1.1 lot 2 : catalogue, guests, journal et export)
+
+Lot 2 de la v1.1 (`docs/planning/sprints.md` §2.2), maquettes A3, A4, A8 et A9.
+
+- Catalogue (A3) : morceaux et projets en onglets, recherche sans accents, filtres par projet, type et statut. Panneau d'édition sur le côté (titre, projet, type, artistes invités, année, durée, pochette, ordre, actif), ajout d'un titre ou d'un projet.
+- Guests (A4) : la galerie dans son ordre, nombre de set-lists qui citent chaque guest, « ↑ ↓ » pour réordonner, ajout et modification dans le même panneau.
+- Journal (A8) : toutes les actions, de la plus récente à la plus ancienne, filtrées par type et par période, décrites en français (« Exclusion · Set-list … · Motif : … », « Titre modifié · STRIP · Invités : — → Gazo »). Une action faite depuis la console SQL est signalée.
+- Export CSV (A9, CA-19) : set-lists (code, pseudo, date, statut, 20 titres et 5 guests en clair, durée), exclues sur demande, par lots de 1 000 ; classements des titres, des guests et des projets. Toute cellule qui commence par =, +, -, @, une tabulation ou un retour chariot est neutralisée. Séparateur « ; » et BOM, pour Excel en français.
+- Un élément déjà choisi ne se supprime pas (refus `HUTE_ITEM_REFERENCED` de la base) : le panneau le dit et propose de le désactiver. « Supprimer » n'apparaît que pour un élément jamais choisi.
+- Formulaires contrôlés comme les tables (longueurs, années de 1990 à 2100, adresses en https).
+- `Dialog` en panneau latéral, `SelectField` et interrupteur « Actif ».
+- Faux Supabase : tables projets, titres et guests modifiables, statistiques recalculées, journal tenu à chaque écriture, export paginé.
+- Tests : 12 tests unitaires et 4 tests de bout en bout (axe compris, fichiers CSV téléchargés et relus).
+
+### Décisions (front, v1.1 lot 2, à valider)
+
+- Un nouveau guest arrive en fin de galerie. Réordonner renumérote les guests 1, 2, 3… dans l'ordre affiché.
+- Un projet qui contient des titres ne se supprime pas (contrainte de la base) : on le désactive.
+- **CSV écrit sans papaparse** (prévu par l'architecture pour le chunk admin) : l'export n'en a pas besoin, une fonction de 15 lignes testée suffit. papaparse viendra, si besoin, avec l'import CSV (lot 4).
+- Période par défaut du journal : 7 jours, comme la maquette.
+
+### Ajouté (front, v1.1 lot 1 : administration)
+
+Lot 1 de la v1.1 (`docs/planning/sprints.md` §2.2), maquettes A1, A1b, A5, A5b, A6 et A7 (page 3, « à valider »).
+
+- `/admin/*` dans un chunk à part avec supabase-js (67,8 Ko sur un budget de 150 Ko). Le parcours fan n'en charge rien : chargement initial inchangé (95,5 Ko), vérifié en CI et par un test de bout en bout.
+- Connexion en deux étapes (architecture §5.4.2) :
+  - e-mail et mot de passe, avec un message qui ne dit jamais lequel est faux ;
+  - code TOTP à 6 chiffres (session aal2), avec collage et remplissage automatique du code ;
+  - session gardée et rafraîchie, déconnexion ;
+  - compte sans droit d'administration : « Accès refusé ».
+- Set-lists (A5, A5b) : recherche par pseudo ou par code complet, filtres de statut et de période, pagination avec total, durée de composition. Exclusion avec un motif obligatoire et un commentaire, rétablissement, détail de la set-list (« Voir »). Focus initial sur « Annuler ».
+- Modération (A6) : termes interdits avec recherche, filtre par catégorie et retrait. Avant l'ajout, un test montre quels pseudos parmi les 200 derniers le terme bloquerait. Doublon refusé.
+- Campagne (A7) :
+  - état calculé comme `private.campaign_is_open` (ouverte, programmée, terminée, fermée), repris par la pastille de chaque écran ;
+  - paramètres contrôlés comme `campaign_settings`, heures d'Abidjan ;
+  - « Clôturer maintenant » et « Ouvrir maintenant » avec confirmation.
+- Sous 1 024 px : menu repliable, tableaux en cartes, dialogues plein écran (règle annotée de la page 3).
+- `Dialog` (composant ui) : `<dialog>` natif, Échap, focus initial choisi, focus rendu à l'ouverture. `Button` accepte une `ref`.
+- Faux Supabase (`tests/fixtures/admin.ts`) pour tout le lot 1 : Auth avec TOTP, PostgREST sous « RLS », `admin_set_playlist_status`. Il sert aux tests et au mode maquette. Comptes : `admin@exemple.ci`, `nouveau@exemple.ci` (premier enrôlement) et `fan@exemple.ci` (sans droit) ; mot de passe `motdepasse-fictif`, code `123456`.
+- Tests : 24 tests unitaires (vrai client supabase-js sur le faux Supabase) et 11 tests de bout en bout (axe compris).
+
+### Décisions (front, v1.1 lot 1, à valider)
+
+- **Enrôlement TOTP à la première connexion**, sans maquette dédiée : QR code et clé à saisir à la main, sur la carte de A1b. Sans cela, le compte admin ne peut pas obtenir de session aal2.
+- **« Ouvrir maintenant » l'emporte sur la programmation** (note de A7) : le drapeau `is_open` est levé, et une ouverture future ou une clôture déjà passée est effacée. « Clôturer » baisse seulement le drapeau.
+- **Le test d'un terme se fait dans le navigateur**, avec la même forme comprimée que `private.squash_text`. Aucune fonction SQL n'existe pour ça ; un test unitaire vérifie que les tables de sosies restent celles de la migration 0002.
+- La barre latérale ne montre que les écrans livrés (Set-lists, Modération, Campagne). Les autres arrivent avec les lots 2 et 4.
+- Période par défaut des set-lists : les dernières 24 h, comme la maquette.
+- La confirmation de clôture est un dialogue modal (comme A5b), et non un panneau à côté du formulaire.
+- `check-secrets` cherche maintenant une clé `sb_secret_` suivie de son corps. supabase-js contient le préfixe seul, pour reconnaître le type d'une clé : ce n'est pas un secret.
+- `robots.txt` : `/admin/` exclu.
+
+### Ajouté (sécurité, J3 : CSP et en-têtes)
+
+- `shared/security-headers.ts`, source unique des en-têtes de sécurité (architecture §5.1.2 et §14, plan tâche 3.4) : CSP sans `unsafe-inline` ni `unsafe-eval`, qui n'autorise que la même origine, Turnstile (`challenges.cloudflare.com`, script et cadre), Supabase et Sentry (origines lues au build), et les images `data:` et `blob:` (grain du fond, carte PNG) ; HSTS, `nosniff`, `X-Frame-Options: DENY` et `frame-ancestors 'none'`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`.
+- Fichier `_headers` généré à chaque build (plugin Vite) et appliqué par Cloudflare à toutes les pages, `/t/:code` compris ; cache d'un an pour `/assets/*` et `/fonts/*` (§5.8).
+- Worker : CSP qui n'autorise rien sur les réponses JSON de l'API ; en-têtes complétés sur `/t/:code` s'ils manquent.
+- Tests : chaque test de bout en bout échoue désormais si le navigateur bloque une ressource au nom de la CSP ; nouveaux tests des en-têtes servis (`tests/e2e/securite.spec.ts`), de la source unique et du Worker.
+
+### Décisions (CSP, à valider)
+
+- `_headers` est généré dans `dist/` au build, et non versionné dans `public/` comme l'indiquait l'architecture §9 : la CSP dépend de l'URL Supabase et du DSN Sentry de l'environnement construit.
+- Pas de phase « Report-Only » : les 124 tests de bout en bout passent sans aucune violation dans Chrome, Turnstile, la carte PNG et les polices compris. À rejouer sur la préproduction avec le vrai widget Turnstile.
+
+### Ajouté (base de données, J1 : schéma, RLS, soumission, statistiques)
+
+- Migrations `0001_schema` à `0005_audit` (architecture §5.2 à §6, ADR-002 à 006) :
+  - tables du catalogue, de la campagne (une ligne, fermée par défaut), des participations (une ligne par set-list, tableaux d'identifiants), des statistiques, des partages et de l'administration ; RLS sur toutes les tables, aucun droit de table pour `anon` ;
+  - pseudo : normalisation et règles de format, miroir de `shared/nickname.ts` ; termes interdits en modes `word` et `substring` sur la forme comprimée, jeu initial chargé depuis `docs/moderation/termes-interdits.md` (105 termes) ;
+  - fonctions publiques `get_catalog`, `get_stats`, `get_public_playlist`, `increment_share` ; `submit_playlist` réservée à `service_role`, transactionnelle et idempotente ;
+  - statistiques par instantané : `refresh_stats` incrémental planifié chaque minute par pg_cron, recalcul complet après chaque exclusion ;
+  - administration : `is_admin()` (admin_users et aal2 par l'API), politiques RLS, `admin_set_playlist_status`, `admin_refresh_stats_full`, `admin_export_playlists`, interdiction de supprimer un élément déjà choisi, participations immuables, journal `admin_actions` alimenté par trigger.
+- Seed de développement fictif, identique à `tests/fixtures/catalog.ts`.
+- Tests SQL pgTAP : 174 assertions (droits et RLS, pseudo et termes interdits, soumission, statistiques et modération, garde-fous admin), couvrant CA-06 à CA-13, CA-16 à CA-18.
+- Test unitaire de cohérence entre les migrations et `shared/` (limites, seuils, codes d'erreur, règles du pseudo).
+
+### Décisions (base de données, à valider)
+
+- La clé d'idempotence est vérifiée **avant** les autres règles, et non après comme le décrit l'architecture §5.3 : une reprise après coupure renvoie le code déjà attribué même si la campagne a fermé ou si un titre a été désactivé entre-temps (CA-13).
+- `title_search` et la forme comprimée des termes sont remplis par trigger, pas par une colonne `GENERATED` : une colonne générée vérifie les droits sur la fonction de normalisation au moment de l'écriture, ce qui bloquerait l'admin passant par l'API.
+- `is_admin()` vaut aussi vrai pour une connexion SQL directe (éditeur Supabase), pour les opérations admin par console SQL du 17 au 22/12 (D-6). Par l'API, il faut `admin_users` et une session aal2.
+- Un titre dont le projet est désactivé n'est plus proposé ni accepté, même s'il est lui-même actif.
+- Le classement par projet nomme « Hors projet » les morceaux sans projet (RG-CAT-02) : seule chaîne destinée à l'humain produite par la base, imposée par le contrat `Stats`.
+- Les classements comptent aussi les titres et guests désactivés depuis (RG-RES-01 : toutes les set-lists valides).
+- Ligne de campagne créée fermée, avec le libellé provisoire « HIMRA ULTRA » : l'admin renseigne le vrai libellé et les dates avant l'ouverture.
+- Code `HUTE_IDEMPOTENCY_INVALID` ajouté à `SQL_ERROR_MAP` (traduit en `validation`).
+- Reportés : `admin_import_catalog` et `admin_dashboard` (interface admin, après l'ouverture), route `POST /api/submit` du Worker (tâche 1.7).
+
+### Ajouté (Worker, J3 : aperçu de /t/:code)
+
+- `GET /t/:code` (architecture §5.7.1, §5.8 et §8.3, CA-15) : la page de la SPA, avec un `<title>` et des balises Open Graph et Twitter qui ne reprennent que le pseudo de l'auteur (« La set-list de … ») et l'image de campagne (RG-PUB-04). Le pseudo est lu par `get_public_playlist` et gardé 60 s dans le cache du point de présence.
+- Code mal formé, set-list inconnue ou exclue, base injoignable : page générique, toujours 200 ; la SPA affiche ensuite l'écran « introuvable ». `X-Robots-Tag: noindex` sur toutes ces pages (RG-PUB-03), `Cache-Control: no-cache`.
+- 13 tests de la route.
+
+### Décisions (aperçu de /t/:code, à valider)
+
+- Balises insérées par traitement de texte du `index.html` (dont nous maîtrisons la forme), et non par `HTMLRewriter` comme le prévoit l'architecture §5.1.1 : `HTMLRewriter` n'existe que dans le runtime Cloudflare, ce chemin n'aurait donc jamais été testé en CI.
+- L'aperçu est mis en cache 60 s même pour une set-list inconnue ou exclue (décision du 26/11 sur la durée).
+- **À fournir** : l'image `public/og-default.png` (1200 × 630, 300 Ko au plus, architecture §9) n'existe pas encore. Tant qu'elle manque, l'aperçu WhatsApp s'affiche sans image.
+
+### Ajouté (Worker, J1 : POST /api/submit)
+
+- Route `POST /api/submit` (architecture §5.1, §5.7.1 et §8.1, ADR-005) : gardes (`Content-Type` JSON, `Origin` en liste blanche, corps de 4 Ko au plus lu en flux, champ piège), puis Turnstile (`siteverify`, délai de 3 s, action `submit` et nom d'hôte vérifiés), puis le schéma Zod partagé, puis `submit_playlist` avec la clé secrète (délai de 5 s). Réponse `201 { code }` pour une création, `200 { code }` pour une répétition idempotente.
+- Modules `errors.ts` (corps `ApiErrorBody` unique, statut tiré de `HTTP_STATUS`), `db.ts` (client PostgREST, traduction des codes `HUTE_*` avec leurs champs et identifiants), `guards.ts`, `turnstile.ts`, `log.ts` (une ligne JSON par requête, sans IP, pseudo, corps ni secret).
+- En-têtes des réponses de l'API : `no-store`, `nosniff`, `no-referrer`, `same-origin`, `noindex`, et `x-request-id` (dérivé de `cf-ray`).
+- Les routes `/api/*` inconnues renvoient maintenant le corps d'erreur normalisé (`not_found`) ; `GET /api/submit` renvoie 405.
+- 31 tests de la route (succès, idempotence, gardes, Turnstile, schéma, traduction des refus SQL, journaux).
+
+### Décisions (Worker, à valider)
+
+- Turnstile injoignable renvoie `503 unavailable` (le fan peut réessayer), et non `403 verification` : rien n'est enregistré dans les deux cas.
+- L'adresse IP du fan n'est pas transmise à `siteverify` (paramètre facultatif), conformément à « aucune IP » (ADR-005).
+- Un jeton n'est accepté que pour le nom d'hôte du Worker ou d'une origine de `ALLOWED_ORIGINS`. Le widget Turnstile de préproduction doit donc être déclaré pour le nom de domaine de `hute-staging`.
+- La clé secrète Supabase récente (`sb_secret_…`) est envoyée dans `apikey` seul ; l'ancienne clé JWT `service_role` l'est aussi en `Authorization: Bearer`.
+
 ### Modifié
 
 - CI et déploiement : la version de prévisualisation et le déploiement de préproduction sautent avec un avertissement tant que les secrets et variables de l'environnement GitHub `staging` sont absents, au lieu d'échouer.
+
+### Recette du front (phase 9)
+
+- Cahier de recette `docs/recette/recette-front.md` :
+  - matrice des critères CA et CA-NF avec leur preuve ;
+  - mesures Lighthouse et budgets ;
+  - défauts corrigés ;
+  - plan de tests sur appareils réels, protocole du test avec 5 fans ;
+  - ce qui manque avant l'ouverture, et qui doit le fournir.
+- Tests de recette de bout en bout (`tests/e2e/recette.spec.ts`), 21 tests de plus (115 au total) :
+  - ordre réordonné au clavier égal à l'ordre déposé (CA-05) ;
+  - participation sans guest (CA-07) ;
+  - campagne close, côté catalogue et côté serveur (CA-11) ;
+  - coupure réseau puis rechargement, sélection intacte et même clé (CA-13) ;
+  - parcours complet au clavier seul (CA-NF-04) ;
+  - 12 pages sur 7 largeurs, de 320 à 1 440 px (CA-NF-08) ;
+  - animations réduites (CA-NF-10) ;
+  - stabilité de la mise en page, CLS (CA-NF-01).
+- `public/robots.txt` (sprint 3.3). `/t/` reste lisible par le robot d'aperçu de WhatsApp. Le sitemap et le retrait du `noindex` attendent l'adresse définitive.
+- Cahier de recette mis à jour après l'intégration du back dans `develop` (29/11) :
+  - recette rejouée sur `develop` (front et back réunis) : `npm run ci` vert (296 tests) et 115 tests de bout en bout verts ;
+  - critères qui relèvent du serveur reliés aux tests SQL et du Worker ;
+  - ce qui manque avant l'ouverture : livré par le back d'un côté, reste à faire de l'autre (préproduction, image d'aperçu, CSP, build Cloudflare).
+
+### Corrigé (front, phase 9)
+
+- Page partagée : débordement horizontal de 16 px à 360 px.
+- Décalages de mise en page à l'arrivée des données sur ordinateur : page partagée (CLS 0,33) et résultats (0,18).
+- `Button` : la taille `compact` garde la cible tactile de 48 px de la DA. `ButtonLink` accepte aussi `size`.
+- Le budget « chargement initial » compte les chunks préchargés par l'entrée.
+- Deux tests instables : appui sur Tab avant le premier rendu, clic avant la fin d'une navigation.
 
 ### Ajouté (front, phase 8 : page publique, résultats, pages légales)
 

@@ -4,7 +4,9 @@ import { join } from 'node:path'
 
 const DIST = 'dist'
 const FORBIDDEN = [
-  /sb_secret_/,
+  // Une clé secrète : le préfixe suivi de son corps. supabase-js (chunk admin) contient le préfixe
+  // seul, pour reconnaître le type d'une clé : ce n'est pas un secret.
+  /sb_secret_[A-Za-z0-9_-]{8,}/,
   /service_role/,
   /SUPABASE_SECRET_KEY/,
   /TURNSTILE_SECRET_KEY/,

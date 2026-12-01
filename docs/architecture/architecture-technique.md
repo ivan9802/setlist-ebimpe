@@ -402,9 +402,9 @@ La durée `p_compose_duration_s` est arrondie à 5 s et bornée entre 0 et 3 600
 | Fonction | Rôle |
 |---|---|
 | `admin_set_playlist_status(p_code, p_status, p_reason, p_comment)` | Exclusion ou rétablissement, journal, recalcul complet des statistiques (RG-MOD-*) |
-| `admin_import_catalog(p_payload jsonb)` | Import tout ou rien des projets et des morceaux. Renvoie le rapport d'erreurs ou le nombre de lignes créées et mises à jour (RG-CAT-06). |
+| `admin_import_catalog(p_payload jsonb, p_dry_run boolean)` | Import tout ou rien des projets et des morceaux. Renvoie le rapport d'erreurs ou le nombre de lignes créées et mises à jour (RG-CAT-06). `p_dry_run` donne l'aperçu sans rien écrire. Colonnes : `docs/modele-import-catalogue.csv`, contrat : `shared/admin-contracts.ts`. |
 | `admin_refresh_stats_full()` | Recalcul complet manuel |
-| `admin_dashboard()` | Volumes par jour et par heure, médiane et quartiles de `compose_duration_s`, partages par canal |
+| `admin_dashboard()` | Volumes par jour et par heure (heure d'Abidjan), médiane et quartiles de `compose_duration_s`, partages par canal, classements, état de la campagne. Contrat : `shared/admin-contracts.ts`. |
 | `admin_export_playlists(p_after_id bigint, p_limit int)` | Pages de l'export, transformées en CSV dans le navigateur |
 
 Le CRUD du catalogue, des guests, des termes interdits et de la campagne passe directement par les tables, sous RLS. Des triggers `private.audit_*` écrivent dans `admin_actions`.
@@ -1242,7 +1242,7 @@ Toute dépendance ajoutée plus tard passe par une PR qui précise son usage, so
 |---|---|---|---|---|
 | **Local** | `vite` + `wrangler dev` | Supabase CLI (Docker) | `seed.sql` fictif | Développement, tests |
 | **Préproduction** | Worker distinct `hute-staging` (ADR-009). Chaque PR y publie une version de prévisualisation (`wrangler versions upload --env staging`) avec une URL propre | Projet Supabase `hute-staging` (gratuit n° 1) | Fictives et jeux de charge | Recette, tests de bout en bout, tests de charge |
-| **Production** | Worker `hute` (`wrangler deploy`) | Projet Supabase `hute-prod` (gratuit n° 2) | Réelles | Public |
+| **Production** | Worker `tracklist` (`wrangler deploy`, servi sur `tracklist.concert-ebimpe.workers.dev`) | Projet Supabase `hute-prod` (gratuit n° 2) | Réelles | Public |
 
 Les clés de préproduction et de production sont distinctes, ainsi que les clés Turnstile (un widget par environnement).
 

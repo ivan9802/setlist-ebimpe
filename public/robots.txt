@@ -1,0 +1,9 @@
+# Robots (sprint 3.3). Avant l'ouverture, index.html porte aussi <meta name="robots" content="noindex">.
+# Les pages /t/:code ne sont pas bloquées ici : le robot d'aperçu de WhatsApp doit pouvoir les lire
+# (CA-15). Elles ne sont pas indexées grâce à l'en-tête X-Robots-Tag posé par le Worker (RG-PUB-03).
+# Le sitemap sera ajouté à l'ouverture, quand l'adresse définitive du site sera connue.
+User-agent: *
+Disallow: /composer/
+Disallow: /merci/
+Disallow: /api/
+Disallow: /admin/

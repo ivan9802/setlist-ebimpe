@@ -16,6 +16,7 @@ Initiative indépendante, sans lien officiel avec l'artiste ni avec l'organisati
 | `docs/maquettes/README.md` | Index des maquettes Figma |
 | `docs/planning/sprints.md` | Plan de réalisation |
 | `docs/procedures/` | Procédures d'exploitation |
+| `docs/recette/recette-front.md` | Recette du front : critères vérifiés, mesures, tests sur appareils réels, bloquants avant l'ouverture |
 
 ## Stack
 
@@ -48,7 +49,7 @@ npm run build && npm run preview   # site complet (statique + Worker) sur http:/
 
 Les secrets du Worker en local vont dans `.dev.vars` (ignoré par Git). Voir la fin de `.env.example`.
 
-Mode maquette (`.env.mock`) : le serveur de dev répond lui-même aux appels Supabase avec les données de `tests/fixtures/`. Le scénario se choisit avec la variable `HUTE_MOCK` : `complet` (par défaut), `attente` (moins de 10 set-lists), `clos` (campagne close) ou `sans-guests`. Le dépôt (`/api/submit`) est simulé avec un Turnstile factice : un pseudo qui contient « officiel » est refusé, et `HUTE_MOCK_ENVOI` force un refus (`bloque`, `verification`, `inactif`, `clos`, `notice`, `indisponible`), par exemple `HUTE_MOCK_ENVOI=inactif npm run dev:mock`. Les écrans de la maquette sont exportés dans `docs/maquettes/png/`.
+Mode maquette (`.env.mock`) : le serveur de dev répond lui-même aux appels Supabase avec les données de `tests/fixtures/`. Le scénario se choisit avec la variable `HUTE_MOCK` : `complet` (par défaut), `attente` (moins de 10 set-lists), `clos` (campagne close) ou `sans-guests`. Le dépôt (`/api/submit`) est simulé avec un Turnstile factice : un pseudo qui contient « officiel » est refusé, et `HUTE_MOCK_ENVOI` force un refus (`bloque`, `verification`, `inactif`, `clos`, `notice`, `indisponible`), par exemple `HUTE_MOCK_ENVOI=inactif npm run dev:mock`. Les écrans de la maquette sont exportés dans `docs/maquettes/png/`. L'administration (`/admin`) tourne aussi en mode maquette, sur un faux Supabase : comptes `admin@exemple.ci` (déjà enrôlé), `nouveau@exemple.ci` (premier enrôlement TOTP) et `fan@exemple.ci` (sans droit), mot de passe `motdepasse-fictif`, code `123456`.
 
 ## Vérifier avant une PR
 
@@ -72,7 +73,7 @@ npm run build:mock && npm run test:e2e  # Playwright + axe, données fictives in
 |---|---|---|
 | Local | `wrangler dev` | Supabase CLI (Docker), données fictives |
 | Préproduction | `hute-staging`, une URL par PR | Projet `hute-staging` |
-| Production | `hute` | Projet `hute-prod` |
+| Production | `tracklist` | Projet `hute-prod` |
 
 Configuration GitHub attendue (Settings → Environments → `staging`) :
 
@@ -83,4 +84,30 @@ Configuration GitHub attendue (Settings → Environments → `staging`) :
 | `SUPABASE_DB_PASSWORD` | Secret | Mot de passe de la base `hute-staging` |
 | `CLOUDFLARE_ACCOUNT_ID` | Variable | Identifiant du compte Cloudflare |
 | `SUPABASE_PROJECT_REF` | Variable | Référence du projet `hute-staging` |
-| `STAGING_URL` | Variable | URL `https://hute-staging.<compte>.workers.dev` |
+| `STAGING_URL` | Variable | URL `https://hute-staging.concert-ebimpe.workers.dev` |
+| `VITE_SUPABASE_URL` | Variable | URL du projet Supabase `hute-staging` (publique, intégrée au bundle) |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Variable | Clé publiable `sb_publishable_…` du projet (publique par conception) |
+| `VITE_TURNSTILE_SITE_KEY` | Variable | Clé de site du widget Turnstile de préproduction |
+| `VITE_SENTRY_DSN` | Variable | DSN Sentry du front (facultatif) |
+
+Configuration GitHub attendue (Settings → Environments → `production`) :
+
+- **Relecteur obligatoire** (« Required reviewers ») : le job de production attend son approbation avant toute action.
+- **Branches de déploiement** : `main` seulement.
+
+| Nom | Type | Contenu |
+|---|---|---|
+| `CLOUDFLARE_API_TOKEN` | Secret | Jeton limité à « Workers Scripts : Edit » |
+| `SUPABASE_ACCESS_TOKEN` | Secret | Jeton personnel Supabase |
+| `SUPABASE_DB_PASSWORD` | Secret | Mot de passe de la base `hute-prod` |
+| `CLOUDFLARE_ACCOUNT_ID` | Variable | Identifiant du compte Cloudflare |
+| `SUPABASE_PROJECT_REF` | Variable | Référence du projet `hute-prod` (`fqkbrbdgzqptydjsvygo`) |
+| `PRODUCTION_URL` | Variable | URL `https://tracklist.concert-ebimpe.workers.dev` |
+| `VITE_SUPABASE_URL` | Variable | URL du projet `hute-prod` |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Variable | Clé publiable `sb_publishable_…` de `hute-prod` |
+| `VITE_TURNSTILE_SITE_KEY` | Variable | Clé de site du widget Turnstile de production |
+| `VITE_SENTRY_DSN` | Variable | DSN Sentry du front (facultatif) |
+
+Le job échoue si une valeur manque, ou si `SUPABASE_PROJECT_REF`, `VITE_SUPABASE_URL` et `SUPABASE_URL` (`wrangler.toml`) ne désignent pas le même projet. Les secrets du Worker `tracklist` se posent à part : `npx wrangler secret put SUPABASE_SECRET_KEY` et `npx wrangler secret put TURNSTILE_SECRET_KEY`, sans `--env`.
+
+Déploiement de production (`deploy.yml`, job `Production`), après la fusion d'une release dans `main` et l'approbation : état des migrations, liste de celles qui vont être appliquées, migrations, build, déploiement, puis smoke test. Le smoke test vérifie que `/api/health` sert la nouvelle version, que `/` répond et que `get_catalog` répond depuis la base. S'il échoue, le Worker revient à sa version précédente. Les migrations, elles, restent en place.

@@ -20,13 +20,15 @@ describe('Worker', () => {
     expect(await res.json()).toEqual({ status: 'ok', version: 'test' })
   })
 
-  it('renvoie 404 JSON sur une route API inconnue', async () => {
+  it('renvoie 404 JSON normalisé sur une route API inconnue', async () => {
     const res = await call('/api/inconnue')
     expect(res.status).toBe(404)
-    expect(await res.json()).toEqual({ code: 'NOT_FOUND' })
+    const body = (await res.json()) as { error: { code: string; requestId: string } }
+    expect(body.error.code).toBe('not_found')
+    expect(body.error.requestId).toBeTruthy()
   })
 
-  it('laisse la SPA répondre sur /t/:code en attendant le sprint 3', async () => {
+  it('laisse la SPA répondre quand la page n’est pas du HTML', async () => {
     const res = await call('/t/K7QM2')
     expect(await res.text()).toBe('spa')
   })

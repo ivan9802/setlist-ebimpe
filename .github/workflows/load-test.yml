@@ -1,0 +1,96 @@
+# Test de charge CA-NF-03 (plan tâche 3.8), en préproduction uniquement, lancé à la main :
+# Actions → « Test de charge (préproduction) » → Run workflow. Script : tests/load/charge.js.
+# Procédure, prérequis et nettoyage : docs/procedures/test-de-charge.md.
+name: Test de charge (préproduction)
+
+on:
+  workflow_dispatch:
+    inputs:
+      duration:
+        description: Durée (format k6, par ex. 10m ; 1m pour un essai)
+        default: 10m
+        required: true
+      submit_rate:
+        description: Soumissions par seconde
+        default: '20'
+        required: true
+      read_rate:
+        description: Lectures par seconde
+        default: '300'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-test
+  cancel-in-progress: false
+
+jobs:
+  charge:
+    name: k6 (préproduction)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: staging
+    env:
+      SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      SITE_URL: ${{ vars.STAGING_URL }}
+      DURATION: ${{ inputs.duration }}
+      SUBMIT_RATE: ${{ inputs.submit_rate }}
+      READ_RATE: ${{ inputs.read_rate }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Vérifier la configuration et la cible
+        run: |
+          missing=""
+          for name in SUPABASE_URL SUPABASE_PUBLISHABLE_KEY SUPABASE_SECRET_KEY SITE_URL; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error title=Configuration incomplète::Absent de l'environnement GitHub staging :$missing. SUPABASE_SECRET_KEY est la clé sb_secret_… de hute-staging (secret)."
+            exit 1
+          fi
+          # Jamais la production : l'URL doit être celle de [env.staging.vars] et différer de [vars].
+          staging_url=$(sed -n '/^\[env\.staging\.vars\]/,/^\[/{s/^SUPABASE_URL *= *"\(.*\)"/\1/p}' wrangler.toml)
+          prod_url=$(sed -n '/^\[vars\]/,/^\[/{s/^SUPABASE_URL *= *"\(.*\)"/\1/p}' wrangler.toml)
+          if [ -z "$staging_url" ] || [ "${SUPABASE_URL%/}" != "$staging_url" ] || [ "$staging_url" = "$prod_url" ]; then
+            echo "::error title=Cible refusée::Le test de charge ne vise que la base de préproduction (wrangler.toml, [env.staging.vars])."
+            exit 1
+          fi
+          case "$SITE_URL" in
+            *hute-staging*) ;;
+            *) echo "::error title=Cible refusée::STAGING_URL ne désigne pas le Worker hute-staging."; exit 1 ;;
+          esac
+          echo "Cible : $SUPABASE_URL et $SITE_URL, $DURATION à $SUBMIT_RATE soumissions/s et $READ_RATE lectures/s"
+      - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
+      - name: Lancer k6
+        run: k6 run --summary-export=k6-summary.json tests/load/charge.js
+      - name: Résumé
+        if: always()
+        run: |
+          [ -f k6-summary.json ] || exit 0
+          node -e '
+            const s = require("./k6-summary.json").metrics
+            const v = (m, k) => (s[m] && s[m][k] !== undefined ? s[m][k] : "—")
+            const ms = (x) => (typeof x === "number" ? x.toFixed(0) + " ms" : x)
+            const lines = [
+              "## Test de charge CA-NF-03 (préproduction)",
+              "",
+              "| Mesure | Valeur |",
+              "|---|---|",
+              `| Requêtes (toutes) | ${v("http_reqs", "count")} (${Number(v("http_reqs", "rate")).toFixed(1)}/s) |`,
+              `| Erreurs serveur (5xx ou coupure) | ${v("erreurs_serveur", "count") === "—" ? 0 : v("erreurs_serveur", "count")} |`,
+              `| Soumissions refusées par la base | ${v("soumissions_refusees", "count") === "—" ? 0 : v("soumissions_refusees", "count")} |`,
+              `| Itérations abandonnées (cadence non tenue) | ${v("dropped_iterations", "count") === "—" ? 0 : v("dropped_iterations", "count")} |`,
+              `| Durée p95, toutes requêtes | ${ms(v("http_req_duration", "p(95)"))} |`,
+            ]
+            require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n")
+          '
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: k6-summary
+          path: k6-summary.json
+          if-no-files-found: ignore
