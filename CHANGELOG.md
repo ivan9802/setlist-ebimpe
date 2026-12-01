@@ -4,6 +4,20 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (exploitation : sauvegarde et restauration, T-05)
+
+- Workflow `backup.yml` : toutes les 6 heures (et à la demande, production ou préproduction), données du schéma `public` extraites par `supabase db dump`, chiffrées avec la clé publique GPG du porteur (`docs/securite/cle-sauvegarde.asc`), gardées 30 jours en artefact avec le comptage des lignes par table. Refuse de tourner sans clé publique ou si le projet ne correspond pas à `wrangler.toml`. Environnement GitHub `sauvegarde` sans approbation pour la production.
+- `supabase/restauration/vider.sql` et `comptage.sql`, et la fiche `docs/procedures/restauration.md` (mise en place, restauration en une seule transaction, vérification). Répétée en local le 30/11 : comptages et données identiques, chargement interrompu sans effet.
+
+### Modifié (catalogue : images servies par Cloudflare, T-26)
+
+- Migration `20261130000100` : une pochette ou un portrait peut être un chemin du site `/images/…` (`.webp`, `.png`, `.jpg`), identique en préproduction et en production, en plus d'une adresse `https://`. Même règle dans la base, l'import CSV et l'écran admin (`shared/image-url.ts`, vérifiée par `sql-contracts`). Test pgTAP `110_chemins_images` (12 assertions).
+- `check:budgets` refuse toute image de `public/images/` de plus de 100 Ko ou d'un autre format. Fiche `images.md` réécrite : images dans le dépôt, seau Supabase `catalogue` laissé vide.
+
+### Modifié (sécurité)
+
+- `docs/recette/revue-securite.md` : checklist §4 cochée pour la préproduction (29/11) et en partie pour la production ; Site URL de production à refaire après le renommage du Worker.
+
 ### Modifié (exploitation : adresse de production)
 
 - Le Worker de production `hute` devient `tracklist`, pour une adresse plus lisible : `https://tracklist.concert-ebimpe.workers.dev` (sous-domaine de compte `concert-ebimpe`). Le Worker n'avait jamais été déployé : aucune adresse publique ne change.
