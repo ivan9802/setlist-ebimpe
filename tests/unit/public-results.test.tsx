@@ -18,6 +18,7 @@ const rpc = vi.fn()
 vi.mock('../../src/lib/api.ts', () => ({
   rpc: (...args: unknown[]) => rpc(...args),
   readPublic: (fn: string, options: unknown) => rpc(fn, {}, options),
+  apiPost: (path: string, body: unknown) => rpc(path, body),
 }))
 const { PublicPlaylistPage } = await import('../../src/pages/public/PublicPlaylistPage.tsx')
 const { ResultsPage } = await import('../../src/pages/results/ResultsPage.tsx')
@@ -63,8 +64,8 @@ function answer({
 
 const shared = () =>
   rpc.mock.calls
-    .filter((c) => c[0] === 'increment_share')
-    .map((c) => (c[1] as { p_channel: string }).p_channel)
+    .filter((c) => c[0] === '/api/share')
+    .map((c) => (c[1] as { channel: string }).channel)
 
 beforeEach(() => answer({}))
 

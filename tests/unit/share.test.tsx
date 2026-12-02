@@ -5,6 +5,7 @@ const rpc = vi.fn(() => Promise.resolve({ ok: true, value: null }))
 vi.mock('../../src/lib/api.ts', () => ({
   rpc: (...args: unknown[]) => rpc(...(args as [])),
   readPublic: (...args: unknown[]) => rpc(...(args as [])),
+  apiPost: (...args: unknown[]) => rpc(...(args as [])),
 }))
 
 const { ShareCard, nicknameFontSize } = await import('../../src/features/share/ShareCard.tsx')
@@ -75,7 +76,7 @@ describe('liens et comptage du partage (RG-PAR-02, RG-PAR-03)', () => {
 
   it('compte un appui par canal, sans attendre', () => {
     countShare('whatsapp')
-    expect(rpc).toHaveBeenCalledWith('increment_share', { p_channel: 'whatsapp' })
+    expect(rpc).toHaveBeenCalledWith('/api/share', { channel: 'whatsapp' })
   })
 
   it('copie avec le presse-papiers, ou avec le repli des anciens navigateurs', async () => {

@@ -371,3 +371,33 @@ describe('POST /api/submit : journaux (ADR-005, CA-NF-06)', () => {
     })
   })
 })
+
+describe('POST /api/submit : limite de débit par adresse IP', () => {
+  const limiter = (success: boolean | Error) => {
+    const limit = vi.fn(async () => {
+      if (success instanceof Error) throw success
+      return { success }
+    })
+    return { limit, env: { ...baseEnv, SUBMIT_LIMITER: { limit } } as unknown as Env }
+  }
+
+  it('compte par adresse IP, avant Turnstile', async () => {
+    const { limit, env } = limiter(true)
+    const res = await post(validBody(), { env, headers: { 'cf-connecting-ip': '203.0.113.7' } })
+    expect(res.status).toBe(201)
+    expect(limit).toHaveBeenCalledWith({ key: '203.0.113.7' })
+  })
+
+  it('au-delà : 429 rate_limited, sans appel à Turnstile ni à la base', async () => {
+    const { env } = limiter(false)
+    const res = await post(validBody(), { env, headers: { 'cf-connecting-ip': '203.0.113.7' } })
+    expect(res.status).toBe(429)
+    expect((await errorOf(res)).code).toBe('rate_limited')
+    expect(calls).toHaveLength(0)
+  })
+
+  it('limiteur en panne : la participation passe quand même', async () => {
+    const { env } = limiter(new Error('panne'))
+    expect((await post(validBody(), { env })).status).toBe(201)
+  })
+})

@@ -4,6 +4,13 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Sécurité (audit du 02/12, durcissement)
+
+- **Partages** : `increment_share` n'est plus exécutable par `anon` ni `authenticated` (migration `20261202000100`). Le navigateur compte un partage par `POST /api/share` ; le Worker vérifie le type, l'origine et le canal, limite à 120 appels par minute et par adresse IP, puis appelle la fonction avec la clé secrète. Un script ne peut plus gonfler les compteurs sans limite.
+- **Soumissions** : `POST /api/submit` est limité à 60 envois par minute et par adresse IP, avant Turnstile. Seuils généreux à cause du CGNAT des opérateurs mobiles. Nouveau code d'erreur `rate_limited` (429) : « Trop d'envois depuis ta connexion. Attends une minute, tes choix sont gardés. »
+- Limiteurs de Cloudflare (`[[ratelimits]]`, offre gratuite), distincts entre production et préproduction. L'adresse IP sert de clé de comptage, n'est ni journalisée ni transmise à la base. Limiteur absent ou en panne : la requête passe.
+- Dépendances de développement : `npm audit` à 0 (PR #53).
+
 ### Ajouté (sélection des titres)
 
 - **Recherche** dans le titre, le featuring et le nom de l'album (« epsilon » trouve « Lagune feat. Artiste Test Epsilon », « ep imaginaire » tout l'EP), toujours sans accents ni casse.

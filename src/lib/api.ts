@@ -1,5 +1,5 @@
 // Client HTTP unique du navigateur (architecture §4.2, ADR-007 et ADR-008).
-// Pas de supabase-js côté public : les 4 fonctions de lecture passent par fetch.
+// Pas de supabase-js côté public : les 3 fonctions de lecture passent par fetch.
 // Toute réponse devient un Result ; aucun message brut du serveur n'atteint l'interface.
 import {
   isErrorCode,
@@ -24,8 +24,9 @@ export type Result<T> = { ok: true; value: T } | { ok: false; error: ApiError }
 
 export type RequestOptions = { signal?: AbortSignal; timeoutMs?: number }
 
-/** Fonctions SQL accessibles avec la clé publishable (architecture §5.3). */
-export type PublicRpc = 'get_catalog' | 'get_stats' | 'get_public_playlist' | 'increment_share'
+/** Fonctions SQL accessibles avec la clé publishable (architecture §5.3). Le comptage des
+ * partages passe par le Worker (POST /api/share). */
+export type PublicRpc = 'get_catalog' | 'get_stats' | 'get_public_playlist'
 
 export const DEFAULT_TIMEOUT_MS = 10_000
 

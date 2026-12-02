@@ -18,5 +18,5 @@ Le site est un Worker Cloudflare avec Static Assets. Les fichiers statiques sont
 - Fichiers statiques gratuits et illimités : un pic de lecture ne consomme pas de quota de fonctions.
 - 100 000 requêtes de fonctions par jour en gratuit : seules les soumissions et les pages `/t/*` comptent.
 - HTMLRewriter natif pour injecter les balises OG sans rendu serveur.
-- Sans domaine payant, l'adresse est en `*.workers.dev` et la limitation de débit native n'est pas disponible : Turnstile et les contrôles en base compensent.
+- Sans domaine payant, l'adresse est en `*.workers.dev` et les règles de limitation de débit du WAF ne sont pas disponibles : Turnstile, les contrôles en base et, depuis le 02/12, les limiteurs de débit du Worker (`[[ratelimits]]`, `worker/rate-limit.ts`) compensent.
 - Netlify (crédits épuisables puis suspension) et Vercel Hobby (usage commercial ambigu) sont écartés.

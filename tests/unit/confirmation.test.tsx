@@ -11,6 +11,7 @@ const rpc = vi.fn()
 vi.mock('../../src/lib/api.ts', () => ({
   rpc: (...args: unknown[]) => rpc(...args),
   readPublic: (fn: string, options: unknown) => rpc(fn, {}, options),
+  apiPost: (path: string, body: unknown) => rpc(path, body),
 }))
 const renderPng = vi.fn(() => Promise.resolve(new Blob(['png'], { type: 'image/png' })))
 vi.mock('../../src/features/share/renderPng.ts', () => ({ renderPng: () => renderPng() }))
@@ -43,8 +44,8 @@ const fromSubmission = {
 
 const sharedCalls = () =>
   rpc.mock.calls
-    .filter((c) => c[0] === 'increment_share')
-    .map((c) => (c[1] as { p_channel: string }).p_channel)
+    .filter((c) => c[0] === '/api/share')
+    .map((c) => (c[1] as { channel: string }).channel)
 
 beforeEach(() => {
   rpc.mockImplementation((fn: string) =>

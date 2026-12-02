@@ -109,8 +109,7 @@ export function mockApi(): Plugin {
       const admin = new FakeSupabase()
       server.middlewares.use(MOCK_PREFIX, (req: IncomingMessage, res: ServerResponse, next) => {
         const url = new URL(req.url ?? '/', 'http://mock')
-        const publicRpc =
-          /^\/rest\/v1\/rpc\/(get_catalog|get_stats|get_public_playlist|increment_share)$/
+        const publicRpc = /^\/rest\/v1\/rpc\/(get_catalog|get_stats|get_public_playlist)$/
         if (publicRpc.test(url.pathname)) return next()
         void (async () => {
           const reply = admin.handle({
@@ -126,6 +125,11 @@ export function mockApi(): Plugin {
           res.setHeader('content-type', 'application/json')
           res.end(JSON.stringify(reply.body))
         })()
+      })
+      // Comptage des partages (Worker, POST /api/share) : accepté sans rien retenir.
+      server.middlewares.use('/api/share', (_req: IncomingMessage, res: ServerResponse) => {
+        res.statusCode = 204
+        res.end()
       })
       server.middlewares.use('/api/submit', (req: IncomingMessage, res: ServerResponse) => {
         void (async () => {
@@ -175,8 +179,6 @@ export function mockApi(): Plugin {
                 return reply(200, scenario.stats())
               case 'get_public_playlist':
                 return reply(200, playlistOf(String(args.p_code ?? '')))
-              case 'increment_share':
-                return reply(204, undefined)
               default:
                 return reply(404, { code: 'PGRST202', message: 'fonction inconnue (mock)' })
             }

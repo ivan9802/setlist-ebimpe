@@ -4,12 +4,14 @@ import { logRequest } from './log.ts'
 import { health } from './routes/health.ts'
 import { playlistOg } from './routes/playlist-og.ts'
 import { publicReadResponse, type PublicReadName } from './routes/public-read.ts'
+import { share } from './routes/share.ts'
 import { submit } from './routes/submit.ts'
 
-type Route = 'submit' | PublicReadName | 'unknown'
+type Route = 'submit' | 'share' | PublicReadName | 'unknown'
 
 function routeOf(pathname: string): Route {
   if (pathname === '/api/submit') return 'submit'
+  if (pathname === '/api/share') return 'share'
   if (pathname === '/api/catalog') return 'catalog'
   if (pathname === '/api/stats') return 'stats'
   return 'unknown'
@@ -84,6 +86,11 @@ export default {
             created,
           })
           return response
+        }
+        if (route === 'share') {
+          if (request.method !== 'POST') return methodNotAllowed('POST', requestId)
+          // Les partages réussis ne sont pas journalisés (volume) ; les refus et pannes, si.
+          return await share(request, env, requestId)
         }
         throw new AppError('not_found')
       } catch (error) {
