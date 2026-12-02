@@ -152,7 +152,7 @@ jobs:
         run: |
           supabase link --project-ref "$SUPABASE_PROJECT_REF"
           echo "État avant :"
-          supabase migration list
+          supabase migration list --remote
           echo "Migrations qui vont être appliquées :"
           supabase db push --remote --dry-run
           supabase db push --remote --yes
