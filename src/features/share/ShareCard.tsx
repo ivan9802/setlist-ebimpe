@@ -11,6 +11,13 @@ import { t } from '../../lib/messages.fr.ts'
 
 export const CARD_WIDTH = 1080
 export const CARD_HEIGHT = 1350
+/** Format story (statut WhatsApp, Instagram) : 9:16, la carte centrée. */
+export const STORY_HEIGHT = 1920
+/**
+ * Marge au-dessus et au-dessous de la carte dans la story (285 px) : c'est à peu près la place
+ * que prennent l'en-tête et la barre de réponse des stories, qui ne masquent donc rien.
+ */
+export const STORY_OFFSET = (STORY_HEIGHT - CARD_HEIGHT) / 2
 /** Au-delà, la feuille passe sur 2 colonnes. */
 export const ONE_COLUMN_MAX = 10
 
@@ -23,6 +30,8 @@ export type ShareCardProps = {
   guests: string[]
   /** Lien court sans « https:// », par exemple « hute.example/t/K7QM2XH9PA ». */
   link: string
+  /** Sans fond ni halo : le cadre de la story les porte, sans raccord visible. */
+  bare?: boolean
 }
 
 const MARGIN = 72
@@ -51,22 +60,23 @@ export function titleLineFontSize(title: string): number {
 const pad = (n: number) => String(n).padStart(2, '0')
 
 /** Halo de scène en haut à droite (maquette 09), à 22 % du rouge Signal au plus fort. */
-const HALO =
-  'radial-gradient(circle 760px at 960px 330px, rgb(255 77 61 / 0.22), rgb(255 77 61 / 0.08) 55%, transparent)'
+const halo = (top: number) =>
+  `radial-gradient(circle 760px at 960px ${330 + top}px, rgb(255 77 61 / 0.22), rgb(255 77 61 / 0.08) 55%, transparent)`
 
-export function ShareCard({ ref, nickname, tracks, guests, link }: ShareCardProps) {
-  // Jusqu'à 10 titres : maquette 09. De 11 à 20 : maquette 18 (titre sur une ligne, 2 colonnes,
-  // corps réduit, sans halo).
-  const twoColumns = tracks.length > ONE_COLUMN_MAX
+/** Jusqu'à 10 titres : maquette 09. De 11 à 20 : maquette 18 (2 colonnes, sans halo). */
+const hasHalo = (tracks: CardTrack[]) => tracks.length <= ONE_COLUMN_MAX
+
+export function ShareCard({ ref, nickname, tracks, guests, link, bare = false }: ShareCardProps) {
+  const twoColumns = !hasHalo(tracks)
   const titleLine = `${t.card.title} ${nickname}`
   return (
     <div
       ref={ref}
-      className="relative overflow-hidden bg-night font-sans text-paper"
+      className={cx('relative overflow-hidden font-sans text-paper', !bare && 'bg-night')}
       style={{
         width: CARD_WIDTH,
         height: CARD_HEIGHT,
-        ...(twoColumns ? {} : { backgroundImage: HALO }),
+        ...(twoColumns || bare ? {} : { backgroundImage: halo(0) }),
       }}
     >
       <p className="absolute top-[72px] left-[72px] text-[28px] leading-none font-semibold tracking-[0.08em] text-signal uppercase">
@@ -185,6 +195,24 @@ export function ShareCard({ ref, nickname, tracks, guests, link }: ShareCardProp
       >
         {t.independence}
       </p>
+    </div>
+  )
+}
+
+/** Story 1 080 × 1 920 : la carte telle quelle, centrée sur le même fond de scène. */
+export function StoryCard({ ref, ...card }: ShareCardProps) {
+  return (
+    <div
+      ref={ref}
+      className="relative bg-night"
+      style={{
+        width: CARD_WIDTH,
+        height: STORY_HEIGHT,
+        paddingTop: STORY_OFFSET,
+        ...(hasHalo(card.tracks) ? { backgroundImage: halo(STORY_OFFSET) } : {}),
+      }}
+    >
+      <ShareCard {...card} bare />
     </div>
   )
 }

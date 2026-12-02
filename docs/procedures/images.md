@@ -26,6 +26,30 @@ Pour beaucoup de pochettes à la fois : remplir la colonne `pochette_url` du CSV
 
 Règle acceptée par la base, l'import et l'écran admin (`shared/image-url.ts`) : un chemin `/images/…` en `.webp`, `.png`, `.jpg` ou `.jpeg`, sans `..`, ou une adresse `https://…`.
 
+## Rapatrier des pochettes hébergées ailleurs
+
+Cas du 02/12 : le catalogue de production pointait vers le Storage de la **préproduction**. La CSP de chaque environnement n'autorise que son propre projet Supabase : les images s'affichaient cassées. Pour les ramener dans le dépôt :
+
+1. **Production → SQL Editor** : la requête suivante renvoie un script de navigateur qui contient toutes les adresses `https://` du catalogue. Copier la cellule entière.
+   ```sql
+   select 'const urls = ' || json_agg(u order by u)::text || ';' || $js$
+   const save = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove() };
+   const ext = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' };
+   for (const [i, u] of urls.entries()) {
+     const blob = await (await fetch(u)).blob();
+     save(blob, `pochette-${String(i + 1).padStart(3, '0')}.${ext[blob.type] ?? 'bin'}`);
+     await new Promise((r) => setTimeout(r, 400));
+   }
+   save(new Blob([JSON.stringify(urls)], { type: 'application/json' }), 'pochettes.json');
+   console.log('Terminé :', urls.length, 'pochettes');
+   $js$ as script
+   from (select distinct cover_url as u from public.tracks where cover_url like 'https://%'
+         union select cover_url from public.projects where cover_url like 'https://%') s;
+   ```
+2. Ouvrir le site **de l'environnement qui héberge les images** (ici la préproduction, dont la CSP autorise son Storage), F12 → **Console**, coller, Entrée. Accepter les téléchargements multiples. On obtient `pochette-001…` et `pochettes.json`.
+3. Placer ces fichiers dans un dossier, puis `npm run images:import -- <dossier>` : les `.webp` (600 × 600, 100 Ko au plus) sont écrits dans `public/images/titres/` et le SQL dans `supabase/restauration/pochettes.sql`.
+4. PR, puis release. **Ensuite seulement**, exécuter `pochettes.sql` dans le SQL Editor de chaque environnement concerné.
+
 ## Retirer une image
 
 Vider le champ dans l'écran admin (effet immédiat), puis supprimer le fichier de `public/images/` par une PR. À faire le jour même si l'ayant droit le demande (procédure `retrait.md`, délai D-3).

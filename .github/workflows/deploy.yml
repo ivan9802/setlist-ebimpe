@@ -108,6 +108,8 @@ jobs:
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
       VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
       VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+      # Adresse définitive à faire indexer (sitemap.xml, retrait du noindex). Vide jusqu'à l'ouverture.
+      VITE_INDEX_SITE_URL: ${{ vars.VITE_INDEX_SITE_URL }}
       WRANGLER_SEND_METRICS: 'false'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
