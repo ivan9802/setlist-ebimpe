@@ -2,6 +2,9 @@
 // Objectif : convertir le visiteur. Seuls le pseudo, les titres ordonnés, les guests et la date
 // sont affichés (RG-PUB-01). Les guests sont présentés comme des souhaits (RG-GST-05).
 // L'aperçu WhatsApp et le « noindex » sont posés par le Worker sur le HTML de /t/:code.
+// Ouverte depuis l'appareil qui l'a déposée, la page rend à l'auteur toutes ses actions de
+// partage (image, story), qu'il a pu perdre en quittant la confirmation.
+import { useEffect, useMemo } from 'react'
 import { useParams } from 'react-router'
 import { IndependenceNote } from '../../components/layout/IndependenceNote.tsx'
 import { SetlistSheet } from '../../components/playlist/SetlistSheet.tsx'
@@ -12,6 +15,8 @@ import { Skeleton } from '../../components/ui/Skeleton.tsx'
 import { useToast } from '../../components/ui/Toast.tsx'
 import { useCampaign } from '../../features/catalog/useCatalog.ts'
 import { publicUrl } from '../../features/share/links.ts'
+import { forgetSetlist, isMySetlist } from '../../features/share/mySetlists.ts'
+import { SetlistShare } from '../../features/share/SetlistShare.tsx'
 import { isPublicCode, usePublicPlaylist } from '../../features/share/usePublicPlaylist.ts'
 import { useLinkShare } from '../../features/share/useLinkShare.ts'
 import { formatDate } from '../../lib/format.ts'
@@ -46,6 +51,7 @@ function PublicPlaylist({ code }: { code: string }) {
   const toast = useToast()
   const { data, error, reload } = usePublicPlaylist(code)
   const { campaign } = useCampaign()
+  const mine = useMemo(() => isMySetlist(code), [code])
   const nickname = data?.nickname ?? ''
   const share = useLinkShare({
     url: publicUrl(code),
@@ -53,6 +59,10 @@ function PublicPlaylist({ code }: { code: string }) {
     text: t.publicPlaylist.shareText(nickname, publicUrl(code)),
     notify: toast.show,
   })
+  // Retirée par la modération ou par son auteur : l'accueil ne la propose plus.
+  useEffect(() => {
+    if (data === null) forgetSetlist(code)
+  }, [data, code])
 
   if (data === null) return <UnavailableSetlist />
   if (data === undefined) {
@@ -107,6 +117,19 @@ function PublicPlaylist({ code }: { code: string }) {
           guests={guests}
           className="mx-auto mt-7 w-full max-w-[19rem] rotate-1 sm:max-w-sm"
         />
+
+        {mine && (
+          <section aria-labelledby="partage-auteur" className="mx-auto mt-12 max-w-md">
+            <h2 id="partage-auteur" className="text-center text-caption text-muted">
+              {t.publicPlaylist.mine}
+            </h2>
+            <SetlistShare
+              code={code}
+              setlist={{ nickname: data.nickname, tracks, guests }}
+              className="mt-4"
+            />
+          </section>
+        )}
 
         {guests.length > 0 && (
           <p className="mt-8 text-caption text-muted">
