@@ -18,6 +18,11 @@ on:
         description: Lectures par seconde
         default: '300'
         required: true
+      read_target:
+        description: Lectures envoyées (mix = trafic réel ; une seule pour isoler un goulot)
+        type: choice
+        options: [mix, get_catalog, get_stats, '/t/:code']
+        default: mix
 
 permissions:
   contents: read
@@ -40,6 +45,7 @@ jobs:
       DURATION: ${{ inputs.duration }}
       SUBMIT_RATE: ${{ inputs.submit_rate }}
       READ_RATE: ${{ inputs.read_rate }}
+      READ_TARGET: ${{ inputs.read_target }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Vérifier la configuration et la cible
@@ -76,7 +82,7 @@ jobs:
             const v = (m, k) => (s[m] && s[m][k] !== undefined ? s[m][k] : "—")
             const ms = (x) => (typeof x === "number" ? x.toFixed(0) + " ms" : x)
             const lines = [
-              "## Test de charge CA-NF-03 (préproduction)",
+              `## Test de charge CA-NF-03 (préproduction) : ${process.env.DURATION}, ${process.env.SUBMIT_RATE} soumissions/s, ${process.env.READ_RATE} lectures/s (${process.env.READ_TARGET || "mix"})`,
               "",
               "| Mesure | Valeur |",
               "|---|---|",
@@ -85,6 +91,18 @@ jobs:
               `| Soumissions refusées par la base | ${v("soumissions_refusees", "count") === "—" ? 0 : v("soumissions_refusees", "count")} |`,
               `| Itérations abandonnées (cadence non tenue) | ${v("dropped_iterations", "count") === "—" ? 0 : v("dropped_iterations", "count")} |`,
               `| Durée p95, toutes requêtes | ${ms(v("http_req_duration", "p(95)"))} |`,
+              "",
+              "### Par type de requête",
+              "",
+              "| Requête | Nombre | Par seconde | Médiane | p95 | Max |",
+              "|---|---|---|---|---|---|",
+              ...["submit_playlist", "get_catalog", "get_stats", "/t/:code"]
+                .filter((r) => s[`http_reqs{requete:${r}}`] && s[`http_reqs{requete:${r}}`].count > 0)
+                .map((r) => {
+                  const d = s[`http_req_duration{requete:${r}}`] || {}
+                  const n = s[`http_reqs{requete:${r}}`]
+                  return `| ${r} | ${n.count} | ${n.rate.toFixed(1)} | ${ms(d.med)} | ${ms(d["p(95)"])} | ${ms(d.max)} |`
+                }),
             ]
             require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n")
           '
