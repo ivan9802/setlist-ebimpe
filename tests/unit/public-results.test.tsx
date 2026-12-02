@@ -14,7 +14,10 @@ import {
 } from '../fixtures/stats.ts'
 
 const rpc = vi.fn()
-vi.mock('../../src/lib/api.ts', () => ({ rpc: (...args: unknown[]) => rpc(...args) }))
+vi.mock('../../src/lib/api.ts', () => ({
+  rpc: (...args: unknown[]) => rpc(...args),
+  readPublic: (fn: string, options: unknown) => rpc(fn, {}, options),
+}))
 const { PublicPlaylistPage } = await import('../../src/pages/public/PublicPlaylistPage.tsx')
 const { ResultsPage } = await import('../../src/pages/results/ResultsPage.tsx')
 

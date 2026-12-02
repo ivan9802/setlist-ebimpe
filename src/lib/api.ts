@@ -117,6 +117,35 @@ export function rpc<T>(
   )
 }
 
+/** Lectures servies par le Worker depuis sa mémoire (worker/routes/public-read.ts). */
+export const WORKER_READS = { get_catalog: '/api/catalog', get_stats: '/api/stats' } as const
+export type WorkerRead = keyof typeof WORKER_READS
+
+/** Assez pour le délai du Worker vers la base (5 s) ; au-delà, le secours prend le relais. */
+export const WORKER_READ_TIMEOUT_MS = 6_000
+
+/**
+ * Lecture publique par le Worker (copie en mémoire, protège la base), avec la lecture directe de
+ * PostgREST en secours : quota du Worker épuisé (offre gratuite), Worker en panne, ou build sans
+ * Worker (maquette), où /api/* renvoie la page de la SPA au lieu d'un objet JSON.
+ */
+export async function readPublic<T>(
+  fn: WorkerRead,
+  { signal, timeoutMs = WORKER_READ_TIMEOUT_MS }: RequestOptions = {},
+): Promise<Result<T>> {
+  const withSignal = signal ? { signal } : {}
+  const viaWorker = await request<T>(
+    WORKER_READS[fn],
+    { method: 'GET', headers: { accept: 'application/json' } },
+    { ...withSignal, timeoutMs },
+  )
+  if (viaWorker.ok && typeof viaWorker.value === 'object' && viaWorker.value !== null) {
+    return viaWorker
+  }
+  if (!viaWorker.ok && viaWorker.error.aborted) return viaWorker
+  return rpc<T>(fn, {}, withSignal)
+}
+
 /** Appel du Worker de la même origine (`/api/*`), avec un identifiant de corrélation. */
 export function apiPost<T>(
   path: `/api/${string}`,

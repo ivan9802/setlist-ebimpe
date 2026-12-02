@@ -3,10 +3,10 @@
 import { useEffect } from 'react'
 import type { Stats } from '../../../shared/api-types.ts'
 import { STATS_POLL_INTERVAL_MS } from '../../../shared/constants.ts'
-import { rpc } from '../../lib/api.ts'
+import { readPublic } from '../../lib/api.ts'
 import { useResource, type Fetcher } from '../../lib/useResource.ts'
 
-const fetchStats: Fetcher<Stats> = (signal) => rpc<Stats>('get_stats', {}, { signal })
+const fetchStats: Fetcher<Stats> = (signal) => readPublic<Stats>('get_stats', { signal })
 
 export function useStats() {
   return useResource('stats', fetchStats, { staleTime: STATS_POLL_INTERVAL_MS })

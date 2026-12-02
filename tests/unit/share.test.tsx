@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 
 const rpc = vi.fn(() => Promise.resolve({ ok: true, value: null }))
-vi.mock('../../src/lib/api.ts', () => ({ rpc: (...args: unknown[]) => rpc(...(args as [])) }))
+vi.mock('../../src/lib/api.ts', () => ({
+  rpc: (...args: unknown[]) => rpc(...(args as [])),
+  readPublic: (...args: unknown[]) => rpc(...(args as [])),
+}))
 
 const { ShareCard, nicknameFontSize } = await import('../../src/features/share/ShareCard.tsx')
 const { copyText, countShare, publicUrl, shortLink, whatsappHref } =

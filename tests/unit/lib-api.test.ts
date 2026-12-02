@@ -10,7 +10,7 @@ vi.mock('../../src/lib/env.ts', () => ({
   },
 }))
 
-const { rpc, apiPost, toApiError } = await import('../../src/lib/api.ts')
+const { rpc, apiPost, readPublic, toApiError } = await import('../../src/lib/api.ts')
 
 const json = (body: unknown, status = 200) =>
   new Response(body === undefined ? '' : JSON.stringify(body), { status })
@@ -93,6 +93,47 @@ describe('rpc (PostgREST, clé publishable)', () => {
     const res = await pending
     expect(res.ok).toBe(false)
     if (!res.ok) expect(res.error.aborted).toBe(true)
+  })
+})
+
+describe('readPublic (Worker, PostgREST en secours)', () => {
+  const urls = () => fetchMock.mock.calls.map(([url]) => url as string)
+
+  it('lit par le Worker en GET, sans appeler PostgREST', async () => {
+    fetchMock.mockResolvedValue(json({ computedAt: 'x' }))
+    const res = await readPublic('get_stats')
+    expect(res).toEqual({ ok: true, value: { computedAt: 'x' } })
+    expect(urls()).toEqual(['/api/stats'])
+    expect((fetchMock.mock.calls[0] as [string, RequestInit])[1].method).toBe('GET')
+  })
+
+  it.each([
+    ['quota du Worker épuisé (429)', () => new Response('quota', { status: 429 })],
+    ['Worker en panne (503)', () => json({ error: { code: 'unavailable' } }, 503)],
+    ['route absente (404)', () => new Response('', { status: 404 })],
+    ['page de la SPA au lieu de JSON (maquette)', () => new Response('<!doctype html>')],
+    ['réseau', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])('repasse par PostgREST : %s', async (_cas, workerReply) => {
+    fetchMock.mockImplementationOnce(workerReply).mockResolvedValueOnce(json({ tracks: [] }))
+    const res = await readPublic('get_catalog')
+    expect(res).toEqual({ ok: true, value: { tracks: [] } })
+    expect(urls()).toEqual(['/api/catalog', 'https://sb.test/rest/v1/rpc/get_catalog'])
+  })
+
+  it('ne relance rien quand l’appelant a annulé', async () => {
+    const controller = new AbortController()
+    fetchMock.mockImplementation(
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) =>
+          init.signal?.addEventListener('abort', () => reject(new DOMException('', 'AbortError'))),
+        ),
+    )
+    const pending = readPublic('get_stats', { signal: controller.signal })
+    controller.abort()
+    const res = await pending
+    expect(res.ok).toBe(false)
+    if (!res.ok) expect(res.error.aborted).toBe(true)
+    expect(urls()).toEqual(['/api/stats'])
   })
 })
 

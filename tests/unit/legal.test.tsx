@@ -5,7 +5,10 @@ import { resetResourceCache } from '../../src/lib/useResource.ts'
 import { makeCatalog } from '../fixtures/catalog.ts'
 
 const rpc = vi.fn(() => Promise.resolve({ ok: true, value: makeCatalog() }))
-vi.mock('../../src/lib/api.ts', () => ({ rpc: (...args: unknown[]) => rpc(...(args as [])) }))
+vi.mock('../../src/lib/api.ts', () => ({
+  rpc: (...args: unknown[]) => rpc(...(args as [])),
+  readPublic: (...args: unknown[]) => rpc(...(args as [])),
+}))
 const { LegalPage } = await import('../../src/pages/legal/LegalPage.tsx')
 const { NotFoundPage } = await import('../../src/pages/NotFoundPage.tsx')
 const { OfflineBanner } = await import('../../src/components/layout/OfflineBanner.tsx')
