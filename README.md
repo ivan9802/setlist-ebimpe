@@ -107,6 +107,7 @@ Configuration GitHub attendue (Settings → Environments → `production`) :
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Variable | Clé publiable `sb_publishable_…` de `hute-prod` |
 | `VITE_TURNSTILE_SITE_KEY` | Variable | Clé de site du widget Turnstile de production |
 | `VITE_SENTRY_DSN` | Variable | DSN Sentry du front (facultatif) |
+| `VITE_INDEX_SITE_URL` | Variable | Adresse https définitive du site, **à renseigner le jour de l'ouverture seulement** : elle publie `sitemap.xml`, le cite dans `robots.txt` et retire le `noindex` (`shared/seo.ts`). Vide, le site n'est pas indexable |
 
 Le job échoue si une valeur manque, ou si `SUPABASE_PROJECT_REF`, `VITE_SUPABASE_URL` et `SUPABASE_URL` (`wrangler.toml`) ne désignent pas le même projet. Les secrets du Worker `tracklist` se posent à part : `npx wrangler secret put SUPABASE_SECRET_KEY` et `npx wrangler secret put TURNSTILE_SECRET_KEY`, sans `--env`.
 
