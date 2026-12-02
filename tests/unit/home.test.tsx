@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import type { Catalog, Stats } from '../../shared/api-types.ts'
+import { rememberSetlist } from '../../src/features/share/mySetlists.ts'
 import { resetResourceCache } from '../../src/lib/useResource.ts'
 import { catalogClosed, catalogWithoutGuests, makeCatalog } from '../fixtures/catalog.ts'
-import { statsBelowThreshold, statsFull } from '../fixtures/stats.ts'
+import { FIXTURE_CODE, statsBelowThreshold, statsFull } from '../fixtures/stats.ts'
 
 const rpc = vi.fn()
 vi.mock('../../src/lib/api.ts', () => ({
@@ -39,6 +40,7 @@ afterEach(() => {
   resetResourceCache()
   rpc.mockReset()
   vi.unstubAllGlobals()
+  localStorage.clear()
 })
 
 describe('accueil, campagne ouverte (maquette 01)', () => {
@@ -164,5 +166,23 @@ describe('barre d’action collante (maquette 01b)', () => {
 
     act(() => notify([{ target: footer as Element, isIntersecting: true }]))
     await waitFor(() => expect(bar?.getAttribute('data-visible')).toBe('false'))
+  })
+})
+
+describe('accueil, set-list déjà déposée depuis cet appareil', () => {
+  it('propose de la revoir et de la partager, même campagne close', async () => {
+    rememberSetlist(FIXTURE_CODE)
+    serve({ catalog: catalogClosed() })
+    renderHome()
+    const link = await screen.findByRole('link', { name: 'Revoir et partager' })
+    expect(link.getAttribute('href')).toBe(`/merci/${FIXTURE_CODE}`)
+    expect(screen.getByRole('heading', { name: /^Déposée le / })).toBeTruthy()
+  })
+
+  it('reste discret pour qui n’a rien déposé', async () => {
+    serve()
+    renderHome()
+    await screen.findByText('EXEMPLE')
+    expect(screen.queryByRole('link', { name: 'Revoir et partager' })).toBeNull()
   })
 })

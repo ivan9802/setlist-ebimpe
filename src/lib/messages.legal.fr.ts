@@ -93,7 +93,7 @@ export const legal = {
           title: 'Cookies',
           body: [
             [
-              'Aucun cookie publicitaire ni de suivi. Ta set-list en cours est gardée sur ton appareil uniquement.',
+              'Aucun cookie publicitaire ni de suivi. Ta set-list en cours, et le code de celles que tu as déposées (pour les retrouver), sont gardés sur ton appareil uniquement.',
             ],
           ],
         },

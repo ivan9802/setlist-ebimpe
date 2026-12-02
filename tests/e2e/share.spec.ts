@@ -46,6 +46,31 @@ test.describe('confirmation et partage (maquette 06, UC-07)', () => {
     expect(png.readUInt32BE(20)).toBe(1350)
   })
 
+  test('la story téléchargée est un PNG de 1 080 × 1 920 (statut, story)', async ({ page }) => {
+    await deposit(page)
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: "Télécharger l'image au format story" }).click(),
+    ])
+    expect(download.suggestedFilename()).toBe(`ma-set-list-${FIXTURE_CODE}-story.png`)
+    const png = await readFile(await download.path())
+    expect(png.readUInt32BE(16)).toBe(1080)
+    expect(png.readUInt32BE(20)).toBe(1920)
+  })
+
+  test('l’auteur retrouve sa set-list depuis l’accueil, puis ses actions sur /t/:code', async ({
+    page,
+  }) => {
+    await deposit(page)
+    await page.goto('/')
+    await page.getByRole('link', { name: 'Revoir et partager' }).click()
+    await expect(page).toHaveURL(new RegExp(`/merci/${FIXTURE_CODE}$`))
+    await page.goto(`/t/${FIXTURE_CODE}`)
+    await expect(
+      page.getByRole('button', { name: "Télécharger l'image au format story" }),
+    ).toBeVisible()
+  })
+
   test('WhatsApp et le lien sont comptés par canal (RG-PAR-02, RG-PAR-03)', async ({
     page,
     context,

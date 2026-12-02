@@ -15,6 +15,7 @@ import { Skeleton } from '../../components/ui/Skeleton.tsx'
 import { useToast } from '../../components/ui/Toast.tsx'
 import { activeIdsOf, useCatalog } from '../../features/catalog/useCatalog.ts'
 import { useDraft, useMarkDraftStarted } from '../../features/draft/useDraft.ts'
+import { rememberSetlist } from '../../features/share/mySetlists.ts'
 import type { DraftContent } from '../../features/submit/submit.ts'
 import { createVerifier, loadTurnstile, type Verifier } from '../../features/submit/turnstile.ts'
 import { useSubmit } from '../../features/submit/useSubmit.ts'
@@ -93,6 +94,8 @@ export function RecapStep() {
         },
       }
       store.reset()
+      // Le fan la retrouve depuis l'accueil, même s'il quitte la confirmation sans rien copier.
+      rememberSetlist(code)
       navigate(`/merci/${code}`, { replace: true, state })
     },
     [store, navigate],

@@ -131,12 +131,39 @@ describe('confirmation après un dépôt (maquette 06)', () => {
     await vi.advanceTimersByTimeAsync(1300)
     vi.useRealTimers()
     await waitFor(() => expect(renderPng).toHaveBeenCalledTimes(1))
-    fireEvent.click(screen.getByRole('button', { name: 'Partager' }))
+    // Téléphone qui sait partager une image : « Partager l'image » remplace « Partager ».
+    expect(screen.queryByRole('button', { name: 'Partager' })).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: "Partager l'image" }))
     await waitFor(() => expect(share).toHaveBeenCalled())
     const data = (share.mock.calls[0] as unknown as [ShareData])[0]
     expect(data.files?.[0]?.name).toBe(`ma-set-list-${FIXTURE_CODE}.png`)
     expect(data.text).toContain(`/t/${FIXTURE_CODE}`)
     expect(sharedCalls()).toEqual(['native'])
+  })
+
+  it('propose « Partager » (lien) quand le navigateur ne sait pas partager un fichier', async () => {
+    const share = vi.fn(() => Promise.resolve())
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true })
+    renderAt(fromSubmission)
+    await screen.findByText('La set-list de ULTRA_225')
+    expect(screen.queryByRole('button', { name: "Partager l'image" })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Partager' }))
+    await waitFor(() => expect(share).toHaveBeenCalled())
+    expect((share.mock.calls[0] as unknown as [ShareData])[0].url).toContain(`/t/${FIXTURE_CODE}`)
+  })
+
+  it('télécharge l’image au format story (9:16)', async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    URL.createObjectURL = vi.fn(() => 'blob:story')
+    URL.revokeObjectURL = vi.fn()
+    renderAt(fromSubmission)
+    await screen.findByText('La set-list de ULTRA_225')
+    fireEvent.click(screen.getByRole('button', { name: "Télécharger l'image au format story" }))
+    await waitFor(() => expect(click).toHaveBeenCalled())
+    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe(
+      `ma-set-list-${FIXTURE_CODE}-story.png`,
+    )
+    expect(sharedCalls()).toEqual(['download'])
   })
 
   it('« Recommencer une set-list » ouvre un brouillon vide avec une nouvelle clé', async () => {

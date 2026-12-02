@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import type { Stats } from '../../shared/api-types.ts'
 import { ToastProvider } from '../../src/components/ui/Toast.tsx'
+import { readMySetlists, rememberSetlist } from '../../src/features/share/mySetlists.ts'
 import { resetResourceCache } from '../../src/lib/useResource.ts'
 import { catalogClosed, makeCatalog } from '../fixtures/catalog.ts'
 import {
@@ -72,6 +73,7 @@ afterEach(() => {
   rpc.mockReset()
   vi.useRealTimers()
   Reflect.deleteProperty(navigator, 'share')
+  localStorage.clear()
 })
 
 describe('set-list partagée /t/:code (maquette 07, UC-10)', () => {
@@ -109,6 +111,33 @@ describe('set-list partagée /t/:code (maquette 07, UC-10)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Partager' }))
     await waitFor(() => expect(share).toHaveBeenCalled())
     expect(shared()).toEqual(['native'])
+  })
+
+  it('ouverte par son auteur, rend l’image, la story et WhatsApp', async () => {
+    rememberSetlist(FIXTURE_CODE)
+    renderAt(`/t/${FIXTURE_CODE}`)
+    expect(
+      await screen.findByRole('heading', {
+        name: "C'est ta set-list : partage-la ou télécharge son image.",
+      }),
+    ).toBeTruthy()
+    expect(screen.getByRole('button', { name: "Télécharger l'image de ma set-list" })).toBeTruthy()
+    expect(screen.getByRole('button', { name: "Télécharger l'image au format story" })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Partager sur WhatsApp' })).toBeTruthy()
+  })
+
+  it('pour un visiteur, pas d’actions d’auteur', async () => {
+    renderAt(`/t/${FIXTURE_CODE}`)
+    await screen.findByRole('button', { name: 'Partager' })
+    expect(screen.queryByRole('button', { name: "Télécharger l'image de ma set-list" })).toBeNull()
+  })
+
+  it('oublie une set-list de l’auteur devenue indisponible', async () => {
+    rememberSetlist(FIXTURE_CODE)
+    answer({ playlist: null })
+    renderAt(`/t/${FIXTURE_CODE}`)
+    await screen.findByRole('heading', { name: "Cette set-list n'est plus disponible." })
+    expect(readMySetlists()).toEqual([])
   })
 
   it('set-list exclue ou inconnue : plus disponible (07b, RG-PUB-02)', async () => {
