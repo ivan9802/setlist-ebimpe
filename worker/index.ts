@@ -3,7 +3,25 @@ import { AppError, toResponse } from './errors.ts'
 import { logRequest } from './log.ts'
 import { health } from './routes/health.ts'
 import { playlistOg } from './routes/playlist-og.ts'
+import { publicReadResponse, type PublicReadName } from './routes/public-read.ts'
 import { submit } from './routes/submit.ts'
+
+type Route = 'submit' | PublicReadName | 'unknown'
+
+function routeOf(pathname: string): Route {
+  if (pathname === '/api/submit') return 'submit'
+  if (pathname === '/api/catalog') return 'catalog'
+  if (pathname === '/api/stats') return 'stats'
+  return 'unknown'
+}
+
+function methodNotAllowed(allow: string, requestId: string): Response {
+  const response = toResponse(new AppError('not_found'), requestId, {
+    allow,
+    'x-request-id': requestId,
+  })
+  return new Response(response.body, { status: 405, headers: response.headers })
+}
 
 /** Identifiant de corrélation : celui de Cloudflare (cf-ray) en production, sinon un UUID. */
 function requestIdOf(request: Request): string {
@@ -35,16 +53,27 @@ export default {
     if (pathname.startsWith('/api/')) {
       const started = Date.now()
       const requestId = requestIdOf(request)
-      const route = pathname === '/api/submit' ? 'submit' : 'unknown'
+      const route = routeOf(pathname)
       try {
-        if (route === 'submit') {
-          if (request.method !== 'POST') {
-            const response = toResponse(new AppError('not_found'), requestId, {
-              allow: 'POST',
-              'x-request-id': requestId,
+        if (route === 'catalog' || route === 'stats') {
+          if (request.method !== 'GET') return methodNotAllowed('GET', requestId)
+          const { response, cache } = await publicReadResponse(route, env, requestId)
+          // Les lectures servies depuis la mémoire ne sont pas journalisées : à plusieurs centaines
+          // par seconde, elles épuiseraient le quota de Workers Logs sans rien apprendre.
+          if (cache !== 'hit') {
+            logRequest({
+              requestId,
+              method: request.method,
+              route,
+              status: response.status,
+              durationMs: Date.now() - started,
+              cache,
             })
-            return new Response(response.body, { status: 405, headers: response.headers })
           }
+          return response
+        }
+        if (route === 'submit') {
+          if (request.method !== 'POST') return methodNotAllowed('POST', requestId)
           const { response, created } = await submit(request, env, requestId)
           logRequest({
             requestId,

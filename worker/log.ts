@@ -13,6 +13,8 @@ export type LogEntry = {
   created?: boolean
   /** Cause technique (jamais une donnée du fan) : « siteverify_timeout », « db_status_500 »… */
   cause?: string
+  /** Pour une lecture publique : relue en base (miss) ou copie précédente servie (stale). */
+  cache?: 'miss' | 'stale'
 }
 
 export function logRequest(entry: LogEntry): void {

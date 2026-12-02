@@ -4,6 +4,13 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Modifié (performance : catalogue et classements servis par le Worker)
+
+- Nouvelles routes `GET /api/catalog` et `GET /api/stats` (`worker/routes/public-read.ts`) : le Worker garde en mémoire la dernière lecture de `get_catalog` (60 s) et de `get_stats` (30 s), ne relit la base qu'une fois à la fois par instance, sert la copie précédente pendant la relecture, et jusqu'à 15 min si la base est injoignable. En-tête `x-cache` (`hit`, `miss`, `stale`) ; seules les relectures et les erreurs sont journalisées. Les tests de charge des 01 et 02/12 montraient la base saturée vers 15 à 50 requêtes/s quand le navigateur appelait PostgREST directement.
+- Mémoire plutôt que l'API Cache de Cloudflare : le site est servi sur `*.workers.dev`, où `caches.default` n'a aucun effet. Conséquence : le cache de 60 s de `/t/:code` ne joue pas non plus en production.
+- Le front lit par ces routes (`readPublic`, `src/lib/api.ts`) et garde PostgREST en secours si le Worker ne répond pas : quota de l'offre gratuite épuisé (100 000 requêtes/jour), panne, ou build sans Worker. `isOpen` peut retarder d'une minute sur l'heure d'ouverture ou de fermeture ; `submit_playlist` reste seule juge.
+- Test de charge : les lectures visent `/api/catalog` et `/api/stats`, et le résumé compte les « lectures relues en base ». Procédure : quota du Worker partagé avec la production, 10 min à 300 lectures/s impossible sur l'offre gratuite.
+
 ### Corrigé (dépendances : faille ws)
 
 - `ws` forcé en 8.23.1 (`overrides`) : l'avis GHSA-37g9-w4hg-h9qr (02/12) classe « high » `ws` 8.21.0, verrouillé par `miniflare` (simulateur local de `wrangler`), ce qui faisait échouer l'audit de la CI. `npm audit fix` ne proposait qu'un retour à `wrangler` 3. Version mineure compatible, utilisée seulement en local et en CI ; `wrangler dev` vérifié par les tests de bout en bout.

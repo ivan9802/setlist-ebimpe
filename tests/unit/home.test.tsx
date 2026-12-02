@@ -7,7 +7,10 @@ import { catalogClosed, catalogWithoutGuests, makeCatalog } from '../fixtures/ca
 import { statsBelowThreshold, statsFull } from '../fixtures/stats.ts'
 
 const rpc = vi.fn()
-vi.mock('../../src/lib/api.ts', () => ({ rpc: (...args: unknown[]) => rpc(...args) }))
+vi.mock('../../src/lib/api.ts', () => ({
+  rpc: (...args: unknown[]) => rpc(...args),
+  readPublic: (fn: string, options: unknown) => rpc(fn, {}, options),
+}))
 const { HomePage } = await import('../../src/pages/home/HomePage.tsx')
 
 type Answers = { catalog?: Catalog | null; stats?: Stats | null }

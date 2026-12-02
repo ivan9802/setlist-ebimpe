@@ -8,7 +8,10 @@ import { makeCatalog } from '../fixtures/catalog.ts'
 import { FIXTURE_CODE, publicPlaylist } from '../fixtures/stats.ts'
 
 const rpc = vi.fn()
-vi.mock('../../src/lib/api.ts', () => ({ rpc: (...args: unknown[]) => rpc(...args) }))
+vi.mock('../../src/lib/api.ts', () => ({
+  rpc: (...args: unknown[]) => rpc(...args),
+  readPublic: (fn: string, options: unknown) => rpc(fn, {}, options),
+}))
 const renderPng = vi.fn(() => Promise.resolve(new Blob(['png'], { type: 'image/png' })))
 vi.mock('../../src/features/share/renderPng.ts', () => ({ renderPng: () => renderPng() }))
 const { ConfirmationPage } = await import('../../src/pages/confirmation/ConfirmationPage.tsx')
