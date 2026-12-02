@@ -39,6 +39,24 @@ Le résumé s'affiche sur la page du job (« Summary ») et le détail est dans 
 
 Noter le résultat dans Notion (tâche du test de charge) et dans `docs/recette/revue-securite.md` si un seuil est revu.
 
+## Trouver le goulot
+
+Le résumé donne, sous le tableau des seuils, la **médiane, le p95 et le maximum par type de requête** (`submit_playlist`, `get_catalog`, `get_stats`, `/t/:code`). La requête dont le p95 décroche est le goulot.
+
+Pour l'isoler, relancer avec :
+
+- `submit_rate` = `0` : lectures seules ;
+- `read_rate` = `0` : soumissions seules ;
+- `read_target` = `get_catalog`, `get_stats` ou `/t/:code` : toutes les lectures sur une seule requête.
+
+Commencer bas (par exemple 50 lectures/s, `1m`) et monter par paliers : le débit au-delà duquel le p95 décroche est la capacité réelle de la préproduction.
+
+## Résultats
+
+| Date | Réglages | Résultat |
+|---|---|---|
+| 01/12/2026 (Ivan) | 1 min, 20 soumissions/s, 300 lectures/s, trafic réel | **Échec des seuils de latence.** 0 erreur serveur, 0 soumission refusée, 100 % de réponses correctes, mais **environ 52 requêtes/s traitées** sur 320 demandées (15 127 itérations abandonnées) et p95 d'environ 40 s (lectures 40,5 s, soumissions 42,0 s). La préproduction, sur l'offre gratuite de Supabase, sature bien en dessous de l'objectif. Mesure par type de requête ajoutée ensuite pour désigner le goulot. |
+
 ## Nettoyer (obligatoire après chaque test)
 
 Dans l'éditeur SQL de **hute-staging** (`cbuqrkrrgmjwaclowjky`) :
