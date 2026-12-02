@@ -8,7 +8,8 @@
 //
 //   node scripts/import-covers.ts <dossier> [--folder titres]
 //
-// Sortie : un .webp de 600 × 600 et de 100 Ko au plus par adresse, dans public/images/<folder>/,
+// Sortie : un .webp de 600 × 600 et de 100 Ko au plus par adresse, dans public/images/<sous-dossier
+// d'origine : projets, titres ou guests ; sinon --folder>/,
 // et supabase/restauration/pochettes.sql (mise à jour par adresse, tracks et projects).
 // Seulement avec l'accord de l'ayant droit pour chaque visuel (cadrage D-3, RG-PAR-04).
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
@@ -57,8 +58,12 @@ async function toWebp(input: Buffer): Promise<Buffer> {
   throw new Error('impossible de descendre sous 100 Ko')
 }
 
-const outDir = join('public', 'images', folder)
-await mkdir(outDir, { recursive: true })
+// Le sous-dossier d'origine (projets/, titres/, guests/) est conservé s'il est reconnu.
+function folderOf(url: string): string {
+  const parts = new URL(url).pathname.split('/')
+  const parent = parts[parts.length - 2] ?? ''
+  return ['projets', 'titres', 'guests'].includes(parent) ? parent : folder
+}
 const pathByUrl = new Map<string, string>()
 const used = new Set<string>()
 let failures = 0
@@ -71,14 +76,17 @@ for (const [i, url] of (urls as string[]).entries()) {
     console.error(`✗ ${prefix}* manquant (${url})`)
     continue
   }
+  const sub = folderOf(url)
   let name = slug(url)
-  for (let n = 2; used.has(name); n++) name = `${slug(url)}-${n}`
-  used.add(name)
+  for (let n = 2; used.has(`${sub}/${name}`); n++) name = `${slug(url)}-${n}`
+  used.add(`${sub}/${name}`)
   try {
     const webp = await toWebp(await readFile(join(dir, file)))
+    const outDir = join('public', 'images', sub)
+    await mkdir(outDir, { recursive: true })
     await writeFile(join(outDir, `${name}.webp`), webp)
-    pathByUrl.set(url, `/images/${folder}/${name}.webp`)
-    console.log(`✓ ${file} → ${folder}/${name}.webp (${Math.round(webp.length / 1024)} Ko)`)
+    pathByUrl.set(url, `/images/${sub}/${name}.webp`)
+    console.log(`✓ ${file} → ${sub}/${name}.webp (${Math.round(webp.length / 1024)} Ko)`)
   } catch (error) {
     failures += 1
     console.error(`✗ ${file} : ${(error as Error).message}`)
