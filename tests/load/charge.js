@@ -23,32 +23,38 @@ const SITE_URL = (__ENV.SITE_URL || '').replace(/\/$/, '')
 const DURATION = __ENV.DURATION || '10m'
 const SUBMIT_RATE = Number(__ENV.SUBMIT_RATE || 20)
 const READ_RATE = Number(__ENV.READ_RATE || 300)
+// Diagnostic : « mix » (trafic réel) ou une seule lecture pour isoler un goulot.
+const READ_TARGET = __ENV.READ_TARGET || 'mix'
+const REQUESTS = ['submit_playlist', 'get_catalog', 'get_stats', '/t/:code']
 
 const serverErrors = new Counter('erreurs_serveur')
 const refused = new Counter('soumissions_refusees')
 
 export const options = {
   discardResponseBodies: false,
-  scenarios: {
-    soumissions: {
-      executor: 'constant-arrival-rate',
-      exec: 'submit',
-      rate: SUBMIT_RATE,
-      timeUnit: '1s',
-      duration: DURATION,
-      preAllocatedVUs: 40,
-      maxVUs: 200,
-    },
-    lectures: {
-      executor: 'constant-arrival-rate',
-      exec: 'read',
-      rate: READ_RATE,
-      timeUnit: '1s',
-      duration: DURATION,
-      preAllocatedVUs: 150,
-      maxVUs: 600,
-    },
-  },
+  // Un scénario à 0 par seconde est retiré : on peut mesurer les soumissions ou les lectures seules.
+  scenarios: Object.fromEntries(
+    Object.entries({
+      soumissions: {
+        executor: 'constant-arrival-rate',
+        exec: 'submit',
+        rate: SUBMIT_RATE,
+        timeUnit: '1s',
+        duration: DURATION,
+        preAllocatedVUs: 40,
+        maxVUs: 200,
+      },
+      lectures: {
+        executor: 'constant-arrival-rate',
+        exec: 'read',
+        rate: READ_RATE,
+        timeUnit: '1s',
+        duration: DURATION,
+        preAllocatedVUs: 150,
+        maxVUs: 600,
+      },
+    }).filter(([, scenario]) => scenario.rate > 0),
+  ),
   thresholds: {
     // CA-NF-03 : 0 % d'erreur serveur. Une soumission refusée par la base (pseudo, campagne) compte
     // à part : le test la rend visible mais ne la confond pas avec une panne.
@@ -61,6 +67,14 @@ export const options = {
     'http_req_duration{scenario:lectures}': ['p(95)<800'],
     // Les cadences demandées ont été tenues (aucune itération abandonnée faute de VU).
     dropped_iterations: ['count==0'],
+    // Mesure par type de requête (seuils toujours tenus, présents pour figurer dans le résumé) :
+    // c'est ce qui désigne le goulot quand la latence globale dérape.
+    ...Object.fromEntries(
+      REQUESTS.flatMap((r) => [
+        [`http_req_duration{requete:${r}}`, ['max>=0']],
+        [`http_reqs{requete:${r}}`, ['count>=0']],
+      ]),
+    ),
   },
 }
 
@@ -140,7 +154,14 @@ export function submit(data) {
 }
 
 export function read() {
-  const roll = Math.random()
+  const roll =
+    READ_TARGET === 'get_catalog'
+      ? 0
+      : READ_TARGET === 'get_stats'
+        ? 0.5
+        : READ_TARGET === '/t/:code'
+          ? 0.95
+          : Math.random()
   let res
   let requete
   if (roll < 0.45) {

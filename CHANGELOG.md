@@ -4,6 +4,15 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Corrigé (dépendances : faille ws)
+
+- `ws` forcé en 8.23.1 (`overrides`) : l'avis GHSA-37g9-w4hg-h9qr (02/12) classe « high » `ws` 8.21.0, verrouillé par `miniflare` (simulateur local de `wrangler`), ce qui faisait échouer l'audit de la CI. `npm audit fix` ne proposait qu'un retour à `wrangler` 3. Version mineure compatible, utilisée seulement en local et en CI ; `wrangler dev` vérifié par les tests de bout en bout.
+
+### Modifié (exploitation : test de charge, diagnostic)
+
+- `tests/load/charge.js` et `load-test.yml` : médiane, p95 et maximum **par type de requête** dans le résumé (`submit_playlist`, `get_catalog`, `get_stats`, `/t/:code`), et réglages de diagnostic : un scénario à 0 par seconde est retiré (lectures ou soumissions seules), `read_target` envoie toutes les lectures sur une seule requête.
+- `docs/procedures/test-de-charge.md` : section « Trouver le goulot » et résultat du 01/12 (0 erreur, mais environ 52 requêtes/s traitées sur 320 et p95 d'environ 40 s : la préproduction sature bien en dessous de l'objectif).
+
 ### Ajouté (exploitation : sauvegarde et restauration, T-05)
 
 - Workflow `backup.yml` : toutes les 6 heures (et à la demande, production ou préproduction), données du schéma `public` extraites par `supabase db dump`, chiffrées avec la clé publique GPG du porteur (`docs/securite/cle-sauvegarde.asc`), gardées 30 jours en artefact avec le comptage des lignes par table. Refuse de tourner sans clé publique ou si le projet ne correspond pas à `wrangler.toml`. Environnement GitHub `sauvegarde` sans approbation pour la production.
