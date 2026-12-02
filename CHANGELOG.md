@@ -4,6 +4,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Corrigé (dépendances : faille ws)
+
+- `ws` forcé en 8.23.1 (`overrides`) : l'avis GHSA-37g9-w4hg-h9qr (02/12) classe « high » `ws` 8.21.0, verrouillé par `miniflare` (simulateur local de `wrangler`), ce qui faisait échouer l'audit de la CI. `npm audit fix` ne proposait qu'un retour à `wrangler` 3. Version mineure compatible, utilisée seulement en local et en CI ; `wrangler dev` vérifié par les tests de bout en bout.
+
 ### Modifié (exploitation : test de charge, diagnostic)
 
 - `tests/load/charge.js` et `load-test.yml` : médiane, p95 et maximum **par type de requête** dans le résumé (`submit_playlist`, `get_catalog`, `get_stats`, `/t/:code`), et réglages de diagnostic : un scénario à 0 par seconde est retiré (lectures ou soumissions seules), `read_target` envoie toutes les lectures sur une seule requête.
