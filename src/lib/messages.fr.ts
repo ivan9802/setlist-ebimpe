@@ -16,6 +16,7 @@ const ERRORS: Record<ErrorCode, string> = {
   inactive_items: 'Certains choix ne sont plus disponibles. Retire-les puis valide à nouveau.',
   notice_outdated: 'Les conditions ont été mises à jour. Relis-les avant de valider.',
   payload_too_large: TECHNICAL,
+  rate_limited: "Trop d'envois depuis ta connexion. Attends une minute, tes choix sont gardés.",
   forbidden_origin: TECHNICAL,
   not_found: "Cette set-list n'est plus disponible.",
   unavailable: 'Le service est momentanément saturé. Tes choix sont gardés, réessaie.',

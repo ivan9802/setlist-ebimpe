@@ -11,7 +11,7 @@ import { makeCatalog } from '../fixtures/catalog.ts'
 import { FIXTURE_CODE, publicPlaylist, statsFull } from '../fixtures/stats.ts'
 import { FAKE_TURNSTILE_SCRIPT } from '../fixtures/turnstile.ts'
 
-type Rpc = 'get_catalog' | 'get_stats' | 'get_public_playlist' | 'increment_share'
+type Rpc = 'get_catalog' | 'get_stats' | 'get_public_playlist'
 type Answers = Partial<Record<Rpc, unknown>>
 
 export async function mockApi(page: Page, overrides: Answers = {}): Promise<void> {
@@ -22,7 +22,6 @@ export async function mockApi(page: Page, overrides: Answers = {}): Promise<void
   }
   await page.route('**/__mock__/rest/v1/rpc/*', async (route) => {
     const fn = new URL(route.request().url()).pathname.split('/').pop() as Rpc
-    if (fn === 'increment_share') return route.fulfill({ status: 204 })
     if (fn === 'get_public_playlist' && !('get_public_playlist' in overrides)) {
       const code = (route.request().postDataJSON() as { p_code?: string } | null)?.p_code
       return route.fulfill({ json: code === FIXTURE_CODE ? publicPlaylist() : null })
@@ -31,6 +30,8 @@ export async function mockApi(page: Page, overrides: Answers = {}): Promise<void
     if (answer instanceof Error) return route.fulfill({ status: 503, body: '' })
     return route.fulfill({ json: answer ?? null })
   })
+  // Comptage des partages par le Worker.
+  await page.route('**/api/share', (route) => route.fulfill({ status: 204 }))
   // Lectures servies par le Worker (/api/catalog, /api/stats) : mêmes réponses. Une panne y répond
   // 503, puis le secours PostgREST ci-dessus répond 503 aussi.
   await page.route(/\/api\/(catalog|stats)$/, async (route) => {
@@ -114,7 +115,7 @@ export async function mockAdmin(page: Page, fake = new FakeSupabase()): Promise<
     const request = route.request()
     const url = new URL(request.url())
     const path = url.pathname.replace(/^\/__mock__/, '')
-    if (/^\/rest\/v1\/rpc\/(get_catalog|get_stats|get_public_playlist|increment_share)$/.test(path))
+    if (/^\/rest\/v1\/rpc\/(get_catalog|get_stats|get_public_playlist)$/.test(path))
       return route.fallback()
     const raw = request.postData()
     const reply = fake.handle({

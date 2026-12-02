@@ -25,8 +25,8 @@ select is(
 select set_eq(
   $$ select p.proname::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute') $$,
-  array['get_catalog', 'get_stats', 'get_public_playlist', 'increment_share'],
-  'anon n''exécute que get_catalog, get_stats, get_public_playlist et increment_share'
+  array['get_catalog', 'get_stats', 'get_public_playlist'],
+  'anon n''exécute que get_catalog, get_stats et get_public_playlist'
 );
 
 select ok(
@@ -93,7 +93,8 @@ select throws_ok($$ select public.admin_refresh_stats_full() $$, '42501', null, 
 select lives_ok($$ select public.get_catalog() $$, 'anon : get_catalog autorisée');
 select lives_ok($$ select public.get_stats() $$, 'anon : get_stats autorisée');
 select lives_ok($$ select public.get_public_playlist('ABCDEFGH12') $$, 'anon : get_public_playlist autorisée');
-select lives_ok($$ select public.increment_share('whatsapp') $$, 'anon : increment_share autorisée');
+select throws_ok($$ select public.increment_share('whatsapp') $$, '42501', null,
+  'anon : increment_share refusée (comptage par le Worker, POST /api/share)');
 reset role;
 
 -- ---------------------------------------------------------------------------------------------

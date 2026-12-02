@@ -4,6 +4,10 @@ export interface Env {
   APP_VERSION: string
   SUPABASE_URL: string
   ALLOWED_ORIGINS: string
+  // Limiteurs de débit par adresse IP ([[ratelimits]] dans wrangler.toml). Absents en local et
+  // dans les tests : la requête passe alors sans limite.
+  SUBMIT_LIMITER?: RateLimit
+  SHARE_LIMITER?: RateLimit
   // Secrets, jamais exposés au navigateur ni journalisés :
   SUPABASE_SECRET_KEY?: string
   TURNSTILE_SECRET_KEY?: string

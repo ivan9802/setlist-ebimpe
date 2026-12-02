@@ -17,12 +17,12 @@ async function deposit(page: Page) {
   await expect(page.getByRole('figure', { name: 'La set-list de ULTRA_225' })).toBeVisible()
 }
 
-/** Canaux comptés par increment_share, dans l'ordre des appuis. */
+/** Canaux comptés par le Worker (POST /api/share), dans l'ordre des appuis. */
 function sharedChannels(page: Page): string[] {
   const channels: string[] = []
   page.on('request', (request) => {
-    if (request.url().endsWith('/rpc/increment_share')) {
-      channels.push((request.postDataJSON() as { p_channel: string }).p_channel)
+    if (request.url().endsWith('/api/share')) {
+      channels.push((request.postDataJSON() as { channel: string }).channel)
     }
   })
   return channels
