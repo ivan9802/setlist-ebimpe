@@ -4,6 +4,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (sélection des titres)
+
+- **Recherche** dans le titre, le featuring et le nom de l'album (« epsilon » trouve « Lagune feat. Artiste Test Epsilon », « ep imaginaire » tout l'EP), toujours sans accents ni casse.
+- **« Les plus choisis »** : pastille de filtre qui liste les titres du classement public (`get_stats`), dans l'ordre, chacun avec la pochette de son projet ; affichée dès que le classement l'est (10 set-lists), retenue dans l'adresse (`?populaires=1`), ignorée sans classement.
+- **« Aller à »** : liste déroulante native des albums sur la liste complète (sans recherche ni filtre) ; elle amène l'album en haut de l'écran et y place le focus, sans animation si le fan les a réduites.
+
 ### Ajouté (référencement, prêt pour l'ouverture)
 
 - `shared/seo.ts` : `robots.txt` et `sitemap.xml` générés au build depuis une seule variable, `VITE_INDEX_SITE_URL` (sprint 3.3, recette §7).
