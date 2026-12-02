@@ -6,6 +6,7 @@ import { DRAFT_KEY } from '../../src/features/draft/persistence.ts'
 import { draftStore } from '../../src/features/draft/store.ts'
 import { resetResourceCache } from '../../src/lib/useResource.ts'
 import { makeCatalog } from '../fixtures/catalog.ts'
+import { statsBelowThreshold, statsFull } from '../fixtures/stats.ts'
 
 const rpc = vi.fn()
 vi.mock('../../src/lib/api.ts', () => ({
@@ -198,5 +199,67 @@ describe('tiroir « Ma set-list » (maquette 03)', () => {
         within(dialog).getByRole('button', { name: 'Retirer Gaffer au sol' }),
       ),
     )
+  })
+})
+
+describe('aides au choix', () => {
+  const serveWithStats = (stats: unknown) =>
+    rpc.mockImplementation((fn: string) =>
+      Promise.resolve({ ok: true, value: fn === 'get_stats' ? stats : makeCatalog() }),
+    )
+
+  it('« Les plus choisis » liste le classement dans l’ordre, et l’adresse le retient', async () => {
+    serveWithStats(statsFull())
+    renderStep()
+    fireEvent.click(await screen.findByRole('button', { name: 'Les plus choisis' }))
+    expect(screen.getByTestId('lieu').textContent).toBe('/composer/morceaux?populaires=1')
+    const groups = screen
+      .getAllByRole('heading', { level: 2 })
+      .map((h) => h.textContent)
+      .filter((x) => x !== 'Ma set-list')
+    expect(groups).toEqual(['Les plus choisis'])
+    const ranked = statsFull().topTracks?.map((tr) => tr.title) ?? []
+    const shown = screen
+      .getAllByRole('listitem')
+      .map((li) => li.querySelector('p')?.textContent)
+      .filter((x): x is string => !!x && ranked.includes(x))
+    expect(shown).toEqual(ranked)
+  })
+
+  it('sans classement public (moins de 10 set-lists), pas de « Les plus choisis »', async () => {
+    serveWithStats(statsBelowThreshold())
+    renderStep('/composer/morceaux?populaires=1')
+    await screen.findByText('Éclaté', { selector: 'p' })
+    expect(screen.queryByRole('button', { name: 'Les plus choisis' })).toBeNull()
+    // Le filtre de l'adresse est ignoré : tout le catalogue reste visible.
+    expect(screen.getByText('Corniche', { selector: 'p' })).toBeTruthy()
+  })
+
+  it('« Aller à » propose les albums de la liste complète et s’efface au filtrage', async () => {
+    renderStep()
+    await screen.findByText('Éclaté', { selector: 'p' })
+    const jump = screen.getByRole('combobox', { name: /Aller à/ })
+    const options = within(jump)
+      .getAllByRole('option')
+      .map((o) => o.textContent)
+    expect(options).toEqual([
+      'Choisir un album',
+      'Album Fictif · 2026',
+      'EP Imaginaire · 2024',
+      'Single Test · 2025',
+      'Hors projet',
+    ])
+    fireEvent.change(jump, { target: { value: '2' } })
+    expect(document.activeElement?.id).toBe('groupe-2')
+    fireEvent.click(screen.getByRole('button', { name: 'Solo' }))
+    expect(screen.queryByRole('combobox', { name: /Aller à/ })).toBeNull()
+  })
+
+  it('trouve un titre par son featuring', async () => {
+    renderStep()
+    await screen.findByText('Éclaté', { selector: 'p' })
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'epsilon' } })
+    await waitFor(() => expect(screen.queryByText('Éclaté', { selector: 'p' })).toBeNull())
+    expect(screen.getByText('Lagune', { selector: 'p' })).toBeTruthy()
   })
 })

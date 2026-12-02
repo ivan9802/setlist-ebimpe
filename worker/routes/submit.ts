@@ -1,5 +1,5 @@
 // POST /api/submit (architecture §5.7.1 et §8.1, ADR-005) : seule écriture publique.
-// Ordre : gardes (type, origine, taille, champ piège) → Turnstile → schéma Zod partagé →
+// Ordre : gardes (type, origine, débit par IP, taille, champ piège) → Turnstile → schéma Zod partagé →
 // submit_playlist avec la clé secrète. La base revérifie toutes les règles (RG-VAL-01).
 import type { SubmitResponse } from '../../shared/api-types.ts'
 import type { ErrorField } from '../../shared/errors.ts'
@@ -10,6 +10,7 @@ import type { Env } from '../env.ts'
 import { AppError } from '../errors.ts'
 import { assertAllowedOrigin, assertJsonContentType, readBody } from '../guards.ts'
 import { json } from '../http.ts'
+import { assertRateLimit } from '../rate-limit.ts'
 import { verifyTurnstile } from '../turnstile.ts'
 
 type SubmitResult = { code: string; created: boolean }
@@ -50,6 +51,8 @@ export async function submit(
 ): Promise<SubmitOutcome> {
   assertJsonContentType(request)
   assertAllowedOrigin(request, env)
+  // Avant Turnstile : un script qui résout les défis ne dépasse pas la limite par adresse IP.
+  await assertRateLimit(request, env, 'SUBMIT_LIMITER')
   const body = parseJson(await readBody(request))
 
   // Champ piège : un robot qui remplit tout le remplit aussi. Même réponse qu'un échec Turnstile.

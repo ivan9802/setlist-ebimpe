@@ -46,9 +46,12 @@ describe('rpc (PostgREST, clé publishable)', () => {
     })
   })
 
-  it('accepte une réponse vide (increment_share)', async () => {
+  it('accepte une réponse vide (204)', async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }))
-    expect(await rpc('increment_share', { p_channel: 'copy' })).toEqual({ ok: true, value: null })
+    expect(await rpc('get_public_playlist', { p_code: 'ABCDEFGH12' })).toEqual({
+      ok: true,
+      value: null,
+    })
   })
 
   it('ne transmet jamais le message brut de PostgREST', async () => {

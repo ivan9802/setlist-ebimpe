@@ -48,6 +48,7 @@ des droits de chaque rôle. Une migration qui ouvre une table ou une fonction sa
 | Aucun secret dans `dist/` (`sb_secret_`, `service_role`, `sbp_`, clés Turnstile) | OK. Seule détection : le code de supabase-js qui teste le préfixe des clés |
 | Dépendances de production | 0 vulnérabilité (`npm audit --omit=dev`) |
 | Worker : secrets lus dans l'environnement, jamais journalisés ; journal sans IP, pseudo ni corps | OK (`worker/log.ts`, tests du Worker) |
+| Écritures publiques limitées par adresse IP : `/api/submit` 60/min, `/api/share` 120/min ; `increment_share` réservée à `service_role` | Ajouté le 02/12 (audit, points 1 et 3 ; `worker/rate-limit.ts`, migration `20261202000100`) |
 | Sentry : aucune donnée identifiante, `beforeSend` filtre | OK (`src/lib/observability.ts`) |
 | En-têtes et CSP sans `unsafe-inline` (PR #15) | OK, vérifié par 140 tests de bout en bout |
 

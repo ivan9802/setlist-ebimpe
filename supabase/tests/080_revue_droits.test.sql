@@ -55,8 +55,8 @@ select is(
   (select array_agg(n.nspname || '.' || p.proname order by n.nspname, p.proname)
    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname in ('public', 'private') and has_function_privilege('anon', p.oid, 'execute')),
-  array['public.get_catalog', 'public.get_public_playlist', 'public.get_stats', 'public.increment_share'],
-  'anon : les 4 fonctions publiques et rien d''autre'
+  array['public.get_catalog', 'public.get_public_playlist', 'public.get_stats'],
+  'anon : les 3 lectures publiques et rien d''autre (partages comptés par le Worker)'
 );
 select is(
   (select array_agg(n.nspname || '.' || p.proname order by n.nspname, p.proname)
@@ -64,7 +64,7 @@ select is(
    where n.nspname in ('public', 'private') and has_function_privilege('authenticated', p.oid, 'execute')),
   array['public.admin_dashboard', 'public.admin_export_playlists', 'public.admin_import_catalog',
         'public.admin_refresh_stats_full', 'public.admin_set_playlist_status', 'public.get_catalog',
-        'public.get_public_playlist', 'public.get_stats', 'public.increment_share', 'public.is_admin'],
+        'public.get_public_playlist', 'public.get_stats', 'public.is_admin'],
   'authenticated : fonctions publiques, is_admin et procédures admin (qui vérifient is_admin)'
 );
 select is(

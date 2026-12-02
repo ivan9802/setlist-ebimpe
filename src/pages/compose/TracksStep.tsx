@@ -2,7 +2,9 @@
 // Mobile : catalogue, puis tiroir « Ma set-list » en bas d'écran. Ordinateur (≥ 1024 px) :
 // catalogue à gauche, feuille collante à droite. Une seule des deux versions est affichée.
 // Les limites sont appliquées avant l'action (architecture §4.7) ; le brouillon est gardé.
-import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+// Aides au choix : recherche dans le titre, le featuring et l'album ; « Les plus choisis »
+// (classement de get_stats, dès qu'il est public) ; « Aller à l'album » sur la liste complète.
+import { useDeferredValue, useEffect, useMemo, useState, type ChangeEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import type { Catalog, CatalogProject, TrackType } from '../../../shared/api-types.ts'
 import { SetlistSheetFrame } from '../../components/playlist/SetlistSheetFrame.tsx'
@@ -17,8 +19,10 @@ import { FilterChips, type Chip } from '../../components/ui/FilterChips.tsx'
 import { SearchField } from '../../components/ui/SearchField.tsx'
 import { useToast } from '../../components/ui/Toast.tsx'
 import {
+  NO_FILTERS,
   NO_PROJECT,
   NO_PROJECT_NAME,
+  POPULAR,
   TRACK_TYPES,
   filtersFromParams,
   filtersToParams,
@@ -27,10 +31,12 @@ import {
   searchTracks,
   type ProjectFilter,
   type TrackFilters,
+  type TrackGroup,
 } from '../../features/catalog/search.ts'
 import { activeIdsOf, useCatalog } from '../../features/catalog/useCatalog.ts'
 import { canContinue } from '../../features/draft/rules.ts'
 import { useDraft, useMarkDraftStarted } from '../../features/draft/useDraft.ts'
+import { useStats } from '../../features/results/useStats.ts'
 import { messageFor, t } from '../../lib/messages.fr.ts'
 import { prefersRichMotion } from '../../lib/motion.ts'
 import { DESKTOP_QUERY, useMediaQuery } from '../../lib/useMediaQuery.ts'
@@ -46,12 +52,15 @@ function monogram(name: string): string {
     .slice(0, 3)
 }
 
-function chipsFor(catalog: Catalog | undefined, filters: TrackFilters): Chip[] {
+function chipsFor(catalog: Catalog | undefined, filters: TrackFilters, ranked: boolean): Chip[] {
   if (!catalog) return []
   const hasOrphans = catalog.tracks.some((tr) => tr.projectId === null)
   const types = TRACK_TYPES.filter((type) => catalog.tracks.some((tr) => tr.type === type))
   return [
     { id: ALL, label: t.tracks.all, pressed: !hasActiveFilters(filters) },
+    ...(ranked
+      ? [{ id: POPULAR, label: t.tracks.popular, pressed: filters.popular === true }]
+      : []),
     ...catalog.projects.map((p) => ({
       id: `p:${p.id}`,
       label: p.name,
@@ -75,7 +84,11 @@ function chipsFor(catalog: Catalog | undefined, filters: TrackFilters): Chip[] {
 }
 
 function toggleChip(filters: TrackFilters, id: string): TrackFilters {
-  if (id === ALL) return { projects: [], types: [] }
+  if (id === ALL) return NO_FILTERS
+  if (id === POPULAR) {
+    const { projects, types } = filters
+    return filters.popular ? { projects, types } : { projects, types, popular: true }
+  }
   const [kind, raw = ''] = id.split(':')
   if (kind === 't') {
     const type = raw as TrackType
@@ -98,6 +111,21 @@ function toggleChip(filters: TrackFilters, id: string): TrackFilters {
 const groupLabel = (name: string, project: CatalogProject | null) =>
   project?.year ? `${name} · ${project.year}` : name
 
+/** Au moins autant d'albums pour que « Aller à l'album » vaille la peine. */
+const JUMP_MIN_GROUPS = 3
+
+const groupId = (key: string | number) => `groupe-${String(key)}`
+
+/** Amène le groupe choisi en haut de l'écran, sans animation si le fan les a réduites. */
+function jumpTo(key: string) {
+  const heading = document.getElementById(groupId(key))
+  heading?.closest('section')?.scrollIntoView?.({
+    behavior: prefersRichMotion() ? 'smooth' : 'auto',
+    block: 'start',
+  })
+  heading?.focus({ preventScroll: true })
+}
+
 export function TracksStep() {
   useMarkDraftStarted()
   const navigate = useNavigate()
@@ -106,7 +134,18 @@ export function TracksStep() {
   const { catalog, index, limits, error, reload } = useCatalog()
   const { draft, store } = useDraft()
   const [params, setParams] = useSearchParams()
-  const filters = useMemo(() => filtersFromParams(params), [params])
+  const { data: stats } = useStats()
+  /** Classement public (null sous le seuil de 10 set-lists, RG-RES-04). */
+  const ranking = useMemo(() => stats?.topTracks?.map((tr) => tr.trackId) ?? null, [stats])
+  const fromParams = useMemo(() => filtersFromParams(params), [params])
+  // « Les plus choisis » dans l'adresse, mais pas encore de classement : filtre ignoré.
+  const filters = useMemo<TrackFilters>(
+    () =>
+      fromParams.popular && !ranking
+        ? { projects: fromParams.projects, types: fromParams.types }
+        : fromParams,
+    [fromParams, ranking],
+  )
   const [query, setQuery] = useState('')
   const deferredQuery = useDeferredValue(query)
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -121,11 +160,20 @@ export function TracksStep() {
   }, [catalog, store, toast])
 
   const results = useMemo(
-    () => searchTracks(index, deferredQuery, filters),
-    [index, deferredQuery, filters],
+    () => searchTracks(index, deferredQuery, filters, ranking),
+    [index, deferredQuery, filters, ranking],
   )
-  const groups = useMemo(() => groupByProject(results, catalog?.projects ?? []), [results, catalog])
-  const chips = useMemo(() => chipsFor(catalog, filters), [catalog, filters])
+  const groups = useMemo<TrackGroup[]>(() => {
+    if (!filters.popular) return groupByProject(results, catalog?.projects ?? [])
+    return results.length > 0
+      ? [{ key: POPULAR, name: t.tracks.popular, project: null, tracks: results }]
+      : []
+  }, [results, catalog, filters.popular])
+  const chips = useMemo(
+    () => chipsFor(catalog, filters, ranking !== null),
+    [catalog, filters, ranking],
+  )
+  const projectsById = useMemo(() => new Map(catalog?.projects.map((p) => [p.id, p])), [catalog])
 
   const byId = useMemo(() => new Map(catalog?.tracks.map((tr) => [tr.id, tr])), [catalog])
   const selected: PlaylistItem[] = draft.trackIds.flatMap((id) => {
@@ -186,6 +234,11 @@ export function TracksStep() {
 
   const loading = !catalog && !error
   const filtered = hasActiveFilters(filters)
+  const canJump = !filtered && !deferredQuery.trim() && groups.length >= JUMP_MIN_GROUPS
+  const onJump = (event: ChangeEvent<HTMLSelectElement>) => {
+    if (event.target.value) jumpTo(event.target.value)
+    event.target.value = ''
+  }
 
   return (
     <div className="gutter-x pb-6 lg:grid lg:grid-cols-12 lg:gap-12">
@@ -209,6 +262,26 @@ export function TracksStep() {
             onToggle={(id) => setFilters(toggleChip(filters, id))}
             className="mt-2 -mr-[var(--gutter)] lg:mr-0"
           />
+        )}
+
+        {canJump && (
+          <label className="mt-3 flex items-center gap-3 text-[0.875rem] font-semibold">
+            <span className="shrink-0 text-muted">{t.tracks.jumpLabel}</span>
+            <select
+              defaultValue=""
+              onChange={onJump}
+              className="min-h-11 w-full min-w-0 rounded-control border border-concrete bg-night px-3 text-paper"
+            >
+              <option value="" disabled>
+                {t.tracks.jumpPlaceholder}
+              </option>
+              {groups.map((group) => (
+                <option key={String(group.key)} value={String(group.key)}>
+                  {groupLabel(group.name, group.project)}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
 
         <div className="mt-3">
@@ -240,9 +313,7 @@ export function TracksStep() {
               action={
                 <Button
                   variant="secondary"
-                  onClick={() =>
-                    query.trim() ? setQuery('') : setFilters({ projects: [], types: [] })
-                  }
+                  onClick={() => (query.trim() ? setQuery('') : setFilters(NO_FILTERS))}
                 >
                   {query.trim() ? t.tracks.clearSearch : t.tracks.clearFilters}
                 </Button>
@@ -250,10 +321,15 @@ export function TracksStep() {
             />
           ) : (
             groups.map((group, i) => (
-              <section key={String(group.key)} aria-labelledby={`groupe-${String(group.key)}`}>
+              <section
+                key={String(group.key)}
+                aria-labelledby={groupId(group.key)}
+                className="scroll-mt-2"
+              >
                 <div className="sticky top-0 z-10 flex min-h-10 items-center justify-between gap-4 bg-night/90">
                   <h2
-                    id={`groupe-${String(group.key)}`}
+                    id={groupId(group.key)}
+                    tabIndex={-1}
                     className="text-[0.8125rem] font-semibold tracking-[0.08em] text-muted uppercase"
                   >
                     {groupLabel(group.name, group.project)}
@@ -261,7 +337,7 @@ export function TracksStep() {
                   {i === 0 && filtered && (
                     <button
                       type="button"
-                      onClick={() => setFilters({ projects: [], types: [] })}
+                      onClick={() => setFilters(NO_FILTERS)}
                       className="min-h-10 text-[0.875rem] font-semibold underline underline-offset-4"
                     >
                       {t.tracks.clearFilters}
@@ -269,23 +345,32 @@ export function TracksStep() {
                   )}
                 </div>
                 <ul>
-                  {group.tracks.map((track) => (
-                    <TrackRow
-                      key={track.id}
-                      title={track.title}
-                      subtitle={
-                        track.featuredArtists
-                          ? t.playlist.feat(track.featuredArtists)
-                          : t.tracks.types[track.type].toLowerCase()
-                      }
-                      monogram={group.project ? monogram(group.name) : 'HP'}
-                      coverUrl={track.coverUrl ?? group.project?.coverUrl ?? null}
-                      coverAlt={t.tracks.coverAlt(group.name)}
-                      added={draft.trackIds.includes(track.id)}
-                      full={full}
-                      onToggle={() => toggle(track.id)}
-                    />
-                  ))}
+                  {group.tracks.map((track) => {
+                    // Groupe « Les plus choisis » : chaque titre garde la pochette de son projet.
+                    const project =
+                      group.project ??
+                      (track.projectId === null
+                        ? null
+                        : (projectsById.get(track.projectId) ?? null))
+                    const projectName = project?.name ?? NO_PROJECT_NAME
+                    return (
+                      <TrackRow
+                        key={track.id}
+                        title={track.title}
+                        subtitle={
+                          track.featuredArtists
+                            ? t.playlist.feat(track.featuredArtists)
+                            : t.tracks.types[track.type].toLowerCase()
+                        }
+                        monogram={project ? monogram(projectName) : 'HP'}
+                        coverUrl={track.coverUrl ?? project?.coverUrl ?? null}
+                        coverAlt={t.tracks.coverAlt(projectName)}
+                        added={draft.trackIds.includes(track.id)}
+                        full={full}
+                        onToggle={() => toggle(track.id)}
+                      />
+                    )
+                  })}
                 </ul>
               </section>
             ))

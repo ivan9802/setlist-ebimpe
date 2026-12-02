@@ -67,6 +67,48 @@ describe('searchTracks', () => {
     expect(titles({ projects: [NO_PROJECT], types: [] }, 'coeur')).toEqual(['Cœur de tribune'])
     expect(titles({ projects: [2], types: [] }, 'coeur')).toEqual([])
   })
+
+  it('cherche aussi dans le featuring', () => {
+    expect(titles(NONE, 'epsilon')).toEqual(['Lagune'])
+    expect(titles(NONE, 'artiste beta')).toEqual(['Tribune nord'])
+  })
+
+  it('cherche aussi dans le nom de l’album, et combine avec le titre', () => {
+    expect(titles(NONE, 'ep imaginaire')).toEqual([
+      'Yop la nuit',
+      'Lagune',
+      'Souche de billet',
+      'Ébène',
+      'Projecteur',
+      'Corniche',
+    ])
+    expect(titles(NONE, 'imaginaire lagune')).toEqual(['Lagune'])
+  })
+
+  it('sans les projets, l’index se limite au titre et au featuring', () => {
+    const bare = indexCatalog({ tracks: makeCatalog().tracks })
+    expect(searchTracks(bare, 'imaginaire', NONE)).toEqual([])
+    expect(searchTracks(bare, 'zeta', NONE).map((t) => t.title)).toEqual(['Kpaklo (fictif)'])
+  })
+})
+
+describe('« Les plus choisis »', () => {
+  const ranking = [18, 2, 14]
+  const popular: TrackFilters = { projects: [], types: [], popular: true }
+
+  it('ne garde que les titres classés, dans l’ordre du classement', () => {
+    expect(searchTracks(index, '', popular, ranking).map((t) => t.id)).toEqual(ranking)
+  })
+
+  it('se combine avec la recherche et les autres filtres', () => {
+    expect(searchTracks(index, 'lagune', popular, ranking).map((t) => t.title)).toEqual(['Lagune'])
+    const albumOnly = { ...popular, projects: [1] }
+    expect(searchTracks(index, '', albumOnly, ranking).map((t) => t.id)).toEqual([2])
+  })
+
+  it('est ignoré tant qu’il n’y a pas de classement public', () => {
+    expect(searchTracks(index, '', popular, null)).toHaveLength(25)
+  })
 })
 
 describe('groupByProject', () => {
@@ -113,5 +155,14 @@ describe('filtres dans l’adresse (?projet=…&type=…)', () => {
   it('signale si un filtre est actif', () => {
     expect(hasActiveFilters(NONE)).toBe(false)
     expect(hasActiveFilters({ projects: [], types: ['solo'] })).toBe(true)
+    expect(hasActiveFilters({ projects: [], types: [], popular: true })).toBe(true)
+  })
+
+  it('retient « Les plus choisis » (?populaires=1)', () => {
+    const filters: TrackFilters = { projects: [1], types: [], popular: true }
+    const params = filtersToParams(filters)
+    expect(params.toString()).toBe('projet=1&populaires=1')
+    expect(filtersFromParams(params)).toEqual(filters)
+    expect(filtersFromParams(new URLSearchParams('populaires=oui'))).toEqual(NONE)
   })
 })

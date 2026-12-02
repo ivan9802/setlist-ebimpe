@@ -1,6 +1,6 @@
 // Liens et comptage du partage (UC-07, RG-PAR-02 et RG-PAR-03, architecture §8.3).
 import type { ShareChannel } from '../../../shared/api-types.ts'
-import { rpc } from '../../lib/api.ts'
+import { apiPost } from '../../lib/api.ts'
 import { t } from '../../lib/messages.fr.ts'
 
 /** Adresse publique d'une set-list : c'est elle qui porte l'aperçu WhatsApp (Worker, /t/:code). */
@@ -18,9 +18,12 @@ export function whatsappHref(url: string): string {
   return `https://wa.me/?text=${encodeURIComponent(t.share.text(url))}`
 }
 
-/** RG-PAR-03 : comptage anonyme et estimatif, sans attendre ni signaler d'échec. */
+/**
+ * RG-PAR-03 : comptage anonyme et estimatif, sans attendre ni signaler d'échec. Passe par le
+ * Worker (POST /api/share), qui limite les appels par adresse IP.
+ */
 export function countShare(channel: ShareChannel): void {
-  void rpc('increment_share', { p_channel: channel }).catch(() => {})
+  void apiPost('/api/share', { channel }).catch(() => {})
 }
 
 /** Copie dans le presse-papiers, avec un repli pour les navigateurs intégrés anciens. */
