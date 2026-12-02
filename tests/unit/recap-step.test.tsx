@@ -15,6 +15,7 @@ const token = vi.fn()
 vi.mock('../../src/lib/api.ts', () => ({
   rpc: (...args: unknown[]) => rpc(...args),
   apiPost: (...args: unknown[]) => apiPost(...args),
+  readPublic: (fn: string, options: unknown) => rpc(fn, {}, options),
 }))
 vi.mock('../../src/lib/env.ts', () => ({
   env: { supabaseUrl: '', supabasePublishableKey: '', turnstileSiteKey: 'cle-de-test' },

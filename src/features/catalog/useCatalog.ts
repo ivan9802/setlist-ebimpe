@@ -4,14 +4,14 @@
 import { useMemo } from 'react'
 import type { CampaignLimits, Catalog } from '../../../shared/api-types.ts'
 import { MAX_GUESTS, MAX_TRACKS } from '../../../shared/constants.ts'
-import { rpc } from '../../lib/api.ts'
+import { readPublic } from '../../lib/api.ts'
 import { useResource, type Fetcher } from '../../lib/useResource.ts'
 import { indexCatalog, type IndexedTrack } from './search.ts'
 
 /** Aligné sur le cache du service worker (stale-while-revalidate de 10 min, §5.8). */
 export const CATALOG_STALE_MS = 10 * 60_000
 
-const fetchCatalog: Fetcher<Catalog> = (signal) => rpc<Catalog>('get_catalog', {}, { signal })
+const fetchCatalog: Fetcher<Catalog> = (signal) => readPublic<Catalog>('get_catalog', { signal })
 
 /** Limites réglées par l'admin (RG-TRK-02, RG-GST-01), ou valeurs par défaut en attendant. */
 export function limitsOf(campaign: Catalog['campaign'] | undefined): CampaignLimits {

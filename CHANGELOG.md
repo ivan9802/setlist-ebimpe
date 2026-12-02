@@ -13,6 +13,22 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - `public/robots.txt` remplacé par la version générée, avec les mêmes règles : parcours, confirmation, API et admin fermés ; `/t/:code` ouvert pour l'aperçu WhatsApp, toujours en `X-Robots-Tag: noindex`.
 - Job de production : `VITE_INDEX_SITE_URL` transmise au build. README et `.env.example` à jour.
 
+### Modifié (performance : catalogue et classements servis par le Worker)
+
+- Nouvelles routes `GET /api/catalog` et `GET /api/stats` (`worker/routes/public-read.ts`) : le Worker garde en mémoire la dernière lecture de `get_catalog` (60 s) et de `get_stats` (30 s), ne relit la base qu'une fois à la fois par instance, sert la copie précédente pendant la relecture, et jusqu'à 15 min si la base est injoignable. En-tête `x-cache` (`hit`, `miss`, `stale`) ; seules les relectures et les erreurs sont journalisées. Les tests de charge des 01 et 02/12 montraient la base saturée vers 15 à 50 requêtes/s quand le navigateur appelait PostgREST directement.
+- Mémoire plutôt que l'API Cache de Cloudflare : le site est servi sur `*.workers.dev`, où `caches.default` n'a aucun effet. Conséquence : le cache de 60 s de `/t/:code` ne joue pas non plus en production.
+- Le front lit par ces routes (`readPublic`, `src/lib/api.ts`) et garde PostgREST en secours si le Worker ne répond pas : quota de l'offre gratuite épuisé (100 000 requêtes/jour), panne, ou build sans Worker. `isOpen` peut retarder d'une minute sur l'heure d'ouverture ou de fermeture ; `submit_playlist` reste seule juge.
+- Test de charge : les lectures visent `/api/catalog` et `/api/stats`, et le résumé compte les « lectures relues en base ». Procédure : quota du Worker partagé avec la production, 10 min à 300 lectures/s impossible sur l'offre gratuite.
+
+### Corrigé (dépendances : faille ws)
+
+- `ws` forcé en 8.23.1 (`overrides`) : l'avis GHSA-37g9-w4hg-h9qr (02/12) classe « high » `ws` 8.21.0, verrouillé par `miniflare` (simulateur local de `wrangler`), ce qui faisait échouer l'audit de la CI. `npm audit fix` ne proposait qu'un retour à `wrangler` 3. Version mineure compatible, utilisée seulement en local et en CI ; `wrangler dev` vérifié par les tests de bout en bout.
+
+### Modifié (exploitation : test de charge, diagnostic)
+
+- `tests/load/charge.js` et `load-test.yml` : médiane, p95 et maximum **par type de requête** dans le résumé (`submit_playlist`, `get_catalog`, `get_stats`, `/t/:code`), et réglages de diagnostic : un scénario à 0 par seconde est retiré (lectures ou soumissions seules), `read_target` envoie toutes les lectures sur une seule requête.
+- `docs/procedures/test-de-charge.md` : section « Trouver le goulot » et résultat du 01/12 (0 erreur, mais environ 52 requêtes/s traitées sur 320 et p95 d'environ 40 s : la préproduction sature bien en dessous de l'objectif).
+
 ### Ajouté (exploitation : sauvegarde et restauration, T-05)
 
 - Workflow `backup.yml` : toutes les 6 heures (et à la demande, production ou préproduction), données du schéma `public` extraites par `supabase db dump`, chiffrées avec la clé publique GPG du porteur (`docs/securite/cle-sauvegarde.asc`), gardées 30 jours en artefact avec le comptage des lignes par table. Refuse de tourner sans clé publique ou si le projet ne correspond pas à `wrangler.toml`. Environnement GitHub `sauvegarde` sans approbation pour la production.

@@ -6,8 +6,12 @@
 // - Soumissions : submit_playlist appelée directement sur l'API Supabase avec la clé secrète, comme
 //   le fait le Worker. Turnstile bloque toute soumission automatisée par /api/submit (c'est voulu) :
 //   la vérification Turnstile du Worker n'est donc pas mesurée, la base l'est.
-// - Lectures : réparties comme le trafic réel (architecture §3.4) : get_catalog et get_stats sur
-//   l'API Supabase avec la clé publiable, comme le front, et une part de /t/:code sur le Worker.
+// - Lectures : réparties comme le trafic réel (architecture §3.4) : /api/catalog et /api/stats sur
+//   le Worker, comme le front (copie en mémoire du Worker, worker/routes/public-read.ts), et une
+//   part de /t/:code. `lectures_base` compte celles que le Worker a dû relire en base.
+//
+// Quota : chaque lecture compte dans les 100 000 requêtes/jour du Worker (offre gratuite, partagées
+// avec la production). 300 lectures/s pendant 1 min = 18 000 ; ne pas lancer 10 min à ce rythme.
 //
 // Les participations créées ont un pseudo « Charge… » : la requête de nettoyage est dans
 // docs/procedures/test-de-charge.md.
@@ -23,32 +27,39 @@ const SITE_URL = (__ENV.SITE_URL || '').replace(/\/$/, '')
 const DURATION = __ENV.DURATION || '10m'
 const SUBMIT_RATE = Number(__ENV.SUBMIT_RATE || 20)
 const READ_RATE = Number(__ENV.READ_RATE || 300)
+// Diagnostic : « mix » (trafic réel) ou une seule lecture pour isoler un goulot.
+const READ_TARGET = __ENV.READ_TARGET || 'mix'
+const REQUESTS = ['submit_playlist', '/api/catalog', '/api/stats', '/t/:code']
 
 const serverErrors = new Counter('erreurs_serveur')
 const refused = new Counter('soumissions_refusees')
+const dbReads = new Counter('lectures_base')
 
 export const options = {
   discardResponseBodies: false,
-  scenarios: {
-    soumissions: {
-      executor: 'constant-arrival-rate',
-      exec: 'submit',
-      rate: SUBMIT_RATE,
-      timeUnit: '1s',
-      duration: DURATION,
-      preAllocatedVUs: 40,
-      maxVUs: 200,
-    },
-    lectures: {
-      executor: 'constant-arrival-rate',
-      exec: 'read',
-      rate: READ_RATE,
-      timeUnit: '1s',
-      duration: DURATION,
-      preAllocatedVUs: 150,
-      maxVUs: 600,
-    },
-  },
+  // Un scénario à 0 par seconde est retiré : on peut mesurer les soumissions ou les lectures seules.
+  scenarios: Object.fromEntries(
+    Object.entries({
+      soumissions: {
+        executor: 'constant-arrival-rate',
+        exec: 'submit',
+        rate: SUBMIT_RATE,
+        timeUnit: '1s',
+        duration: DURATION,
+        preAllocatedVUs: 40,
+        maxVUs: 200,
+      },
+      lectures: {
+        executor: 'constant-arrival-rate',
+        exec: 'read',
+        rate: READ_RATE,
+        timeUnit: '1s',
+        duration: DURATION,
+        preAllocatedVUs: 150,
+        maxVUs: 600,
+      },
+    }).filter(([, scenario]) => scenario.rate > 0),
+  ),
   thresholds: {
     // CA-NF-03 : 0 % d'erreur serveur. Une soumission refusée par la base (pseudo, campagne) compte
     // à part : le test la rend visible mais ne la confond pas avec une panne.
@@ -61,6 +72,15 @@ export const options = {
     'http_req_duration{scenario:lectures}': ['p(95)<800'],
     // Les cadences demandées ont été tenues (aucune itération abandonnée faute de VU).
     dropped_iterations: ['count==0'],
+    // Mesure par type de requête (seuils toujours tenus, présents pour figurer dans le résumé) :
+    // c'est ce qui désigne le goulot quand la latence globale dérape.
+    ...Object.fromEntries(
+      REQUESTS.flatMap((r) => [
+        [`http_req_duration{requete:${r}}`, ['max>=0']],
+        [`http_reqs{requete:${r}}`, ['count>=0']],
+      ]),
+    ),
+    lectures_base: ['count>=0'],
   },
 }
 
@@ -140,21 +160,20 @@ export function submit(data) {
 }
 
 export function read() {
-  const roll = Math.random()
+  const roll =
+    READ_TARGET === '/api/catalog'
+      ? 0
+      : READ_TARGET === '/api/stats'
+        ? 0.5
+        : READ_TARGET === '/t/:code'
+          ? 0.95
+          : Math.random()
   let res
   let requete
-  if (roll < 0.45) {
-    requete = 'get_catalog'
-    res = http.post(`${SUPABASE_URL}/rest/v1/rpc/get_catalog`, '{}', {
-      headers: publicHeaders,
-      tags: { requete },
-    })
-  } else if (roll < 0.9) {
-    requete = 'get_stats'
-    res = http.post(`${SUPABASE_URL}/rest/v1/rpc/get_stats`, '{}', {
-      headers: publicHeaders,
-      tags: { requete },
-    })
+  if (roll < 0.9) {
+    requete = roll < 0.45 ? '/api/catalog' : '/api/stats'
+    res = http.get(`${SITE_URL}${requete}`, { tags: { requete } })
+    if (res.headers['X-Cache'] === 'miss') dbReads.add(1, { requete })
   } else {
     // Lien partagé : code au hasard. Une page générique est servie pour un code inconnu (200).
     requete = '/t/:code'

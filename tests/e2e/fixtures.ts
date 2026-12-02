@@ -31,6 +31,15 @@ export async function mockApi(page: Page, overrides: Answers = {}): Promise<void
     if (answer instanceof Error) return route.fulfill({ status: 503, body: '' })
     return route.fulfill({ json: answer ?? null })
   })
+  // Lectures servies par le Worker (/api/catalog, /api/stats) : mêmes réponses. Une panne y répond
+  // 503, puis le secours PostgREST ci-dessus répond 503 aussi.
+  await page.route(/\/api\/(catalog|stats)$/, async (route) => {
+    const name = new URL(route.request().url()).pathname.split('/').pop()
+    const answer = answers[name === 'catalog' ? 'get_catalog' : 'get_stats']
+    if (answer instanceof Error)
+      return route.fulfill({ status: 503, json: { error: { code: 'unavailable' } } })
+    return route.fulfill({ json: answer ?? null })
+  })
 }
 
 const DRAFT_KEY = 'hute:draft:v1'
