@@ -7,7 +7,10 @@ import { resetResourceCache } from '../../src/lib/useResource.ts'
 import { catalogWithoutGuests, makeCatalog } from '../fixtures/catalog.ts'
 
 const rpc = vi.fn()
-vi.mock('../../src/lib/api.ts', () => ({ rpc: (...args: unknown[]) => rpc(...args) }))
+vi.mock('../../src/lib/api.ts', () => ({
+  rpc: (...args: unknown[]) => rpc(...args),
+  readPublic: (fn: string, options: unknown) => rpc(fn, {}, options),
+}))
 const { GuestsStep } = await import('../../src/pages/compose/GuestsStep.tsx')
 
 function Location() {
