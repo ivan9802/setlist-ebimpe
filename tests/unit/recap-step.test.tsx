@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import type { SubmitRequest } from '../../shared/api-types.ts'
 import { ToastProvider } from '../../src/components/ui/Toast.tsx'
 import { draftStore } from '../../src/features/draft/store.ts'
+import { readMySetlists } from '../../src/features/share/mySetlists.ts'
 import { resetResourceCache } from '../../src/lib/useResource.ts'
 import { catalogClosed, makeCatalog } from '../fixtures/catalog.ts'
 import { FIXTURE_CODE } from '../fixtures/stats.ts'
@@ -140,6 +141,8 @@ describe('dépôt (UC-06, architecture §8.1)', () => {
     await waitFor(() =>
       expect(screen.getByTestId('lieu').textContent).toBe(`/merci/${FIXTURE_CODE}`),
     )
+    // Retrouvable depuis l'accueil (code seulement).
+    expect(readMySetlists()[0]?.code).toBe(FIXTURE_CODE)
     expect(apiPost).toHaveBeenCalledTimes(1)
     expect(apiPost.mock.calls[0]?.[0]).toBe('/api/submit')
     expect(sentBodies()[0]).toMatchObject({

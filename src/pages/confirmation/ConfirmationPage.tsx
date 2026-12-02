@@ -2,11 +2,10 @@
 // Juste après un dépôt, la feuille vient de l'état de navigation (aucune attente). Sans cet état
 // (autre appareil, lien copié), la page se charge par le code, comme la page publique.
 // La carte PNG est rendue hors écran à sa taille réelle, puis préparée en arrière-plan.
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { IndependenceNote } from '../../components/layout/IndependenceNote.tsx'
 import { SetlistSheet } from '../../components/playlist/SetlistSheet.tsx'
-import { ShareBar } from '../../components/share/ShareBar.tsx'
 import { TicketStub } from '../../components/share/TicketStub.tsx'
 import { UnavailableSetlist } from '../../components/share/UnavailableSetlist.tsx'
 import { Banner } from '../../components/ui/Banner.tsx'
@@ -15,10 +14,10 @@ import { Skeleton } from '../../components/ui/Skeleton.tsx'
 import { useToast } from '../../components/ui/Toast.tsx'
 import { useCatalog } from '../../features/catalog/useCatalog.ts'
 import { draftStore } from '../../features/draft/store.ts'
-import { copyText, shortLink } from '../../features/share/links.ts'
-import { ShareCard, type CardTrack } from '../../features/share/ShareCard.tsx'
+import { copyText } from '../../features/share/links.ts'
+import { forgetSetlist } from '../../features/share/mySetlists.ts'
+import { SetlistShare, type ShareableSetlist } from '../../features/share/SetlistShare.tsx'
 import { isPublicCode, usePublicPlaylist } from '../../features/share/usePublicPlaylist.ts'
-import { useShare } from '../../features/share/useShare.ts'
 import type { ApiError } from '../../lib/api.ts'
 import { cx } from '../../lib/cx.ts'
 import { messageFor, t } from '../../lib/messages.fr.ts'
@@ -29,10 +28,8 @@ const PAGE = 'gutter-x min-h-[calc(100dvh-4rem)] pt-1 pb-10 lg:mx-auto lg:max-w-
 
 /** Titres visibles sur la feuille de la confirmation avant « + n autres titres » (maquette 06). */
 const PREVIEW_TRACKS = 5
-/** L'image est préparée après l'animation d'arrivée (860 ms), pour ne pas la saccader. */
-const PREPARE_DELAY_MS = 1200
 
-type Setlist = { nickname: string; tracks: CardTrack[]; guests: string[] }
+type Setlist = ShareableSetlist
 
 export function ConfirmationPage() {
   const { code } = useParams()
@@ -65,6 +62,10 @@ function FromSubmission({ code, submitted }: { code: string; submitted: Submitte
 /** Arrivée par l'adresse seule : la set-list publique fait foi. */
 function FromCode({ code }: { code: string }) {
   const { data, error, reload } = usePublicPlaylist(code)
+  // Retirée par la modération ou par son auteur : l'accueil ne la propose plus.
+  useEffect(() => {
+    if (data === null) forgetSetlist(code)
+  }, [data, code])
   if (data === null) return <UnavailableSetlist />
   if (data === undefined) return error ? <LoadError error={error} reload={reload} /> : <Loading />
   const setlist: Setlist = {
@@ -94,14 +95,6 @@ function Heading() {
 function Confirmation({ code, setlist }: { code: string; setlist: Setlist }) {
   const navigate = useNavigate()
   const toast = useToast()
-  const cardRef = useRef<HTMLDivElement>(null)
-  const share = useShare({ code, nickname: setlist.nickname, cardRef, notify: toast.show })
-  const { prepare } = share
-
-  useEffect(() => {
-    const timer = setTimeout(prepare, PREPARE_DELAY_MS)
-    return () => clearTimeout(timer)
-  }, [prepare])
 
   const copyCode = useCallback(async () => {
     toast.show((await copyText(code)) ? t.confirmation.codeCopied : t.share.copyFailed)
@@ -135,15 +128,7 @@ function Confirmation({ code, setlist }: { code: string; setlist: Setlist }) {
           <TicketStub code={code} onCopy={() => void copyCode()} className="confirm-stub mt-4" />
         </div>
 
-        <ShareBar
-          className="mx-auto mt-[4.5rem] max-w-md"
-          whatsappHref={share.whatsappHref}
-          onWhatsApp={share.onWhatsApp}
-          onShare={share.canNativeShare ? () => void share.share() : undefined}
-          onImage={() => void share.download()}
-          imageBusy={share.downloading}
-          onLink={() => void share.copyLink()}
-        />
+        <SetlistShare code={code} setlist={setlist} className="mx-auto mt-[4.5rem] max-w-md" />
 
         <p className="mt-7 flex flex-wrap items-center justify-center gap-x-3 text-[0.875rem] font-semibold">
           <Link to="/resultats" className="min-h-11 content-center text-paper/90 hover:underline">
@@ -161,17 +146,6 @@ function Confirmation({ code, setlist }: { code: string; setlist: Setlist }) {
           </button>
         </p>
         <IndependenceNote short className="mt-4 text-center" />
-      </div>
-
-      {/* Carte réelle (1 080 × 1 350), hors écran, source de l'image PNG. */}
-      <div aria-hidden="true" inert className="pointer-events-none fixed top-0 -left-[20000px]">
-        <ShareCard
-          ref={cardRef}
-          nickname={setlist.nickname}
-          tracks={setlist.tracks}
-          guests={setlist.guests}
-          link={shortLink(code)}
-        />
       </div>
     </div>
   )

@@ -10,6 +10,14 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - **« Les plus choisis »** : pastille de filtre qui liste les titres du classement public (`get_stats`), dans l'ordre, chacun avec la pochette de son projet ; affichée dès que le classement l'est (10 set-lists), retenue dans l'adresse (`?populaires=1`), ignorée sans classement.
 - **« Aller à »** : liste déroulante native des albums sur la liste complète (sans recherche ni filtre) ; elle amène l'album en haut de l'écran et y place le focus, sans animation si le fan les a réduites.
 
+### Ajouté (partage : retrouver sa set-list, image et story)
+
+- **Retrouver sa set-list** : le code des 5 dernières set-lists déposées depuis l'appareil est gardé en local (`hute:mes-set-lists:v1`, jamais le pseudo). L'accueil propose « Revoir et partager », même campagne close ; une set-list retirée est oubliée dès qu'elle est constatée indisponible. Notice de confidentialité (section Cookies) complétée.
+- **Page publique `/t/:code` ouverte par son auteur** : barre de partage complète (WhatsApp, image, story, lien). Un visiteur voit la page inchangée.
+- **« Partager l'image »** juste sous WhatsApp sur les téléphones qui savent partager un fichier (statut WhatsApp, story Instagram) ; il attend que l'image soit prête plutôt que d'envoyer le lien seul. Ailleurs, « Partager » (lien) reste proposé.
+- **Format story 1 080 × 1 920** (« Story ») : la carte centrée sur le même fond, hors des zones couvertes par l'interface des stories. Comptée comme un téléchargement.
+- `SetlistShare` regroupe la barre et les images hors écran, partagé par la confirmation et la page publique.
+
 ### Ajouté (référencement, prêt pour l'ouverture)
 
 - `shared/seo.ts` : `robots.txt` et `sitemap.xml` générés au build depuis une seule variable, `VITE_INDEX_SITE_URL` (sprint 3.3, recette §7).

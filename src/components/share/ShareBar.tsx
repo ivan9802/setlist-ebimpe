@@ -1,6 +1,8 @@
-// Barre de partage (DA §5 « ShareBar », maquette 06) : « Partager sur WhatsApp » en principal,
-// puis Partager (seulement si le navigateur sait le faire), Image et Lien. Le lien est toujours
-// là : c'est le repli des navigateurs intégrés de WhatsApp et d'Instagram (DA §9).
+// Barre de partage (DA §5 « ShareBar », maquette 06) : « Partager sur WhatsApp » en principal.
+// Sur un téléphone qui sait partager une image (Android, iPhone), « Partager l'image » vient
+// juste dessous : c'est le chemin le plus court vers un statut WhatsApp ou une story.
+// Ensuite Image (publication), Story (9:16) et Lien. Le lien est toujours là : c'est le repli
+// des navigateurs intégrés de WhatsApp et d'Instagram (DA §9).
 import { cx } from '../../lib/cx.ts'
 import { t } from '../../lib/messages.fr.ts'
 import { Button, buttonClasses } from '../ui/Button.tsx'
@@ -8,23 +10,34 @@ import { Button, buttonClasses } from '../ui/Button.tsx'
 type Props = {
   whatsappHref: string
   onWhatsApp: () => void
-  /** Absent si le navigateur ne propose pas le partage natif. */
+  /** Partage natif de l'image ; absent si le navigateur ne sait pas partager un fichier. */
+  onShareImage?: (() => void) | undefined
+  /** L'image n'est pas encore prête : le bouton attend plutôt que d'envoyer le lien seul. */
+  shareImageBusy?: boolean
+  /** Partage natif du lien seul ; proposé quand le partage d'image ne l'est pas. */
   onShare?: (() => void) | undefined
   onImage: () => void
   imageBusy: boolean
+  onStory: () => void
+  storyBusy: boolean
   onLink: () => void
-  className?: string
+  className?: string | undefined
 }
 
 export function ShareBar({
   whatsappHref,
   onWhatsApp,
+  onShareImage,
+  shareImageBusy = false,
   onShare,
   onImage,
   imageBusy,
+  onStory,
+  storyBusy,
   onLink,
   className,
 }: Props) {
+  const linkShare = onShareImage ? undefined : onShare
   return (
     <div className={cx('flex flex-col gap-3', className)}>
       <a
@@ -36,9 +49,20 @@ export function ShareBar({
       >
         {t.share.whatsapp}
       </a>
-      <div className={cx('grid gap-[1.125rem]', onShare ? 'grid-cols-3' : 'grid-cols-2')}>
-        {onShare && (
-          <Button variant="secondary" size="compact" onClick={onShare}>
+      {onShareImage && (
+        <Button
+          variant="secondary"
+          fullWidth
+          onClick={onShareImage}
+          loading={shareImageBusy}
+          loadingLabel={t.share.shareImageBusy}
+        >
+          {t.share.shareImage}
+        </Button>
+      )}
+      <div className={cx('grid gap-[1.125rem]', linkShare ? 'grid-cols-2' : 'grid-cols-3')}>
+        {linkShare && (
+          <Button variant="secondary" size="compact" onClick={linkShare}>
             {t.share.native}
           </Button>
         )}
@@ -51,6 +75,16 @@ export function ShareBar({
           size="compact"
         >
           {t.share.image}
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={onStory}
+          loading={storyBusy}
+          loadingLabel={t.share.imageBusy}
+          aria-label={t.share.storyLabel}
+          size="compact"
+        >
+          {t.share.story}
         </Button>
         <Button variant="secondary" onClick={onLink} aria-label={t.share.linkLabel} size="compact">
           {t.share.link}

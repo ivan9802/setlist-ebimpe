@@ -143,6 +143,13 @@ export const t = {
     castingCta: 'Choisir mes guests',
     // Séquence 5 · Rappel et barre collante (maquette 01b)
     recallTitle: ['À TOI DE', 'COMPOSER.'] as const,
+    // Set-list déjà déposée depuis cet appareil
+    mySetlist: {
+      eyebrow: 'Ta set-list',
+      title: (date: string) => `Déposée le ${date}`,
+      text: 'Retrouve-la pour la partager ou télécharger son image.',
+      action: 'Revoir et partager',
+    },
     stickyCta: 'Composer',
     stickyLabel: 'set-lists',
     // Campagne close (maquette 01c)
@@ -338,6 +345,8 @@ export const t = {
       `Guests souhaités par ${nickname} : des souhaits de fan, pas une annonce.`,
     compose: 'Composer ma set-list',
     share: 'Partager',
+    /** Ouverte depuis l'appareil qui l'a déposée. */
+    mine: "C'est ta set-list : partage-la ou télécharge son image.",
     shareText: (nickname: string, url: string) =>
       `La set-list de ${nickname} pour HIMRA à Ebimpé. Compose la tienne : ${url}`,
     loadError: 'Impossible de charger cette set-list.',
@@ -346,9 +355,14 @@ export const t = {
   share: {
     whatsapp: 'Partager sur WhatsApp',
     native: 'Partager',
+    /** Partage natif de l'image (statut WhatsApp, story), sur les téléphones qui le permettent. */
+    shareImage: "Partager l'image",
+    shareImageBusy: 'Image en préparation…',
     image: 'Image',
     imageLabel: "Télécharger l'image de ma set-list",
     imageBusy: 'Image…',
+    story: 'Story',
+    storyLabel: "Télécharger l'image au format story",
     link: 'Lien',
     linkLabel: 'Copier le lien de ma set-list',
     linkCopied: 'Lien copié.',
@@ -359,6 +373,7 @@ export const t = {
       `Ma set-list pour HIMRA à Ebimpé est déposée. Compose la tienne : ${url}`,
     title: (nickname: string) => `La set-list de ${nickname}`,
     fileName: (code: string) => `ma-set-list-${code}.png`,
+    storyFileName: (code: string) => `ma-set-list-${code}-story.png`,
   },
 
   /** Carte 1 080 × 1 350 (maquette 09, RG-PAR-01). */

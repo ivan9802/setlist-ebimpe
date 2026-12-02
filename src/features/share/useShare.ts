@@ -1,4 +1,4 @@
-// Actions de partage (UC-07, DA §5 « ShareBar ») : WhatsApp, partage natif, image, lien.
+// Actions de partage (UC-07, DA §5 « ShareBar ») : WhatsApp, partage natif, image, story, lien.
 // L'image est préparée en arrière-plan (`prepare`) : au moment d'appuyer sur « Partager », le
 // fichier est prêt et le partage natif reste dans le geste de l'utilisateur, ce qu'exige Safari.
 // Chaque appui est compté par canal, sans attendre (RG-PAR-03). Le lien reste toujours
@@ -7,14 +7,20 @@ import { useCallback, useRef, useState, type RefObject } from 'react'
 import { reportError } from '../../lib/observability.ts'
 import { t } from '../../lib/messages.fr.ts'
 import { copyText, countShare, publicUrl, whatsappHref } from './links.ts'
-import { CARD_HEIGHT, CARD_WIDTH } from './ShareCard.tsx'
+import { CARD_HEIGHT, CARD_WIDTH, STORY_HEIGHT } from './ShareCard.tsx'
 
 export type ImageStatus = 'idle' | 'rendering' | 'ready' | 'error'
+
+/** Carte (1 080 × 1 350, publication) ou story (1 080 × 1 920, statut WhatsApp, Instagram). */
+export type ImageFormat = 'card' | 'story'
+
+const HEIGHTS: Record<ImageFormat, number> = { card: CARD_HEIGHT, story: STORY_HEIGHT }
 
 type Options = {
   code: string
   nickname: string
   cardRef: RefObject<HTMLElement | null>
+  storyRef?: RefObject<HTMLElement | null>
   /** Message court pour le fan (lien copié, échec), affiché par la page. */
   notify: (message: string) => void
 }
@@ -33,44 +39,65 @@ function saveBlob(blob: Blob, name: string): void {
 
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === 'AbortError'
 
-export function useShare({ code, nickname, cardRef, notify }: Options) {
+/** Le navigateur sait-il partager un fichier image (Android, iPhone) ? Sinon, lien seul. */
+export function canShareImages(): boolean {
+  if (typeof navigator === 'undefined' || typeof navigator.canShare !== 'function') return false
+  try {
+    return navigator.canShare({ files: [new File([], 'carte.png', { type: 'image/png' })] })
+  } catch {
+    return false
+  }
+}
+
+const fileName = (code: string, format: ImageFormat) =>
+  format === 'story' ? t.share.storyFileName(code) : t.share.fileName(code)
+
+export function useShare({ code, nickname, cardRef, storyRef, notify }: Options) {
   const url = publicUrl(code)
   const [imageStatus, setImageStatus] = useState<ImageStatus>('idle')
-  /** Le fan attend l'image (il a appuyé sur « Image ») ; la préparation discrète ne compte pas. */
-  const [downloading, setDownloading] = useState(false)
-  const blob = useRef<Blob | null>(null)
-  const pending = useRef<Promise<Blob> | null>(null)
+  /** Format que le fan attend (il a appuyé dessus) ; la préparation discrète ne compte pas. */
+  const [downloading, setDownloading] = useState<ImageFormat | null>(null)
+  const blobs = useRef(new Map<ImageFormat, Blob>())
+  const pending = useRef(new Map<ImageFormat, Promise<Blob>>())
 
-  const render = useCallback((): Promise<Blob> => {
-    if (blob.current) return Promise.resolve(blob.current)
-    if (pending.current) return pending.current
-    const node = cardRef.current
-    if (!node) return Promise.reject(new Error('card_absent'))
-    setImageStatus('rendering')
-    pending.current = import('./renderPng.ts')
-      .then(({ renderPng }) => renderPng(node, CARD_WIDTH, CARD_HEIGHT))
-      .then(
-        (result) => {
-          blob.current = result
-          setImageStatus('ready')
-          return result
-        },
-        (error: unknown) => {
-          pending.current = null
-          setImageStatus('error')
-          reportError(error instanceof Error ? error : new Error('card_render'))
-          throw error
-        },
-      )
-    return pending.current
-  }, [cardRef])
+  const render = useCallback(
+    (format: ImageFormat): Promise<Blob> => {
+      const done = blobs.current.get(format)
+      if (done) return Promise.resolve(done)
+      const inFlight = pending.current.get(format)
+      if (inFlight) return inFlight
+      const node = (format === 'story' ? storyRef : cardRef)?.current
+      if (!node) return Promise.reject(new Error(`${format}_absent`))
+      // Seule la carte pilote l'état affiché : c'est elle que « Partager l'image » envoie.
+      if (format === 'card') setImageStatus('rendering')
+      const job = import('./renderPng.ts')
+        .then(({ renderPng }) => renderPng(node, CARD_WIDTH, HEIGHTS[format]))
+        .then(
+          (result) => {
+            blobs.current.set(format, result)
+            if (format === 'card') setImageStatus('ready')
+            return result
+          },
+          (error: unknown) => {
+            pending.current.delete(format)
+            if (format === 'card') setImageStatus('error')
+            reportError(error instanceof Error ? error : new Error(`${format}_render`))
+            throw error
+          },
+        )
+      pending.current.set(format, job)
+      return job
+    },
+    [cardRef, storyRef],
+  )
 
-  /** Préparation silencieuse de l'image, après l'animation d'arrivée. */
+  /** Préparation silencieuse de la carte, après l'animation d'arrivée. */
   const prepare = useCallback(() => {
-    render().catch(() => {})
+    render('card').catch(() => {})
   }, [render])
 
   const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+  const canShareImage = canNativeShare && canShareImages()
 
   const onWhatsApp = useCallback(() => countShare('whatsapp'), [])
 
@@ -78,9 +105,8 @@ export function useShare({ code, nickname, cardRef, notify }: Options) {
     countShare('native')
     const title = t.share.title(nickname)
     const text = t.share.text(url)
-    const file = blob.current
-      ? new File([blob.current], t.share.fileName(code), { type: 'image/png' })
-      : null
+    const card = blobs.current.get('card')
+    const file = card ? new File([card], t.share.fileName(code), { type: 'image/png' }) : null
     try {
       if (file && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title, text })
@@ -93,17 +119,20 @@ export function useShare({ code, nickname, cardRef, notify }: Options) {
     }
   }, [code, nickname, url, notify])
 
-  const download = useCallback(async () => {
-    countShare('download')
-    setDownloading(true)
-    try {
-      saveBlob(await render(), t.share.fileName(code))
-    } catch {
-      notify(t.share.imageFailed)
-    } finally {
-      setDownloading(false)
-    }
-  }, [code, render, notify])
+  const download = useCallback(
+    async (format: ImageFormat = 'card') => {
+      countShare('download')
+      setDownloading(format)
+      try {
+        saveBlob(await render(format), fileName(code, format))
+      } catch {
+        notify(t.share.imageFailed)
+      } finally {
+        setDownloading(null)
+      }
+    },
+    [code, render, notify],
+  )
 
   const copyLink = useCallback(async () => {
     countShare('copy')
@@ -114,6 +143,7 @@ export function useShare({ code, nickname, cardRef, notify }: Options) {
     url,
     whatsappHref: whatsappHref(url),
     canNativeShare,
+    canShareImage,
     imageStatus,
     downloading,
     prepare,
