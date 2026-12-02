@@ -66,7 +66,7 @@ Ces réglages ne sont pas dans le dépôt : `supabase/config.toml` ne règle que
 | 4.7 | Cloudflare → Worker → Settings → Variables | Secrets `SUPABASE_SECRET_KEY` (clé `sb_secret_…` du **même** projet) et `TURNSTILE_SECRET_KEY` posés ; aucun secret en variable en clair | ✅ 29/11 (soumission réelle passée) | ☐ |
 | 4.8 | GitHub → Settings → Environments | `staging` : `SUPABASE_ACCESS_TOKEN` est un jeton personnel `sbp_…` (le déploiement du 29/11 a échoué sur ce point). `production` : approbation manuelle requise | ✅ 29/11 | ☐ |
 | 4.9 | GitHub → Settings → Branches | `main` et `develop` protégées : PR, CI verte et une approbation, sans contournement par les admins (#16 et #22 ont été fusionnées sans approbation enregistrée) | ✅ `develop` | — (`main` à vérifier) |
-| 4.10 | Navigateur, sur l'URL déployée | Les tests anon de 010 rejoués à la main avec la clé publiable : `select` sur une table → refus ; `rpc/submit_playlist` → refus ; `rpc/admin_dashboard` → refus | ✅ 29/11 (6/6) | ☐ après la release |
+| 4.10 | Navigateur, sur l'URL déployée | Les tests anon de 010 rejoués à la main avec la clé publiable : `select` sur une table → refus ; `rpc/submit_playlist` → refus ; `rpc/admin_dashboard` → refus | ✅ 29/11 (6/6) | ✅ 02/12 (7/7) |
 
 **Suivi** (Koffi, avec Claude Code) :
 - **29/11, préproduction** (`cbuqrkrrgmjwaclowjky`) :
@@ -76,6 +76,7 @@ Ces réglages ne sont pas dans le dépôt : `supabase/config.toml` ne règle que
   - 4.10 : rejeu anon avec la clé publiable, 6 sur 6 (lecture de `playlists` et `admin_users` 401, `admin_dashboard` et `admin_set_playlist_status` 401, `submit_playlist` 404, `get_catalog` 200).
 - **29/11, production** (`fqkbrbdgzqptydjsvygo`) : 4.1 à 4.3 réglés et utilisateur admin créé. La base n'a pas encore de migration : 4.6 et 4.10 se font après la release.
 - **30/11** : le Worker de production s'appelle maintenant `tracklist`, servi sur `https://tracklist.concert-ebimpe.workers.dev`. La **Site URL** de la production (4.4) est à remplacer par cette adresse, et le widget Turnstile de production doit l'autoriser.
+- **02/12, production** : 4.10 rejoué sur `https://tracklist.concert-ebimpe.workers.dev`, 7 sur 7 (lecture de `playlists` et `admin_users` 401, `admin_dashboard` et `admin_set_playlist_status` 401, `submit_playlist` 404, `get_catalog` 200, `/api/catalog` par le Worker 200 avec cache `MISS` au premier appel).
 
 ## 5. Risques acceptés
 
