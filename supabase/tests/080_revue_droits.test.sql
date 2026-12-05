@@ -55,8 +55,8 @@ select is(
   (select array_agg(n.nspname || '.' || p.proname order by n.nspname, p.proname)
    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname in ('public', 'private') and has_function_privilege('anon', p.oid, 'execute')),
-  array['public.get_catalog', 'public.get_public_playlist', 'public.get_stats'],
-  'anon : les 3 lectures publiques et rien d''autre (partages comptés par le Worker)'
+  array['public.get_catalog', 'public.get_challenges', 'public.get_public_playlist', 'public.get_stats'],
+  'anon : les 4 lectures publiques et rien d''autre (partages comptés par le Worker)'
 );
 select is(
   (select array_agg(n.nspname || '.' || p.proname order by n.nspname, p.proname)
@@ -65,7 +65,7 @@ select is(
   array['public.admin_cancel_challenge', 'public.admin_close_challenge', 'public.admin_dashboard',
         'public.admin_export_playlists', 'public.admin_import_catalog', 'public.admin_list_challenges',
         'public.admin_publish_challenge', 'public.admin_refresh_stats_full', 'public.admin_save_challenge',
-        'public.admin_set_playlist_status', 'public.get_catalog',
+        'public.admin_set_playlist_status', 'public.get_catalog', 'public.get_challenges',
         'public.get_public_playlist', 'public.get_stats', 'public.is_admin'],
   'authenticated : fonctions publiques, is_admin et procédures admin (qui vérifient is_admin)'
 );
@@ -73,9 +73,9 @@ select is(
   (select array_agg(n.nspname || '.' || p.proname order by n.nspname, p.proname)
    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname in ('public', 'private') and has_function_privilege('service_role', p.oid, 'execute')),
-  array['public.get_catalog', 'public.get_public_playlist', 'public.get_stats', 'public.increment_share',
-        'public.is_admin', 'public.submit_playlist'],
-  'service_role (Worker) : submit_playlist et lectures publiques, aucune procédure admin'
+  array['public.get_catalog', 'public.get_challenges', 'public.get_public_playlist', 'public.get_stats',
+        'public.increment_share', 'public.is_admin', 'public.submit_playlist', 'public.submit_playlist_v2'],
+  'service_role (Worker) : submit_playlist (v1 et v2) et lectures publiques, aucune procédure admin'
 );
 select is(
   (select coalesce(array_agg(n.nspname || '.' || p.proname order by n.nspname, p.proname), '{}')

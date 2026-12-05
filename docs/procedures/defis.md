@@ -63,6 +63,15 @@ Possible tant que le défi n'a reçu aucune set-list. Il disparaît du site et l
 select public.admin_cancel_challenge(<id>);
 ```
 
+## Déployer la participation aux défis (sprint 2)
+
+Ordre imposé : la base d'abord, le Worker ensuite. Le Worker du sprint 2 appelle `submit_playlist_v2` : déployé avant la migration, toutes les soumissions échoueraient.
+
+1. Préproduction : appliquer `20261207000100_submit_v2.sql`, lancer `supabase test db`, puis déployer le Worker `hute-staging` et vérifier `GET /api/challenges` et un dépôt avec un défi en cours.
+2. Production, après revue, sauvegarde vérifiée et accord du porteur : migration, puis Worker `tracklist`.
+
+Retour arrière : redéployer le Worker précédent suffit. Il appelle `submit_playlist` (6 arguments), toujours présente en enveloppe de la v2 ; la migration reste en place, sans effet visible. Ne pas supprimer `submit_playlist_v2` tant qu'un Worker l'appelle.
+
 ## Vérifier
 
 Chaque action figure dans l'écran *Journal* (filtre « Défis ») :

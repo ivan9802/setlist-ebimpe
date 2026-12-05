@@ -17,6 +17,11 @@ export type SubmitRequest = {
   turnstileToken: string
   /** Champ piège : doit rester vide. */
   website: string
+  /**
+   * Défi affiché au moment de composer (ADR-011). Absent ou null : rattachement au défi actif
+   * s'il y en a un. Un défi terminé, annulé ou inconnu est refusé (`challenge_closed`).
+   */
+  challengeId?: number | null | undefined
 }
 
 export type SubmitResponse = { code: string }

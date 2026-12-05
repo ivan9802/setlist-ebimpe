@@ -1,4 +1,4 @@
-// GET /api/catalog et GET /api/stats : les deux lectures publiques les plus fréquentes, servies
+// GET /api/catalog, /api/stats et /api/challenges : les lectures publiques les plus fréquentes, servies
 // depuis la mémoire du Worker pour protéger la base (test de charge du 2026-12-02 : la préproduction
 // sature vers 15 à 50 requêtes/s quand le navigateur appelle PostgREST directement).
 //
@@ -14,6 +14,7 @@
 //
 // Ouverture et fermeture de la campagne : `isOpen` peut retarder de CATALOG_TTL_MS sur l'heure
 // réglée. La base reste seule juge à la soumission (submit_playlist vérifie la campagne).
+import { CHALLENGES_TTL_MS } from '../../shared/constants.ts'
 import { rpc } from '../db.ts'
 import type { Env } from '../env.ts'
 import { jsonText } from '../http.ts'
@@ -26,6 +27,9 @@ export const STALE_MAX_MS = 15 * 60_000
 export const PUBLIC_READS = {
   catalog: { fn: 'get_catalog', ttlMs: CATALOG_TTL_MS },
   stats: { fn: 'get_stats', ttlMs: STATS_TTL_MS },
+  // ADR-010 : défi en cours, prochain et historique. Un défi peut s'afficher ouvert ou fermé avec
+  // au plus 30 s de retard sur l'heure réglée ; la base reste seule juge à la soumission.
+  challenges: { fn: 'get_challenges', ttlMs: CHALLENGES_TTL_MS },
 } as const
 
 export type PublicReadName = keyof typeof PUBLIC_READS

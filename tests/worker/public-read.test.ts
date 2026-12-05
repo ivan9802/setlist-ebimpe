@@ -54,6 +54,14 @@ const get = (path: string, method = 'GET') =>
   worker.fetch(new Request(`${ORIGIN}${path}`, { method }), env)
 
 describe('GET /api/catalog et /api/stats', () => {
+  it('GET /api/challenges lit get_challenges, puis sert sa copie (ADR-010)', async () => {
+    await get('/api/challenges')
+    const res = await get('/api/challenges')
+    expect(await res.json()).toEqual({ fn: 'get_challenges', version: 1 })
+    expect(res.headers.get('x-cache')).toBe('hit')
+    expect(dbCalls).toEqual(['get_challenges'])
+  })
+
   it('renvoie la lecture de la base en JSON, jamais mise en cache par le navigateur', async () => {
     const res = await get('/api/catalog')
     expect(res.status).toBe(200)

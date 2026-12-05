@@ -19,6 +19,7 @@ import {
   statsFull,
 } from '../tests/fixtures/stats.ts'
 import { FakeSupabase } from '../tests/fixtures/admin.ts'
+import { challengesActive } from '../tests/fixtures/challenges-public.ts'
 import { FAKE_TURNSTILE_SCRIPT } from '../tests/fixtures/turnstile.ts'
 
 export const MOCK_PREFIX = '/__mock__'
@@ -109,7 +110,8 @@ export function mockApi(): Plugin {
       const admin = new FakeSupabase()
       server.middlewares.use(MOCK_PREFIX, (req: IncomingMessage, res: ServerResponse, next) => {
         const url = new URL(req.url ?? '/', 'http://mock')
-        const publicRpc = /^\/rest\/v1\/rpc\/(get_catalog|get_stats|get_public_playlist)$/
+        const publicRpc =
+          /^\/rest\/v1\/rpc\/(get_catalog|get_stats|get_challenges|get_public_playlist)$/
         if (publicRpc.test(url.pathname)) return next()
         void (async () => {
           const reply = admin.handle({
@@ -177,6 +179,9 @@ export function mockApi(): Plugin {
                 return reply(200, scenario.catalog())
               case 'get_stats':
                 return reply(200, scenario.stats())
+              // Un défi en cours, un à venir et un terminé (tests/fixtures/challenges-public.ts).
+              case 'get_challenges':
+                return reply(200, challengesActive())
               case 'get_public_playlist':
                 return reply(200, playlistOf(String(args.p_code ?? '')))
               default:

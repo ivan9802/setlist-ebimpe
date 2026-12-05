@@ -14,6 +14,7 @@ function routeOf(pathname: string): Route {
   if (pathname === '/api/share') return 'share'
   if (pathname === '/api/catalog') return 'catalog'
   if (pathname === '/api/stats') return 'stats'
+  if (pathname === '/api/challenges') return 'challenges'
   return 'unknown'
 }
 
@@ -57,7 +58,7 @@ export default {
       const requestId = requestIdOf(request)
       const route = routeOf(pathname)
       try {
-        if (route === 'catalog' || route === 'stats') {
+        if (route === 'catalog' || route === 'stats' || route === 'challenges') {
           if (request.method !== 'GET') return methodNotAllowed('GET', requestId)
           const { response, cache } = await publicReadResponse(route, env, requestId)
           // Les lectures servies depuis la mémoire ne sont pas journalisées : à plusieurs centaines

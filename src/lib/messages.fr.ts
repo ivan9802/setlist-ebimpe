@@ -246,6 +246,26 @@ export const t = {
     loadError: 'Impossible de charger les guests.',
   },
 
+  // Défis quotidiens (ADR-010, maquette 19) : bloc de l'accueil et rappel dans le compositeur.
+  challenge: {
+    eyebrow: 'Défi du jour',
+    motto: 'Un jour, un défi. Les Ultras décident.',
+    status: { upcoming: 'À venir', active: 'En cours', completed: 'Terminé' },
+    until: (date: string, time: string) => `Jusqu'au ${date} à ${time}`,
+    opensOn: (date: string, time: string) => `Ouvre le ${date} à ${time}`,
+    endedOn: (date: string, time: string) => `Terminé le ${date} à ${time}`,
+    count: (count: string, n: number) =>
+      `${count} ${plural(n, 'set-list pour ce défi', 'set-lists pour ce défi')}`,
+    countSr: (count: string, n: number) =>
+      `${count} ${plural(n, 'set-list déposée', 'set-lists déposées')} pour ce défi`,
+    cta: 'RELEVER LE DÉFI',
+    upcomingNote: 'En attendant, ta set-list libre compte déjà dans les résultats.',
+    results: 'Voir les résultats',
+    reminder: 'Ta set-list répond au défi :',
+    retryCurrent: 'Envoyer pour le défi en cours',
+    retryFree: 'Envoyer sans défi',
+  },
+
   recap: {
     title: 'Signe ta set-list',
     sheetLabel: 'Ta set-list',

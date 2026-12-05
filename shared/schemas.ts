@@ -29,6 +29,8 @@ export const SubmissionSchema = z.strictObject({
   turnstileToken: z.string().check(z.minLength(1), z.maxLength(2048)),
   /** Champ piège : un robot qui remplit tout le remplit aussi. */
   website: z.string().check(z.maxLength(0)),
+  /** ADR-011 : défi affiché ; la base vérifie qu'il est actif. */
+  challengeId: z.optional(z.nullable(id)),
 })
 
 export type Submission = z.infer<typeof SubmissionSchema>

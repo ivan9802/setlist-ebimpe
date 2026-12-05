@@ -7,16 +7,19 @@ import { draftStore } from '../../src/features/draft/store.ts'
 import { readMySetlists } from '../../src/features/share/mySetlists.ts'
 import { resetResourceCache } from '../../src/lib/useResource.ts'
 import { catalogClosed, makeCatalog } from '../fixtures/catalog.ts'
+import { challengesActive, challengesNone } from '../fixtures/challenges-public.ts'
 import { FIXTURE_CODE } from '../fixtures/stats.ts'
 import { FAKE_TURNSTILE_TOKEN } from '../fixtures/turnstile.ts'
 
 const rpc = vi.fn()
 const apiPost = vi.fn()
 const token = vi.fn()
+const readChallenges = vi.fn()
 vi.mock('../../src/lib/api.ts', () => ({
   rpc: (...args: unknown[]) => rpc(...args),
   apiPost: (...args: unknown[]) => apiPost(...args),
-  readPublic: (fn: string, options: unknown) => rpc(fn, {}, options),
+  readPublic: (fn: string, options: unknown) =>
+    fn === 'get_challenges' ? readChallenges() : rpc(fn, {}, options),
 }))
 vi.mock('../../src/lib/env.ts', () => ({
   env: { supabaseUrl: '', supabasePublishableKey: '', turnstileSiteKey: 'cle-de-test' },
@@ -70,6 +73,7 @@ beforeEach(() => {
   rpc.mockResolvedValue({ ok: true, value: makeCatalog() })
   apiPost.mockResolvedValue({ ok: true, value: { code: FIXTURE_CODE } })
   token.mockResolvedValue(FAKE_TURNSTILE_TOKEN)
+  readChallenges.mockResolvedValue({ ok: true, value: challengesNone() })
 })
 
 afterEach(() => {
@@ -77,6 +81,7 @@ afterEach(() => {
   rpc.mockReset()
   apiPost.mockReset()
   token.mockReset()
+  readChallenges.mockReset()
 })
 
 describe('récapitulatif (maquette 05)', () => {
@@ -262,5 +267,48 @@ describe('dépôt (UC-06, architecture §8.1)', () => {
       '/composer/morceaux',
     )
     expect(deposit().getAttribute('aria-disabled')).toBe('true')
+  })
+})
+
+describe('défi du jour (ADR-011)', () => {
+  it('sans défi en cours : pas de rappel, la set-list part sans défi', async () => {
+    renderStep()
+    await ready()
+    expect(screen.queryByText('Ta set-list répond au défi :')).toBeNull()
+    fireEvent.click(deposit())
+    await waitFor(() => expect(apiPost).toHaveBeenCalledTimes(1))
+    expect(sentBodies()[0]?.challengeId).toBeNull()
+  })
+
+  it('défi en cours : rappel affiché, la set-list part avec son identifiant', async () => {
+    readChallenges.mockResolvedValue({ ok: true, value: challengesActive() })
+    renderStep()
+    await ready()
+    expect(await screen.findByText('Cinq titres, pas un de plus')).toBeTruthy()
+    fireEvent.click(deposit())
+    await waitFor(() => expect(apiPost).toHaveBeenCalledTimes(1))
+    expect(sentBodies()[0]?.challengeId).toBe(2)
+  })
+
+  it('défi clôturé entre-temps : bannière, puis renvoi sans ce défi, même clé', async () => {
+    readChallenges.mockResolvedValue({ ok: true, value: challengesActive() })
+    apiPost.mockResolvedValueOnce({ ok: false, error: { code: 'challenge_closed', status: 409 } })
+    renderStep()
+    await ready()
+    await screen.findByText('Cinq titres, pas un de plus')
+    // La base dit le défi clos ; la relecture n'en montre plus aucun.
+    readChallenges.mockResolvedValue({ ok: true, value: challengesNone() })
+    fireEvent.click(deposit())
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('Ce défi est terminé. Ta set-list est gardée')
+    await waitFor(() => expect(readChallenges).toHaveBeenCalledTimes(2))
+    fireEvent.click(await screen.findByRole('button', { name: 'Envoyer sans défi' }))
+    await waitFor(() =>
+      expect(screen.getByTestId('lieu').textContent).toBe(`/merci/${FIXTURE_CODE}`),
+    )
+    const [first, second] = sentBodies()
+    expect(first?.challengeId).toBe(2)
+    expect(second?.challengeId).toBeNull()
+    expect(second?.idempotencyKey).toBe(first?.idempotencyKey)
   })
 })

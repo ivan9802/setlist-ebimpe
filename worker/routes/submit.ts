@@ -1,6 +1,6 @@
 // POST /api/submit (architecture §5.7.1 et §8.1, ADR-005) : seule écriture publique.
 // Ordre : gardes (type, origine, débit par IP, taille, champ piège) → Turnstile → schéma Zod partagé →
-// submit_playlist avec la clé secrète. La base revérifie toutes les règles (RG-VAL-01).
+// submit_playlist_v2 avec la clé secrète. La base revérifie toutes les règles (RG-VAL-01).
 import type { SubmitResponse } from '../../shared/api-types.ts'
 import type { ErrorField } from '../../shared/errors.ts'
 import { nicknameIssue } from '../../shared/nickname.ts'
@@ -90,13 +90,16 @@ export async function submit(
   }
 
   const submission = parsed.data
-  const result = await rpc<SubmitResult>(env, 'submit_playlist', {
+  // ADR-011 : la v2 rattache la participation au défi demandé (refusé s'il n'est plus actif) ou,
+  // sans défi demandé, au défi actif s'il y en a un.
+  const result = await rpc<SubmitResult>(env, 'submit_playlist_v2', {
     p_nickname: submission.nickname,
     p_track_ids: submission.trackIds,
     p_guest_ids: submission.guestIds,
     p_notice_version: submission.noticeVersion,
     p_idempotency_key: submission.idempotencyKey,
     p_compose_duration_s: submission.composeDurationS,
+    p_challenge_id: submission.challengeId ?? null,
   })
 
   if (!result || typeof result.code !== 'string') {

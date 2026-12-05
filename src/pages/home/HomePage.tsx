@@ -6,6 +6,7 @@ import { useCatalog } from '../../features/catalog/useCatalog.ts'
 import { useStats } from '../../features/results/useStats.ts'
 import { t } from '../../lib/messages.fr.ts'
 import { CastingSection } from './CastingSection.tsx'
+import { ChallengeSection } from './ChallengeSection.tsx'
 import { MySetlistSection } from './MySetlistSection.tsx'
 import { Opening } from './Opening.tsx'
 import { RecallSection } from './RecallSection.tsx'
@@ -30,6 +31,7 @@ export function HomePage() {
         eventLabel={catalog?.campaign.eventLabel ?? t.home.eventLabel}
         participations={participations}
       />
+      <ChallengeSection closed={closed} />
       <MySetlistSection />
       {!closed && <SheetSection catalog={catalog} />}
       <TribuneSection stats={stats} />

@@ -47,12 +47,17 @@ Légende : `[x]` fait, `[ ]` à faire, `[~]` en cours.
 
 ## Sprint 2 : affichage public et participation
 
-- [ ] BACK : `submit_playlist_v2`, `submit_playlist` en enveloppe, `get_challenges`
-- [ ] BACK : `challengeId?` dans `SubmitRequest` et `SubmissionSchema` ; Worker branché sur la v2 ; route `GET /api/challenges` dans `public-read.ts`
-- [ ] BACK : pgTAP `130_soumission_defi.test.sql`, tests Worker
-- [ ] FRONT : bloc « DÉFI DU JOUR » de l'accueil (aucun, à venir, actif, terminé ; bouton « RELEVER LE DÉFI »)
-- [ ] FRONT : rappel du défi dans le compositeur, envoi de `challengeId`, gestion de `challenge_closed`
-- [ ] OPS : E2E Playwright mobile (Chromium et WebKit, 360 px), budget de 500 Ko vérifié
+- [x] BACK : migration `20261207000100_submit_v2.sql` : `submit_playlist_v2`, `submit_playlist` en enveloppe, `get_challenges` (ouverte à `anon`)
+- [x] BACK : `challengeId?` dans `SubmitRequest` et `SubmissionSchema` ; Worker branché sur la v2 ; route `GET /api/challenges` dans `public-read.ts` (mémoire de 30 s)
+- [x] BACK : pgTAP `130_soumission_defi.test.sql` (24 assertions), tests 010 et 080 mis à jour ; tests Worker (v2, `challenge_closed`, `/api/challenges`)
+- [x] FRONT : bloc « DÉFI DU JOUR » de l'accueil (aucun, à venir, actif, terminé ; bouton « RELEVER LE DÉFI » masqué si la campagne est close) ; bascule à l'heure sans relecture
+- [x] FRONT : rappel du défi dans le compositeur (bandeau aux étapes 1 et 2, ligne au récapitulatif), envoi de `challengeId`, `challenge_closed` : bannière, relecture des défis, renvoi avec la même clé pour le défi suivant ou sans défi
+- [x] OPS : E2E `defis.spec.ts` (mobile 360 px et ordinateur, Chromium) ; budgets vérifiés (JS initial 97,4 Ko / 110 Ko)
+- [ ] OPS : E2E sous WebKit (projet Playwright absent du dépôt)
+- [ ] OPS : migration appliquée en préproduction (`hute-staging`) **avant** le Worker, `supabase test db` vert en CI
+- [ ] FRONT : maquettes 19 et 20 à valider
+
+Note : `CA-NF-01` (CLS de `/composer/morceaux` sur mobile, 0,75) échoue aussi sur le commit du sprint 1 avec le banc local : ce n'est pas lié aux défis. À vérifier en CI.
 
 **Critères d'acceptation**
 - Une participation pendant le défi lui est rattachée ; après la clôture, elle est refusée (`challenge_closed`) ; campagne fermée → `closed`.
