@@ -13,3 +13,5 @@ Format : contexte, décision, conséquences. Une décision remplacée n'est pas 
 | [007](007-pas-de-supabase-js-public.md) | Pas de supabase-js dans le bundle public | Accepté |
 | [008](008-catalogue-erreurs.md) | Catalogue d'erreurs unique et traduction centralisée | Accepté |
 | [009](009-preproduction-worker-distinct.md) | Préproduction sur un Worker distinct (`hute-staging`) | Accepté |
+| [010](010-defis-quotidiens.md) | Défis quotidiens : une table, état stocké et état calculé, pas de chevauchement garanti par la base | Accepté |
+| [011](011-soumission-v2-defi.md) | `submit_playlist_v2` et `challengeId` optionnel dans `POST /api/submit` | Accepté |

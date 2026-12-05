@@ -98,5 +98,56 @@ export type PublicPlaylist = {
   guests: { name: string }[]
 }
 
+/**
+ * État public d'un défi (ADR-010). `draft` et `cancelled` ne sortent jamais de la base vers le
+ * public ; `active` et `completed` sont calculés à partir de l'heure, pas stockés.
+ */
+export type ChallengePublicStatus = 'scheduled' | 'active' | 'completed'
+
+/** Un défi tel que le public le voit (`get_challenges`). Dates ISO 8601, affichées à Abidjan. */
+export type ChallengeSummary = {
+  id: number
+  title: string
+  description: string
+  startsAt: string
+  endsAt: string
+  status: ChallengePublicStatus
+  /** Participations valides comptées au dernier instantané (retard d'une minute au plus). */
+  participations: number
+}
+
+/**
+ * Retour de `get_challenges()`, servi par `GET /api/challenges`.
+ * `current` : le défi actif, s'il y en a un. `next` : le prochain programmé.
+ * `history` : les défis terminés, du plus récent au plus ancien (30 au plus).
+ */
+export type Challenges = {
+  computedAt: string
+  current: ChallengeSummary | null
+  next: ChallengeSummary | null
+  history: ChallengeSummary[]
+}
+
+export type ChallengeRankedTrack = {
+  trackId: number
+  title: string
+  selections: number
+  firstPositions: number
+}
+
+/**
+ * Retour de `get_challenge_stats(p_id)`, servi par `GET /api/challenges/:id/stats` ; null si le défi
+ * est inconnu, brouillon ou annulé. Classements à null sous `RESULTS_THRESHOLD` (D-4), comme `Stats`.
+ */
+export type ChallengeStats = {
+  challengeId: number
+  computedAt: string
+  totals: { participations: number; trackSelections: number }
+  /** Les `CHALLENGE_TOP_SIZE` premiers de `ranking`. */
+  top: ChallengeRankedTrack[] | null
+  /** `CHALLENGE_RANKING_SIZE` morceaux au plus ; même tri que `Stats.topTracks` (RG-RES-05). */
+  ranking: ChallengeRankedTrack[] | null
+}
+
 /** Format du code public : 10 caractères Crockford base32 (RG-VAL-08). */
 export const PUBLIC_CODE_PATTERN = /^[0-9A-HJKMNP-TV-Z]{10}$/

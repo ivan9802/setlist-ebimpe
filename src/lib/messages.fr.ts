@@ -13,6 +13,8 @@ const ERRORS: Record<ErrorCode, string> = {
   nickname_blocked: "Ce pseudo n'est pas accepté. Choisis-en un autre.",
   verification: "On n'a pas pu vérifier ta participation. Réessaie dans un instant.",
   closed: 'Les set-lists sont closes. Découvre les résultats.',
+  challenge_closed:
+    'Ce défi est terminé. Ta set-list est gardée : envoie-la pour le défi en cours.',
   inactive_items: 'Certains choix ne sont plus disponibles. Retire-les puis valide à nouveau.',
   notice_outdated: 'Les conditions ont été mises à jour. Relis-les avant de valider.',
   payload_too_large: TECHNICAL,

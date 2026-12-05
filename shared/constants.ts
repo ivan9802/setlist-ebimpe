@@ -22,3 +22,15 @@ export const RESULTS_BY_PROJECT_THRESHOLD = 50
 
 /** ADR-004 : sondage des résultats quand l'onglet est visible. */
 export const STATS_POLL_INTERVAL_MS = 60_000
+
+/** ADR-010 : longueurs du titre et de la consigne d'un défi (contraintes de `challenges`). */
+export const CHALLENGE_TITLE_MIN = 3
+export const CHALLENGE_TITLE_MAX = 80
+export const CHALLENGE_DESCRIPTION_MAX = 400
+
+/** ADR-010 : classement d'un défi (taille) et podium affiché en tête (top 5). */
+export const CHALLENGE_RANKING_SIZE = 20
+export const CHALLENGE_TOP_SIZE = 5
+
+/** ADR-010 : durée de validité des lectures de défis dans la mémoire du Worker. */
+export const CHALLENGES_TTL_MS = 30_000
