@@ -28,7 +28,7 @@ select is(
          group by table_name) g),
   array[
     'admin_actions:SELECT', 'admin_users:SELECT', 'blocked_terms:DELETE,INSERT,SELECT',
-    'campaign_settings:SELECT,UPDATE', 'guest_stats:SELECT', 'guests:DELETE,INSERT,SELECT,UPDATE',
+    'campaign_settings:SELECT,UPDATE', 'challenges:SELECT', 'guest_stats:SELECT', 'guests:DELETE,INSERT,SELECT,UPDATE',
     'playlists:SELECT', 'projects:DELETE,INSERT,SELECT,UPDATE', 'share_counters:SELECT',
     'stats_snapshot:SELECT', 'track_stats:SELECT', 'tracks:DELETE,INSERT,SELECT,UPDATE'
   ],
@@ -62,8 +62,10 @@ select is(
   (select array_agg(n.nspname || '.' || p.proname order by n.nspname, p.proname)
    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname in ('public', 'private') and has_function_privilege('authenticated', p.oid, 'execute')),
-  array['public.admin_dashboard', 'public.admin_export_playlists', 'public.admin_import_catalog',
-        'public.admin_refresh_stats_full', 'public.admin_set_playlist_status', 'public.get_catalog',
+  array['public.admin_cancel_challenge', 'public.admin_close_challenge', 'public.admin_dashboard',
+        'public.admin_export_playlists', 'public.admin_import_catalog', 'public.admin_list_challenges',
+        'public.admin_publish_challenge', 'public.admin_refresh_stats_full', 'public.admin_save_challenge',
+        'public.admin_set_playlist_status', 'public.get_catalog',
         'public.get_public_playlist', 'public.get_stats', 'public.is_admin'],
   'authenticated : fonctions publiques, is_admin et procédures admin (qui vérifient is_admin)'
 );

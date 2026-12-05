@@ -29,12 +29,15 @@ Légende : `[x]` fait, `[ ]` à faire, `[~]` en cours.
 
 ## Sprint 1 : base de données et gestion administrative
 
-- [ ] BACK : migration `challenges` (table, contraintes, exclusion GiST, `challenge_id`, index, RLS, `audit_row`, immuabilité)
-- [ ] BACK : `private.challenge_status`, `private.active_challenge_id`
-- [ ] BACK : `admin_list_challenges`, `admin_save_challenge`, `admin_publish_challenge`, `admin_close_challenge`, `admin_cancel_challenge`, avec journal `admin_actions`
-- [ ] BACK : pgTAP `120_defis.test.sql` ; concordance des longueurs dans `sql-contracts.test.ts`
-- [ ] FRONT : section « Défis » de l'admin (liste, formulaire en heure d'Abidjan, publier, clôturer, annuler, historique)
-- [ ] OPS : migration appliquée en préproduction, `supabase test db` vert en CI
+- [x] BACK : migration `20261206000100_challenges.sql` (table, contraintes, exclusion GiST, `challenge_id`, index, RLS, `audit_row`, immuabilité)
+- [x] BACK : `private.challenge_status`, `private.active_challenge_id`
+- [x] BACK : migration `20261206000200_challenges_admin.sql` : `admin_list_challenges`, `admin_save_challenge`, `admin_publish_challenge`, `admin_close_challenge`, `admin_cancel_challenge` (journal par `audit_row`)
+- [x] BACK : pgTAP `120_defis.test.sql` (41 assertions), test 080 mis à jour ; concordance des longueurs et des codes dans `sql-contracts.test.ts`
+- [x] FRONT : section « Défis » de l'admin (liste, panneau de saisie en heure d'Abidjan, publier, clôturer, annuler) ; filtre « Défis » du journal
+- [x] FRONT : faux Supabase étendu (`tests/fixtures/challenges.ts`), tests unitaires `admin-challenges.test.ts`, E2E admin « défis quotidiens »
+- [x] Fiche `docs/procedures/defis.md`
+- [ ] OPS : migrations appliquées en préproduction (`hute-staging`), `supabase test db` vert en CI
+- [ ] FRONT : maquettes 21 et 22 à valider (Figma connecté, fichier à produire)
 
 **Critères d'acceptation**
 - Deux défis publiés qui se chevauchent sont refusés par la base (`HUTE_CHALLENGE_OVERLAP`), même par SQL direct.

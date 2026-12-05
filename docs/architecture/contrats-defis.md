@@ -22,9 +22,9 @@
 | Générateur d'images (`ShareCard`, `StoryCard`, `renderPng`, `SetlistShare`, `useShare`) | Réutilisé, avec un prop optionnel en plus |
 | Compte, points, classement par pseudo | Aucun |
 
-## 2. Schéma de données (sprint 1)
+## 2. Schéma de données
 
-Migration `20261206000100_challenges.sql` (additive) :
+Migration `20261206000100_challenges.sql` (sprint 1, additive) pour `challenges` et `playlists.challenge_id` ; les deux tables de statistiques arrivent avec la migration du sprint 3 (§6) :
 
 ```sql
 create table public.challenges (
@@ -71,8 +71,8 @@ Autres objets :
 - `private.challenge_status(c public.challenges) returns text` : `draft`, `scheduled`, `active`, `completed` ou `cancelled`. C'est la même règle que `challengeStatusAt` (`shared/challenges.ts`) : début inclus, fin exclue.
 - `private.active_challenge_id() returns smallint` : le défi actif à `now()`, ou `null`.
 - `playlists_guard_update` : `challenge_id` ajouté à la liste immuable (RG-VAL-06).
-- RLS : `challenges_admin_select`, `challenge_track_stats_admin_select` et `challenge_stats_snapshot_admin_select` (`is_admin()`). Aucun droit pour `anon`. Pas d'`insert`, `update` ni `delete` pour `authenticated`.
-- `audit_row` est posé sur `challenges`, en plus des entrées détaillées des fonctions admin.
+- RLS : `challenges_admin_select` (`is_admin()`), puis au sprint 3 la même politique sur les deux tables de statistiques. Aucun droit pour `anon`. Pas d'`insert`, `update` ni `delete` pour `authenticated` : `authenticated` n'a que `SELECT` (figé par le test 080).
+- `audit_row` est posé sur `challenges` : c'est le journal des défis (§4).
 
 ## 3. Contrats publics
 
@@ -120,7 +120,7 @@ Les défis `draft` et `cancelled` ne sont jamais renvoyés. L'accueil affiche qu
 
 ### 3.3 `GET /api/challenges/:id/stats` → `ChallengeStats | null` (sprint 3)
 
-Fonction `public.get_challenge_stats(p_id smallint)` : lecture d'une ligne de `challenge_stats_snapshot`. Elle renvoie `null` (HTTP 404 côté Worker) si le défi est inconnu, brouillon ou annulé. L'identifiant est validé (`^[1-9][0-9]{0,4}$`) avant tout appel. Mémoire du Worker : une entrée par défi, 30 s.
+Fonction `public.get_challenge_stats(p_id integer)` : lecture d'une ligne de `challenge_stats_snapshot`. Elle renvoie `null` (HTTP 404 côté Worker) si le défi est inconnu, brouillon ou annulé. L'identifiant est validé (`^[1-9][0-9]{0,4}$`) avant tout appel. Mémoire du Worker : une entrée par défi, 30 s.
 
 ```ts
 type ChallengeStats = {
@@ -140,15 +140,17 @@ Champ ajouté au JSON : `challenge: { id: number; title: string } | null`. Les l
 
 ## 4. Contrats admin (sprint 1)
 
-Chaque fonction appelle d'abord `private.require_admin()`, s'exécute en `security definer` et n'est exécutable que par `authenticated`. Toute action importante écrit une ligne dans `admin_actions` (`target_table = 'challenges'`).
+Chaque fonction appelle d'abord `private.require_admin()`, s'exécute en `security definer` et n'est exécutable que par `authenticated`. `p_id` est un `integer`, pour qu'un appel en console (`select admin_close_challenge(12)`) fonctionne sans conversion. Chaque écriture est journalisée dans `admin_actions` (`target_table = 'challenges'`) par le déclencheur `audit_row`, avec l'ancien et le nouvel état ; l'écran Journal les regroupe sous « Défis ».
+
+Règles de modification : un brouillon ou un défi à venir se modifie entièrement ; un défi en cours ne se corrige que sur le titre et la consigne (dates figées, `HUTE_CHALLENGE_LOCKED`) ; un défi terminé ou annulé ne change plus.
 
 | Fonction | Rôle | Erreurs |
 |---|---|---|
 | `admin_list_challenges()` → `AdminChallenge[]` | Historique, état calculé, participations valides et exclues | `HUTE_FORBIDDEN` |
-| `admin_save_challenge(p_id, p_title, p_description, p_starts_at, p_ends_at)` → `AdminChallenge` | Crée (`p_id` null) ou modifie un brouillon, ou un défi programmé pas encore ouvert | `HUTE_CHALLENGE_INVALID`, `HUTE_CHALLENGE_LOCKED`, `HUTE_CHALLENGE_OVERLAP`, `HUTE_NOT_FOUND` |
+| `admin_save_challenge(p_id, p_title, p_description, p_starts_at, p_ends_at)` → `AdminChallenge` | Crée (`p_id` null, brouillon) ou modifie selon les règles ci-dessus | `HUTE_CHALLENGE_INVALID`, `HUTE_CHALLENGE_LOCKED`, `HUTE_CHALLENGE_OVERLAP`, `HUTE_NOT_FOUND` |
 | `admin_publish_challenge(p_id)` | `draft` → `scheduled` ; dates exigées, pas de chevauchement | `HUTE_CHALLENGE_INVALID`, `HUTE_CHALLENGE_OVERLAP`, `HUTE_CHALLENGE_LOCKED` |
-| `admin_close_challenge(p_id)` | Défi actif : `ends_at = now()` | `HUTE_CHALLENGE_LOCKED` s'il n'est pas actif |
-| `admin_cancel_challenge(p_id)` | `draft` ou `scheduled` sans participation → `cancelled` | `HUTE_CHALLENGE_HAS_ENTRIES`, `HUTE_CHALLENGE_LOCKED` |
+| `admin_close_challenge(p_id)` | Défi actif : `ends_at = now()` (au moins 1 ms après le début) | `HUTE_CHALLENGE_LOCKED` s'il n'est pas actif |
+| `admin_cancel_challenge(p_id)` | Brouillon, à venir ou en cours sans aucune participation → `cancelled` (le créneau est libéré) | `HUTE_CHALLENGE_HAS_ENTRIES`, `HUTE_CHALLENGE_LOCKED` |
 
 La violation de `challenges_no_overlap` (SQLSTATE `23P01`) est traduite en `HUTE_CHALLENGE_OVERLAP`. Les clés de message correspondantes sont dans `CHALLENGE_SQL_ERRORS` (`shared/admin-contracts.ts`). Les statistiques par défi de l'écran admin réutilisent `get_challenge_stats`.
 
@@ -163,10 +165,10 @@ La violation de `challenges_no_overlap` (SQLSTATE `23P01`) est traduite en `HUTE
 
 | Sprint | Migration | Contenu | Compatible avec le frontend précédent |
 |---|---|---|---|
-| 1 | `20261206000100_challenges.sql` | Tables, colonne, index, RLS, déclencheurs, `challenge_status` | Oui (ajouts seulement) |
+| 1 | `20261206000100_challenges.sql` | Table `challenges`, `playlists.challenge_id`, index, RLS, déclencheurs, `challenge_status`, `active_challenge_id` | Oui (ajouts seulement) |
 | 1 | `20261206000200_challenges_admin.sql` | Fonctions `admin_*_challenge` | Oui |
 | 2 | `20261207000100_submit_v2.sql` | `submit_playlist_v2`, enveloppe `submit_playlist`, `get_challenges` | Oui : la v1 garde son contrat |
-| 3 | `20261208000100_challenge_stats.sql` | Statistiques, `get_challenge_stats`, `get_public_playlist` + défi | Oui : champ JSON ajouté |
+| 3 | `20261208000100_challenge_stats.sql` | Tables et calcul des statistiques par défi, `get_challenge_stats`, `get_public_playlist` + défi | Oui : champ JSON ajouté |
 
 Tests pgTAP prévus : `supabase/tests/120_defis.test.sql` (états, chevauchement, droits, journal), `130_soumission_defi.test.sql` (rattachement, refus, idempotence, campagne fermée, immuabilité) et `140_resultats_defi.test.sql` (exactitude, exclusion, non-régression du global). Les tests 080 (droits, `WHERE` obligatoire) et 090 (safeupdate) couvrent automatiquement les nouvelles fonctions.
 

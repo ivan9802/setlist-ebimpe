@@ -7,6 +7,7 @@ import { AdminAuthProvider, useAdminAuth } from '../../features/admin/useAdminAu
 import { AdminLayout } from './AdminLayout.tsx'
 import { CampaignPage } from './CampaignPage.tsx'
 import { CatalogPage } from './CatalogPage.tsx'
+import { ChallengesPage } from './ChallengesPage.tsx'
 import { DashboardPage } from './DashboardPage.tsx'
 import { ExportPage } from './ExportPage.tsx'
 import { GuestsPage } from './GuestsPage.tsx'
@@ -53,6 +54,7 @@ function AdminRoutes() {
         <Route path="set-lists" element={<SetlistsPage />} />
         <Route path="moderation" element={<ModerationPage />} />
         <Route path="campagne" element={<CampaignPage />} />
+        <Route path="defis" element={<ChallengesPage />} />
         <Route path="journal" element={<JournalPage />} />
         <Route path="export" element={<ExportPage />} />
         <Route path="*" element={<Navigate to="/admin/tableau-de-bord" replace />} />

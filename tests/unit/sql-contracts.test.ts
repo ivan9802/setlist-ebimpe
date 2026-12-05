@@ -7,9 +7,15 @@ import moderationSql from '../../supabase/migrations/20261128000200_moderation.s
 import lot4Sql from '../../supabase/migrations/20261129000100_admin_lot4.sql?raw'
 import templateCsv from '../../docs/modele-import-catalogue.csv?raw'
 import { IMPORT_COLUMNS, IMPORT_ISSUES, IMPORT_MAX_ROWS } from '../../shared/admin-contracts.ts'
+import challengesSql from '../../supabase/migrations/20261206000100_challenges.sql?raw'
+import challengesAdminSql from '../../supabase/migrations/20261206000200_challenges_admin.sql?raw'
 import imagePathsSql from '../../supabase/migrations/20261130000100_image_paths.sql?raw'
 import { IMAGE_URL_PATTERN, isImageUrl } from '../../shared/image-url.ts'
+import { CHALLENGE_SQL_ERRORS } from '../../shared/admin-contracts.ts'
 import {
+  CHALLENGE_DESCRIPTION_MAX,
+  CHALLENGE_TITLE_MAX,
+  CHALLENGE_TITLE_MIN,
   COMPOSE_DURATION_MAX_S,
   MAX_GUESTS,
   MAX_TRACKS,
@@ -124,5 +130,34 @@ describe("adresses d'images : même règle dans la base et dans l'écran admin (
     ['http://exemple.ci/a.webp', false],
   ])('%s → %s', (value, expected) => {
     expect(isImageUrl(value)).toBe(expected)
+  })
+})
+
+describe('défis quotidiens : SQL et contrats partagés (ADR-010)', () => {
+  it('longueurs du titre et de la consigne identiques dans la table et la procédure', () => {
+    expect(challengesSql).toContain(
+      `title text not null check (char_length(title) between ${CHALLENGE_TITLE_MIN} and ${CHALLENGE_TITLE_MAX})`,
+    )
+    expect(challengesSql).toContain(
+      `description text not null check (char_length(description) between 1 and ${CHALLENGE_DESCRIPTION_MAX})`,
+    )
+    expect(challengesAdminSql).toContain(
+      `char_length(btrim(p_title)) not between ${CHALLENGE_TITLE_MIN} and ${CHALLENGE_TITLE_MAX}`,
+    )
+    expect(challengesAdminSql).toContain(
+      `char_length(btrim(p_description)) not between 1 and ${CHALLENGE_DESCRIPTION_MAX}`,
+    )
+  })
+
+  it('chaque code levé par les procédures de défis a sa clé de message admin', () => {
+    const raised = [
+      ...new Set(
+        [...challengesAdminSql.matchAll(/raise exception '(HUTE_[A-Z_]+)'/g)].map(
+          (m) => m[1] ?? '',
+        ),
+      ),
+    ]
+    expect(raised.length).toBeGreaterThan(3)
+    for (const code of raised) expect(CHALLENGE_SQL_ERRORS, code).toHaveProperty(code)
   })
 })

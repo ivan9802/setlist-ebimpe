@@ -24,6 +24,7 @@ const NAV = [
   { to: '/admin/set-lists', label: a.pages.setlists },
   { to: '/admin/moderation', label: a.pages.moderation },
   { to: '/admin/campagne', label: a.pages.campaign },
+  { to: '/admin/defis', label: a.pages.challenges },
   { to: '/admin/journal', label: a.pages.journal },
   { to: '/admin/export', label: a.pages.export },
 ] as const

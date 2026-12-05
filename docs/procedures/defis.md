@@ -1,0 +1,73 @@
+# Défis quotidiens : créer, publier, clôturer, annuler
+
+> **Règles** : ADR-010, `docs/architecture/contrats-defis.md` §4.
+> **Où** : interface d'administration, écran *Défis*. En secours : Supabase → **SQL Editor** (connexion directe, droits d'admin sans TOTP, comme [`admin-console-sql.md`](admin-console-sql.md)).
+> **Testé** : `supabase/tests/120_defis.test.sql`.
+
+« UN JOUR, UN DÉFI. LES ULTRAS DÉCIDENT. » Un défi a un titre (80 caractères au plus), une consigne (400 au plus), un début et une fin, en **heure d'Abidjan (GMT)**. Deux défis publiés ne peuvent pas se chevaucher : la base le refuse.
+
+| État | Ce que voient les Ultras | Ce que l'admin peut faire |
+|---|---|---|
+| Brouillon | Rien | Tout modifier, publier, annuler |
+| À venir | Le défi annoncé (à partir du sprint 2) | Tout modifier, annuler |
+| En cours | Le défi du jour, leurs set-lists y sont rattachées | Corriger titre et consigne, clôturer ; annuler seulement sans set-list |
+| Terminé | Les résultats du défi (à partir du sprint 3) | Rien |
+| Annulé | Rien | Rien |
+
+Un défi passe seul d'« À venir » à « En cours » puis à « Terminé » à l'heure prévue. Il n'y a rien à faire à minuit.
+
+## 0. Liste et état
+
+```sql
+select c.id, c.title, c.state, private.challenge_status(c) as etat, c.starts_at, c.ends_at,
+       (select count(*) from public.playlists pl where pl.challenge_id = c.id and pl.status = 'valid') as setlists
+from public.challenges c
+order by coalesce(c.starts_at, c.created_at) desc;
+```
+
+## 1. Créer puis publier
+
+Dans l'écran *Défis* : **Nouveau défi**, puis **Publier** dans la liste. En console :
+
+```sql
+select public.admin_save_challenge(null, 'Le titre qui ouvre le concert',
+  'Mets en premier le morceau qui doit lancer la soirée.',
+  '2026-12-20 00:00+00', '2026-12-21 00:00+00');
+select public.admin_publish_challenge(<id>);
+```
+
+`HUTE_CHALLENGE_OVERLAP` : le créneau chevauche un défi déjà publié. Choisir d'autres dates. Un défi qui commence à l'heure exacte où le précédent finit est accepté.
+
+## 2. Corriger un défi en cours
+
+Seuls le titre et la consigne changent. Les dates restent celles du défi :
+
+```sql
+select public.admin_save_challenge(c.id, c.title, 'Consigne corrigée.', c.starts_at, c.ends_at)
+from public.challenges c where c.id = <id>;
+```
+
+## 3. Clôturer avant l'heure
+
+Les set-lists déjà reçues restent rattachées au défi et comptées :
+
+```sql
+select public.admin_close_challenge(<id>);
+```
+
+## 4. Annuler
+
+Possible tant que le défi n'a reçu aucune set-list. Il disparaît du site et libère son créneau. Sinon, `HUTE_CHALLENGE_HAS_ENTRIES` : le clôturer.
+
+```sql
+select public.admin_cancel_challenge(<id>);
+```
+
+## Vérifier
+
+Chaque action figure dans l'écran *Journal* (filtre « Défis ») :
+
+```sql
+select created_at, action, target_id, details -> 'changes' as changements, details ->> 'origin' as origine
+from public.admin_actions where target_table = 'challenges' order by id desc limit 20;
+```

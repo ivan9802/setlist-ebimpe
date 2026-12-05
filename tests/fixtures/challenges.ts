@@ -1,0 +1,223 @@
+// Procédures admin_*_challenge du faux Supabase (tests unitaires et E2E de l'administration).
+// Mêmes règles que supabase/migrations/20261206000200_challenges_admin.sql, sur des lignes en mémoire.
+// Pas un test.
+import type { AdminChallenge, ChallengeState } from '../../shared/admin-contracts.ts'
+import { challengeStatusAt } from '../../shared/challenges.ts'
+
+type Row = Record<string, unknown>
+type Reply = { status: number; body: unknown }
+
+export type FakeChallenge = {
+  id: number
+  title: string
+  description: string
+  state: ChallengeState
+  starts_at: string | null
+  ends_at: string | null
+  cancelled_at: string | null
+  created_at: string
+}
+
+const HOUR = 3600 * 1000
+const fail = (message: string, details: Row | null = null): Reply => ({
+  status: 400,
+  body: { code: 'P0001', message, details: details ? JSON.stringify(details) : null, hint: null },
+})
+
+export class FakeChallenges {
+  readonly rows: FakeChallenge[]
+  private readonly now: () => number
+  private readonly playlists: Row[]
+  private readonly log: (action: string, table: string, target: string, details: Row) => void
+
+  constructor(
+    now: () => number,
+    playlists: Row[],
+    log: (action: string, table: string, target: string, details: Row) => void,
+  ) {
+    this.now = now
+    this.playlists = playlists
+    this.log = log
+    const t0 = now()
+    const iso = (ms: number) => new Date(ms).toISOString()
+    this.rows = [
+      {
+        id: 1,
+        title: 'Le titre qui ouvre le concert',
+        description: 'Mets en premier le morceau qui doit lancer la soirée.',
+        state: 'scheduled',
+        starts_at: iso(t0 - 30 * HOUR),
+        ends_at: iso(t0 - 6 * HOUR),
+        cancelled_at: null,
+        created_at: iso(t0 - 48 * HOUR),
+      },
+      {
+        id: 2,
+        title: 'Cinq titres, pas un de plus',
+        description: 'Ta set-list idéale en cinq titres seulement.',
+        state: 'scheduled',
+        starts_at: iso(t0 - 2 * HOUR),
+        ends_at: iso(t0 + 20 * HOUR),
+        cancelled_at: null,
+        created_at: iso(t0 - 24 * HOUR),
+      },
+    ]
+  }
+
+  handle(fn: string, args: Row): Reply | null {
+    switch (fn) {
+      case 'admin_list_challenges':
+        return { status: 200, body: this.sorted().map((c) => this.json(c)) }
+      case 'admin_save_challenge':
+        return this.save(args)
+      case 'admin_publish_challenge':
+        return this.publish(Number(args.p_id))
+      case 'admin_close_challenge':
+        return this.close(Number(args.p_id))
+      case 'admin_cancel_challenge':
+        return this.cancel(Number(args.p_id))
+      default:
+        return null
+    }
+  }
+
+  private sorted(): FakeChallenge[] {
+    const key = (c: FakeChallenge) => Date.parse(c.starts_at ?? c.created_at)
+    return [...this.rows].sort((x, y) => key(y) - key(x) || y.id - x.id)
+  }
+
+  private status(c: FakeChallenge) {
+    return challengeStatusAt(
+      { state: c.state, startsAt: c.starts_at, endsAt: c.ends_at },
+      new Date(this.now()),
+    )
+  }
+
+  private json(c: FakeChallenge): AdminChallenge {
+    const mine = this.playlists.filter((p) => p.challenge_id === c.id)
+    return {
+      id: c.id,
+      title: c.title,
+      description: c.description,
+      state: c.state,
+      status: this.status(c),
+      startsAt: c.starts_at,
+      endsAt: c.ends_at,
+      createdAt: c.created_at,
+      participations: {
+        valid: mine.filter((p) => p.status === 'valid').length,
+        excluded: mine.filter((p) => p.status === 'excluded').length,
+      },
+    }
+  }
+
+  private overlaps(c: FakeChallenge, start: string | null, end: string | null): boolean {
+    if (!start || !end) return false
+    const [s, e] = [Date.parse(start), Date.parse(end)]
+    return this.rows.some(
+      (o) =>
+        o.id !== c.id &&
+        o.state === 'scheduled' &&
+        Date.parse(o.starts_at ?? '') < e &&
+        s < Date.parse(o.ends_at ?? ''),
+    )
+  }
+
+  private check(
+    title: unknown,
+    description: unknown,
+    start: unknown,
+    end: unknown,
+    publish: boolean,
+  ) {
+    const t = typeof title === 'string' ? title.trim() : ''
+    const d = typeof description === 'string' ? description.trim() : ''
+    let field: string | null = null
+    if (t.length < 3 || t.length > 80) field = 'title'
+    else if (d.length < 1 || d.length > 400) field = 'description'
+    else if (publish && !start) field = 'startsAt'
+    else if (publish && !end) field = 'endsAt'
+    else if (start && end && Date.parse(String(end)) <= Date.parse(String(start))) field = 'endsAt'
+    return field ? fail('HUTE_CHALLENGE_INVALID', { field }) : null
+  }
+
+  private update(c: FakeChallenge, patch: Partial<FakeChallenge>): Reply {
+    const changes: Row = {}
+    for (const [key, value] of Object.entries(patch)) {
+      const before = c[key as keyof FakeChallenge]
+      if (before !== value) changes[key] = [before, value]
+    }
+    Object.assign(c, patch)
+    if (Object.keys(changes).length > 0)
+      this.log('update', 'challenges', String(c.id), { changes, origin: 'api' })
+    return { status: 200, body: this.json(c) }
+  }
+
+  private save(args: Row): Reply {
+    const start = (args.p_starts_at as string | null) ?? null
+    const end = (args.p_ends_at as string | null) ?? null
+    if (args.p_id === null || args.p_id === undefined) {
+      const invalid = this.check(args.p_title, args.p_description, start, end, false)
+      if (invalid) return invalid
+      const row: FakeChallenge = {
+        id: Math.max(0, ...this.rows.map((r) => r.id)) + 1,
+        title: String(args.p_title).trim(),
+        description: String(args.p_description).trim(),
+        state: 'draft',
+        starts_at: start,
+        ends_at: end,
+        cancelled_at: null,
+        created_at: new Date(this.now()).toISOString(),
+      }
+      this.rows.push(row)
+      this.log('insert', 'challenges', String(row.id), { new: row, origin: 'api' })
+      return { status: 200, body: this.json(row) }
+    }
+    const c = this.rows.find((r) => r.id === Number(args.p_id))
+    if (!c) return fail('HUTE_NOT_FOUND')
+    const status = this.status(c)
+    if (status === 'completed' || status === 'cancelled') return fail('HUTE_CHALLENGE_LOCKED')
+    if (status === 'active' && (start !== c.starts_at || end !== c.ends_at))
+      return fail('HUTE_CHALLENGE_LOCKED', { field: 'startsAt' })
+    const invalid = this.check(args.p_title, args.p_description, start, end, status !== 'draft')
+    if (invalid) return invalid
+    if (status === 'scheduled' && end && Date.parse(end) <= this.now())
+      return fail('HUTE_CHALLENGE_INVALID', { field: 'endsAt' })
+    if (c.state === 'scheduled' && this.overlaps(c, start, end))
+      return fail('HUTE_CHALLENGE_OVERLAP')
+    return this.update(c, {
+      title: String(args.p_title).trim(),
+      description: String(args.p_description).trim(),
+      starts_at: start,
+      ends_at: end,
+    })
+  }
+
+  private publish(id: number): Reply {
+    const c = this.rows.find((r) => r.id === id)
+    if (!c) return fail('HUTE_NOT_FOUND')
+    if (c.state !== 'draft') return fail('HUTE_CHALLENGE_LOCKED')
+    const invalid = this.check(c.title, c.description, c.starts_at, c.ends_at, true)
+    if (invalid) return invalid
+    if (Date.parse(c.ends_at ?? '') <= this.now())
+      return fail('HUTE_CHALLENGE_INVALID', { field: 'endsAt' })
+    if (this.overlaps(c, c.starts_at, c.ends_at)) return fail('HUTE_CHALLENGE_OVERLAP')
+    return this.update(c, { state: 'scheduled' })
+  }
+
+  private close(id: number): Reply {
+    const c = this.rows.find((r) => r.id === id)
+    if (!c) return fail('HUTE_NOT_FOUND')
+    if (this.status(c) !== 'active') return fail('HUTE_CHALLENGE_LOCKED')
+    return this.update(c, { ends_at: new Date(this.now()).toISOString() })
+  }
+
+  private cancel(id: number): Reply {
+    const c = this.rows.find((r) => r.id === id)
+    if (!c) return fail('HUTE_NOT_FOUND')
+    const status = this.status(c)
+    if (status === 'completed' || status === 'cancelled') return fail('HUTE_CHALLENGE_LOCKED')
+    if (this.playlists.some((p) => p.challenge_id === id)) return fail('HUTE_CHALLENGE_HAS_ENTRIES')
+    return this.update(c, { state: 'cancelled', cancelled_at: new Date(this.now()).toISOString() })
+  }
+}
