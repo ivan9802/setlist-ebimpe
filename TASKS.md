@@ -67,12 +67,15 @@ Note : `CA-NF-01` (CLS de `/composer/morceaux` sur mobile, 0,75) échoue aussi s
 
 ## Sprint 3 : résultats et partage contextualisé
 
-- [ ] BACK : `challenge_track_stats`, `challenge_stats_snapshot`, extension de `refresh_stats` et `refresh_stats_full`
-- [ ] BACK : `get_challenge_stats`, route `GET /api/challenges/:id/stats`, `get_public_playlist` + défi
-- [ ] BACK : pgTAP `140_resultats_defi.test.sql`
-- [ ] FRONT : page des résultats par défi (chiffres, top 5, classement, actualisation, historique)
-- [ ] FRONT : `challengeTitle` sur `ShareCard` et `StoryCard`, Open Graph de `/t/:code`
-- [ ] OPS : test de charge k6 sur `/api/challenges` ; temps de `refresh_stats` mesuré avec 5 000 participations en attente
+- [x] BACK : migration `20261208000100_challenge_stats.sql` : `challenge_track_stats`, `challenge_stats_snapshot` (RLS admin), `refresh_stats` et `refresh_stats_full` étendus sous le même verrou ; premier instantané des défis déjà publiés
+- [x] BACK : `get_challenge_stats` ; `ChallengeSummary.participations` lu dans l'instantané (plus de comptage à la lecture) ; `get_public_playlist` + `challenge`
+- [x] BACK : route `GET /api/challenges/:id/stats` (mémoire de 30 s par défi, 200 défis au plus par instance, 404 si null) ; Open Graph de `/t/:code` avec le défi
+- [x] BACK : pgTAP `140_resultats_defi.test.sql` (27 assertions) ; tests 010, 040, 080 et 130 mis à jour ; tests Worker
+- [x] FRONT : `/defis/:id` (chiffres, top 5, suite du classement, actualisation 60 s, seuil de 10) et `/defis` (en cours, à venir, terminés) ; liens depuis le bloc d'accueil ; chunk à part (2,4 Ko, budget de 15 Ko)
+- [x] FRONT : `challengeTitle` sur `ShareCard` et `StoryCard` (carte, story, page publique, confirmation) ; quatre canaux de partage inchangés
+- [x] OPS : E2E `defis.spec.ts` étendu (résultats, carte, page publique) ; budgets vérifiés (JS initial 97,8 Ko / 110 Ko)
+- [ ] OPS : test de charge k6 sur `/api/challenges` et `/api/challenges/:id/stats` ; durée de `refresh_stats` mesurée en préproduction avec 5 000 participations en attente
+- [ ] FRONT : résultats d'un défi dans l'écran admin (`get_challenge_stats`) ; maquettes 22 à 24 à valider
 
 **Critères d'acceptation**
 - Les résultats d'un défi égalent un calcul direct sur ses participations valides ; une exclusion les corrige au recalcul.

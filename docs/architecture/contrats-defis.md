@@ -134,6 +134,8 @@ type ChallengeStats = {
 
 `top` et `ranking` valent `null` sous `RESULTS_THRESHOLD` (10 participations, décision du porteur du 05/12/2026). Le tri est celui des résultats globaux (RG-RES-05) : sélections, puis premières positions, puis titre sans accent. Les participations exclues ne comptent jamais.
 
+Pages : `/defis/:id` (résultats d'un défi, relus toutes les 60 s tant que l'onglet est visible) et `/defis` (défi en cours, prochain, terminés). Le Worker garde au plus 200 défis en mémoire par instance, pour qu'une suite d'identifiants inventés ne la fasse pas grossir.
+
 ### 3.4 `get_public_playlist(p_code)` et `/t/:code` (sprint 3)
 
 Champ ajouté au JSON : `challenge: { id: number; title: string } | null`. Les lecteurs actuels l'ignorent ; `PublicPlaylist` le déclarera en optionnel au sprint 3. `ShareCard` et `StoryCard` reçoivent un prop `challengeTitle?: string` : le titre du défi s'affiche sur l'image (1080 × 1350 et 1080 × 1920). Les balises Open Graph de `/t/:code` le reprennent dans la description. Aucune mesure individuelle des visites n'est ajoutée ni annoncée.

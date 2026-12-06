@@ -19,7 +19,7 @@ import {
   statsFull,
 } from '../tests/fixtures/stats.ts'
 import { FakeSupabase } from '../tests/fixtures/admin.ts'
-import { challengesActive } from '../tests/fixtures/challenges-public.ts'
+import { challengeStatsFull, challengesActive } from '../tests/fixtures/challenges-public.ts'
 import { FAKE_TURNSTILE_SCRIPT } from '../tests/fixtures/turnstile.ts'
 
 export const MOCK_PREFIX = '/__mock__'
@@ -95,7 +95,14 @@ export function mockApi(): Plugin {
         const guest = catalog.guests.find((g) => g.id === id)
         return guest ? [{ name: guest.name }] : []
       }),
+      challenge: challengeOf(deposit.challengeId ?? null),
     }
+  }
+  /** Défi d'une set-list déposée pendant la session (contrats-defis.md §3.4). */
+  const challengeOf = (id: number | null) => {
+    const { current, history } = challengesActive()
+    const found = [current, ...history].find((c) => c?.id === id)
+    return found ? { id: found.id, title: found.title } : null
   }
 
   return {
@@ -111,7 +118,7 @@ export function mockApi(): Plugin {
       server.middlewares.use(MOCK_PREFIX, (req: IncomingMessage, res: ServerResponse, next) => {
         const url = new URL(req.url ?? '/', 'http://mock')
         const publicRpc =
-          /^\/rest\/v1\/rpc\/(get_catalog|get_stats|get_challenges|get_public_playlist)$/
+          /^\/rest\/v1\/rpc\/(get_catalog|get_stats|get_challenges|get_challenge_stats|get_public_playlist)$/
         if (publicRpc.test(url.pathname)) return next()
         void (async () => {
           const reply = admin.handle({
@@ -182,6 +189,11 @@ export function mockApi(): Plugin {
               // Un défi en cours, un à venir et un terminé (tests/fixtures/challenges-public.ts).
               case 'get_challenges':
                 return reply(200, challengesActive())
+              // Défis 1 (terminé) et 2 (en cours) ; les autres identifiants sont inconnus.
+              case 'get_challenge_stats': {
+                const id = Number(args.p_id)
+                return reply(200, id === 1 || id === 2 ? challengeStatsFull(id) : null)
+              }
               case 'get_public_playlist':
                 return reply(200, playlistOf(String(args.p_code ?? '')))
               default:

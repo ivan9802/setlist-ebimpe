@@ -261,6 +261,8 @@ export const t = {
     cta: 'RELEVER LE DÉFI',
     upcomingNote: 'En attendant, ta set-list libre compte déjà dans les résultats.',
     results: 'Voir les résultats',
+    resultsActive: 'Voir les résultats du défi',
+    allChallenges: 'Résultats par défi',
     reminder: 'Ta set-list répond au défi :',
     retryCurrent: 'Envoyer pour le défi en cours',
     retryFree: 'Envoyer sans défi',
@@ -358,6 +360,28 @@ export const t = {
     loadError: 'Impossible de charger les résultats.',
   },
 
+  /** Résultats d'un défi, /defis/:id, et liste des défis, /defis (maquette 22). */
+  challengeResults: {
+    eyebrow: 'Résultats du défi',
+    indexTitle: 'Les défis',
+    indexIntro: 'Un jour, un défi. Les Ultras décident.',
+    current: 'En cours',
+    next: 'À venir',
+    history: 'Défis terminés',
+    empty: 'Aucun défi publié pour le moment.',
+    top: 'Top 5 du défi',
+    ranking: 'Suite du classement',
+    rankingSr: 'Classement du défi, places 6 à 20',
+    waitingText: (count: string, n: number) =>
+      `${count} ${plural(n, 'set-list déposée', 'set-lists déposées')} pour ce défi. Le classement s'affiche dès la 10e.`,
+    noEntries: 'Aucune set-list pour ce défi.',
+    notFound: "Ce défi n'existe pas ou n'est plus public.",
+    allChallenges: 'Tous les défis',
+    globalResults: 'Résultats de la campagne',
+    loadError: 'Impossible de charger les résultats de ce défi.',
+    open: (title: string) => `Résultats du défi ${title}`,
+  },
+
   /** Set-list partagée, /t/:code (maquette 07, UC-10, RG-PUB-01). */
   publicPlaylist: {
     eyebrow: 'Set-list partagée',
@@ -404,6 +428,7 @@ export const t = {
     eyebrow: "HIMRA ULTRA · 26.12 · Stade d'Ebimpé",
     title: 'La set-list de',
     compose: 'Compose la tienne :',
+    challenge: (title: string) => `Défi : ${title}`,
   },
 
   /** RG-PSE-02, 03 et 07 : clés renvoyées par shared/nickname.ts et par le Worker. */

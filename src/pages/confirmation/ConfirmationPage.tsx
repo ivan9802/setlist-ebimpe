@@ -53,6 +53,7 @@ function FromSubmission({ code, submitted }: { code: string; submitted: Submitte
         return track ? [{ title: track.title, featuredArtists: track.featuredArtists }] : []
       }),
       guests: submitted.guestIds.flatMap((id) => guests.get(id)?.name ?? []),
+      challengeTitle: submitted.challengeTitle ?? null,
     }
   }, [catalog, submitted])
   if (setlist) return <Confirmation code={code} setlist={setlist} />
@@ -75,6 +76,7 @@ function FromCode({ code }: { code: string }) {
       featuredArtists: track.featuredArtists ?? null,
     })),
     guests: data.guests.map((guest) => guest.name),
+    challengeTitle: data.challenge?.title ?? null,
   }
   return <Confirmation code={code} setlist={setlist} />
 }

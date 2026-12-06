@@ -101,6 +101,11 @@ export type PublicPlaylist = {
     featuredArtists: string | null
   }[]
   guests: { name: string }[]
+  /**
+   * Défi auquel la set-list répond, ou null (contrats-defis.md §3.4). Optionnel : une copie servie
+   * par un service worker d'avant le sprint 3 ne l'a pas.
+   */
+  challenge?: { id: number; title: string } | null | undefined
 }
 
 /**

@@ -72,6 +72,22 @@ Ordre imposé : la base d'abord, le Worker ensuite. Le Worker du sprint 2 appell
 
 Retour arrière : redéployer le Worker précédent suffit. Il appelle `submit_playlist` (6 arguments), toujours présente en enveloppe de la v2 ; la migration reste en place, sans effet visible. Ne pas supprimer `submit_playlist_v2` tant qu'un Worker l'appelle.
 
+## Déployer les résultats par défi (sprint 3)
+
+Même ordre : la base, puis le Worker. La migration `20261208000100_challenge_stats.sql` étend `refresh_stats` et `refresh_stats_full` et pose le premier instantané des défis déjà publiés (elle prend le verrou 42 : un passage de pg_cron en cours la fait attendre quelques secondes).
+
+1. Préproduction : migration, `supabase test db`, puis Worker `hute-staging`. Vérifier `GET /api/challenges/<id>/stats`, la page `/defis/<id>` et l'aperçu de `/t/<code>` d'une set-list de défi.
+2. Mesurer la durée d'un passage : `explain analyze select private.refresh_stats();` avec des participations en attente.
+3. Production : après revue, sauvegarde vérifiée et accord du porteur.
+
+Retour arrière : redéployer le Worker et le frontend précédents. La base peut rester : `get_stats` ne change pas, et l'ancien frontend ignore le champ `challenge` de la set-list publique.
+
+Recalcul complet des résultats (défis compris), par exemple après une correction en base :
+
+```sql
+select public.admin_refresh_stats_full();
+```
+
 ## Vérifier
 
 Chaque action figure dans l'écran *Journal* (filtre « Défis ») :

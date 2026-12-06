@@ -50,7 +50,7 @@ export function RecapStep() {
   const { data: challenges, reload: reloadChallenges } = useChallenges()
   const challengeView = useChallengeView(challenges)
   const [refusedChallenge, setRefusedChallenge] = useState<number | null>(null)
-  const sentChallenge = useRef<number | null>(null)
+  const sentChallenge = useRef<{ id: number; title: string } | null>(null)
   const challenge =
     challengeView.kind === 'active' && challengeView.challenge.id !== refusedChallenge
       ? challengeView.challenge
@@ -102,6 +102,7 @@ export function RecapStep() {
           nickname: normalizeNickname(sent.nickname),
           trackIds: [...sent.trackIds],
           guestIds: [...sent.guestIds],
+          ...(sentChallenge.current ? { challengeTitle: sentChallenge.current.title } : {}),
         },
       }
       store.reset()
@@ -123,7 +124,7 @@ export function RecapStep() {
       } else if (refusal.code === 'notice_outdated') {
         reload()
       } else if (refusal.code === 'challenge_closed') {
-        setRefusedChallenge(sentChallenge.current)
+        setRefusedChallenge(sentChallenge.current?.id ?? null)
         reloadChallenges()
       }
     },
@@ -173,7 +174,7 @@ export function RecapStep() {
       nicknameRef.current?.focus()
       return
     }
-    sentChallenge.current = challenge?.id ?? null
+    sentChallenge.current = challenge ? { id: challenge.id, title: challenge.title } : null
     void submit({
       noticeVersion: catalog.campaign.noticeVersion,
       website: honeypotRef.current?.value ?? '',

@@ -54,6 +54,35 @@ describe('carte 1 080 × 1 350 (maquette 09, RG-PAR-01)', () => {
     expect(screen.queryByText('Mon casting')).toBeNull()
   })
 
+  it('porte le titre du défi, sur 1 et sur 2 colonnes (contrats-defis.md §3.4)', () => {
+    const { unmount } = render(
+      <ShareCard
+        nickname="ULTRA_225"
+        tracks={tracks(5)}
+        guests={[]}
+        link="x/t/K7QM2XH9PA"
+        challengeTitle="Cinq titres, pas un de plus"
+      />,
+    )
+    expect(screen.getByText('Défi : Cinq titres, pas un de plus')).toBeTruthy()
+    unmount()
+    render(
+      <ShareCard
+        nickname="ULTRA_225"
+        tracks={tracks(15)}
+        guests={[]}
+        link="x/t/K7QM2XH9PA"
+        challengeTitle="Le titre qui ferme le concert"
+      />,
+    )
+    expect(screen.getByText('Défi : Le titre qui ferme le concert')).toBeTruthy()
+  })
+
+  it('sans défi : aucune ligne de défi', () => {
+    render(<ShareCard nickname="ULTRA_225" tracks={tracks(3)} guests={[]} link="x/t/K7QM2XH9PA" />)
+    expect(screen.queryByText(/^Défi :/)).toBeNull()
+  })
+
   it('ajuste la taille du pseudo pour qu’il tienne sur une ligne', () => {
     expect(nicknameFontSize('ULTRA_225')).toBe(150)
     expect(nicknameFontSize('Mohamed_Abdoul_Karim_225')).toBeLessThanOrEqual(70)
@@ -103,6 +132,16 @@ describe('état transmis à la confirmation', () => {
     expect(
       readSubmitted({ submitted: { nickname: 'a', trackIds: ['1'], guestIds: [] } }),
     ).toBeNull()
+  })
+
+  it('garde le titre du défi s’il est présent et non vide (ADR-011)', () => {
+    const base = { nickname: 'ULTRA_225', trackIds: [3], guestIds: [] }
+    expect(readSubmitted({ submitted: { ...base, challengeTitle: 'Défi X' } })).toEqual({
+      ...base,
+      challengeTitle: 'Défi X',
+    })
+    expect(readSubmitted({ submitted: { ...base, challengeTitle: '' } })).toEqual(base)
+    expect(readSubmitted({ submitted: { ...base, challengeTitle: 42 } })).toEqual(base)
   })
 })
 

@@ -4,10 +4,11 @@
 import type { Page } from '@playwright/test'
 import {
   ACTIVE_CHALLENGE_TITLE,
+  challengeStatsFull,
   challengesActive,
   challengesNone,
 } from '../fixtures/challenges-public.ts'
-import { FIXTURE_CODE } from '../fixtures/stats.ts'
+import { FIXTURE_CODE, publicPlaylist } from '../fixtures/stats.ts'
 import { expect, mockApi, mockSubmit, seedDraft, test } from './fixtures.ts'
 
 const deposit = (page: Page) => page.locator('form button[type="submit"]')
@@ -29,6 +30,8 @@ test.describe('défi du jour', () => {
     await deposit(page).click()
     await expect(page).toHaveURL(new RegExp(`/merci/${FIXTURE_CODE}$`))
     expect(submit.bodies()[0]?.challengeId).toBe(2)
+    // Carte (1 080 × 1 350) et story (1 080 × 1 920) portent le titre du défi.
+    await expect(page.getByText(`Défi : ${ACTIVE_CHALLENGE_TITLE}`)).toHaveCount(2)
   })
 
   test('sans défi : pas de bloc, la set-list part sans défi', async ({ page }) => {
@@ -65,5 +68,46 @@ test.describe('défi du jour', () => {
     expect(first?.challengeId).toBe(2)
     expect(second?.challengeId).toBeNull()
     expect(second?.idempotencyKey).toBe(first?.idempotencyKey)
+  })
+})
+
+test.describe('résultats par défi (sprint 3)', () => {
+  test('accueil → résultats du défi : top 5 et suite du classement', async ({ page }) => {
+    await mockApi(page, {
+      get_challenges: challengesActive(),
+      get_challenge_stats: challengeStatsFull(),
+    })
+    await page.goto('/')
+    await page.getByRole('link', { name: 'Voir les résultats du défi' }).click()
+    await expect(page).toHaveURL(/\/defis\/2$/)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(ACTIVE_CHALLENGE_TITLE)
+    await expect(
+      page.getByRole('list', { name: 'Top 5 du défi' }).getByRole('listitem'),
+    ).toHaveCount(5)
+    await expect(
+      page.getByRole('list', { name: 'Classement du défi, places 6 à 20' }).getByRole('listitem'),
+    ).toHaveCount(2)
+    await page.getByRole('link', { name: 'Tous les défis' }).click()
+    await expect(page).toHaveURL(/\/defis$/)
+    await expect(
+      page.getByRole('link', { name: 'Résultats du défi Le titre qui ouvre le concert' }),
+    ).toBeVisible()
+  })
+
+  test('défi inconnu : message, sans erreur', async ({ page }) => {
+    await mockApi(page, { get_challenges: challengesActive() })
+    await page.goto('/defis/77')
+    await expect(page.getByText("Ce défi n'existe pas ou n'est plus public.")).toBeVisible()
+  })
+
+  test('set-list publique d’un défi : le défi est affiché', async ({ page }) => {
+    await mockApi(page, {
+      get_public_playlist: {
+        ...publicPlaylist(),
+        challenge: { id: 2, title: ACTIVE_CHALLENGE_TITLE },
+      },
+    })
+    await page.goto(`/t/${FIXTURE_CODE}`)
+    await expect(page.getByText(`Défi : ${ACTIVE_CHALLENGE_TITLE}`).first()).toBeVisible()
   })
 })

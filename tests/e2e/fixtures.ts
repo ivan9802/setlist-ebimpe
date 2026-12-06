@@ -12,7 +12,8 @@ import { challengesNone } from '../fixtures/challenges-public.ts'
 import { FIXTURE_CODE, publicPlaylist, statsFull } from '../fixtures/stats.ts'
 import { FAKE_TURNSTILE_SCRIPT } from '../fixtures/turnstile.ts'
 
-type Rpc = 'get_catalog' | 'get_stats' | 'get_challenges' | 'get_public_playlist'
+type Rpc =
+  'get_catalog' | 'get_stats' | 'get_challenges' | 'get_challenge_stats' | 'get_public_playlist'
 type Answers = Partial<Record<Rpc, unknown>>
 
 export async function mockApi(page: Page, overrides: Answers = {}): Promise<void> {
@@ -32,6 +33,15 @@ export async function mockApi(page: Page, overrides: Answers = {}): Promise<void
     const answer = answers[fn]
     if (answer instanceof Error) return route.fulfill({ status: 503, body: '' })
     return route.fulfill({ json: answer ?? null })
+  })
+  // Résultats d'un défi par le Worker : même réponse pour tout identifiant, 404 si null.
+  await page.route(/\/api\/challenges\/\d+\/stats$/, async (route) => {
+    const answer = answers.get_challenge_stats
+    if (answer instanceof Error)
+      return route.fulfill({ status: 503, json: { error: { code: 'unavailable' } } })
+    if (answer === null || answer === undefined)
+      return route.fulfill({ status: 404, json: { error: { code: 'not_found' } } })
+    return route.fulfill({ json: answer })
   })
   // Comptage des partages par le Worker.
   await page.route('**/api/share', (route) => route.fulfill({ status: 204 }))
@@ -118,7 +128,11 @@ export async function mockAdmin(page: Page, fake = new FakeSupabase()): Promise<
     const request = route.request()
     const url = new URL(request.url())
     const path = url.pathname.replace(/^\/__mock__/, '')
-    if (/^\/rest\/v1\/rpc\/(get_catalog|get_stats|get_challenges|get_public_playlist)$/.test(path))
+    if (
+      /^\/rest\/v1\/rpc\/(get_catalog|get_stats|get_challenges|get_challenge_stats|get_public_playlist)$/.test(
+        path,
+      )
+    )
       return route.fallback()
     const raw = request.postData()
     const reply = fake.handle({

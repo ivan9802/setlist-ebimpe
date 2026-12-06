@@ -3,11 +3,16 @@ import { AppError, toResponse } from './errors.ts'
 import { logRequest } from './log.ts'
 import { health } from './routes/health.ts'
 import { playlistOg } from './routes/playlist-og.ts'
-import { publicReadResponse, type PublicReadName } from './routes/public-read.ts'
+import {
+  challengeStatsId,
+  challengeStatsResponse,
+  publicReadResponse,
+  type PublicReadName,
+} from './routes/public-read.ts'
 import { share } from './routes/share.ts'
 import { submit } from './routes/submit.ts'
 
-type Route = 'submit' | 'share' | PublicReadName | 'unknown'
+type Route = 'submit' | 'share' | PublicReadName | 'challenge-stats' | 'unknown'
 
 function routeOf(pathname: string): Route {
   if (pathname === '/api/submit') return 'submit'
@@ -15,6 +20,7 @@ function routeOf(pathname: string): Route {
   if (pathname === '/api/catalog') return 'catalog'
   if (pathname === '/api/stats') return 'stats'
   if (pathname === '/api/challenges') return 'challenges'
+  if (challengeStatsId(pathname) !== null) return 'challenge-stats'
   return 'unknown'
 }
 
@@ -58,9 +64,17 @@ export default {
       const requestId = requestIdOf(request)
       const route = routeOf(pathname)
       try {
-        if (route === 'catalog' || route === 'stats' || route === 'challenges') {
+        if (
+          route === 'catalog' ||
+          route === 'stats' ||
+          route === 'challenges' ||
+          route === 'challenge-stats'
+        ) {
           if (request.method !== 'GET') return methodNotAllowed('GET', requestId)
-          const { response, cache } = await publicReadResponse(route, env, requestId)
+          const { response, cache } =
+            route === 'challenge-stats'
+              ? await challengeStatsResponse(challengeStatsId(pathname) ?? 0, env, requestId)
+              : await publicReadResponse(route, env, requestId)
           // Les lectures servies depuis la mémoire ne sont pas journalisées : à plusieurs centaines
           // par seconde, elles épuiseraient le quota de Workers Logs sans rien apprendre.
           if (cache !== 'hit') {

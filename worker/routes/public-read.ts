@@ -17,6 +17,7 @@
 import { CHALLENGES_TTL_MS } from '../../shared/constants.ts'
 import { rpc } from '../db.ts'
 import type { Env } from '../env.ts'
+import { AppError } from '../errors.ts'
 import { jsonText } from '../http.ts'
 
 export const CATALOG_TTL_MS = 60_000
@@ -44,25 +45,43 @@ type Slot = {
   pending: Promise<string> | null
 }
 
-const slots = new Map<PublicReadName, Slot>()
+/** Une lecture en mémoire : la fonction SQL, ses arguments et sa durée de validité. */
+type Source = { key: string; fn: string; args: Record<string, unknown>; ttlMs: number }
+
+const slots = new Map<string, Slot>()
+
+/**
+ * Lectures par défi (GET /api/challenges/:id/stats) : au plus ce nombre d'entrées en mémoire, pour
+ * qu'une suite d'identifiants inventés ne fasse pas grossir l'instance. Les plus anciennes partent.
+ */
+export const CHALLENGE_STATS_SLOTS_MAX = 200
+const CHALLENGE_STATS_PREFIX = 'challenge-stats:'
 
 /** Vide la mémoire (tests). */
 export function resetPublicReadCache(): void {
   slots.clear()
 }
 
-function slotFor(name: PublicReadName): Slot {
-  let slot = slots.get(name)
+function slotFor(key: string): Slot {
+  let slot = slots.get(key)
   if (!slot) {
+    if (key.startsWith(CHALLENGE_STATS_PREFIX)) evictChallengeStats()
     slot = { body: null, at: 0, pending: null }
-    slots.set(name, slot)
+    slots.set(key, slot)
   }
   return slot
 }
 
-function refresh(name: PublicReadName, env: Env, now: () => number): Promise<string> {
-  const slot = slotFor(name)
-  slot.pending ??= rpc<unknown>(env, PUBLIC_READS[name].fn, {})
+function evictChallengeStats(): void {
+  const keys = [...slots.keys()].filter((k) => k.startsWith(CHALLENGE_STATS_PREFIX))
+  for (const key of keys.slice(0, Math.max(0, keys.length - CHALLENGE_STATS_SLOTS_MAX + 1))) {
+    if (!slots.get(key)?.pending) slots.delete(key)
+  }
+}
+
+function refresh(source: Source, env: Env, now: () => number): Promise<string> {
+  const slot = slotFor(source.key)
+  slot.pending ??= rpc<unknown>(env, source.fn, source.args)
     .then((value) => {
       const body = JSON.stringify(value)
       slot.body = body
@@ -75,23 +94,33 @@ function refresh(name: PublicReadName, env: Env, now: () => number): Promise<str
   return slot.pending
 }
 
+const sourceOf = (name: PublicReadName): Source => ({ key: name, args: {}, ...PUBLIC_READS[name] })
+
 /** Corps JSON de la lecture et sa provenance. Lève l'AppError de la base si rien n'est servable. */
-export async function publicRead(
+export function publicRead(
   name: PublicReadName,
   env: Env,
   now: () => number = Date.now,
 ): Promise<{ body: string; cache: CacheStatus }> {
-  const slot = slotFor(name)
+  return cachedRead(sourceOf(name), env, now)
+}
+
+async function cachedRead(
+  source: Source,
+  env: Env,
+  now: () => number,
+): Promise<{ body: string; cache: CacheStatus }> {
+  const slot = slotFor(source.key)
   const age = now() - slot.at
-  if (slot.body !== null && age < PUBLIC_READS[name].ttlMs) return { body: slot.body, cache: 'hit' }
+  if (slot.body !== null && age < source.ttlMs) return { body: slot.body, cache: 'hit' }
   // Copie expirée mais relecture déjà en cours : inutile d'attendre, la suivante sera fraîche.
   if (slot.body !== null && slot.pending && age < STALE_MAX_MS) {
     return { body: slot.body, cache: 'stale' }
   }
   try {
-    return { body: await refresh(name, env, now), cache: 'miss' }
+    return { body: await refresh(source, env, now), cache: 'miss' }
   } catch (error) {
-    const fallback = slotFor(name)
+    const fallback = slotFor(source.key)
     if (fallback.body !== null && now() - fallback.at < STALE_MAX_MS) {
       return { body: fallback.body, cache: 'stale' }
     }
@@ -105,6 +134,39 @@ export async function publicReadResponse(
   requestId: string,
 ): Promise<{ response: Response; cache: CacheStatus }> {
   const { body, cache } = await publicRead(name, env)
+  return {
+    response: jsonText(body, 200, { 'x-cache': cache, 'x-request-id': requestId }),
+    cache,
+  }
+}
+
+/** `/api/challenges/:id/stats` → identifiant du défi, ou null si l'adresse n'est pas de cette forme. */
+export function challengeStatsId(pathname: string): number | null {
+  const match = /^\/api\/challenges\/([1-9][0-9]{0,4})\/stats$/.exec(pathname)
+  return match ? Number(match[1]) : null
+}
+
+/**
+ * GET /api/challenges/:id/stats (contrats-defis.md §3.3) : instantané d'un défi, 30 s en mémoire
+ * par défi. 404 si le défi est inconnu, brouillon ou annulé (la base renvoie null).
+ */
+export async function challengeStatsResponse(
+  id: number,
+  env: Env,
+  requestId: string,
+  now: () => number = Date.now,
+): Promise<{ response: Response; cache: CacheStatus }> {
+  const { body, cache } = await cachedRead(
+    {
+      key: `${CHALLENGE_STATS_PREFIX}${id}`,
+      fn: 'get_challenge_stats',
+      args: { p_id: id },
+      ttlMs: CHALLENGES_TTL_MS,
+    },
+    env,
+    now,
+  )
+  if (body === 'null') throw new AppError('not_found')
   return {
     response: jsonText(body, 200, { 'x-cache': cache, 'x-request-id': requestId }),
     cache,

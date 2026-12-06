@@ -146,6 +146,8 @@ select is(
 -- ---------------------------------------------------------------------------------------------
 -- Lecture publique get_challenges (anon)
 -- ---------------------------------------------------------------------------------------------
+-- Le compteur public vient de l'instantané (sprint 3) : un passage de calcul d'abord.
+select private.refresh_stats();
 set local role anon;
 create temporary table t_ch on commit drop as select public.get_challenges() as j;
 reset role;

@@ -25,8 +25,8 @@ select is(
 select set_eq(
   $$ select p.proname::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute') $$,
-  array['get_catalog', 'get_stats', 'get_public_playlist', 'get_challenges'],
-  'anon n''exécute que get_catalog, get_stats, get_public_playlist et get_challenges'
+  array['get_catalog', 'get_stats', 'get_public_playlist', 'get_challenges', 'get_challenge_stats'],
+  'anon n''exécute que les lectures publiques (catalogue, résultats, set-list, défis)'
 );
 
 select ok(

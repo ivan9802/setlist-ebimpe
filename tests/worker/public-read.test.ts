@@ -1,10 +1,11 @@
-// GET /api/catalog et /api/stats : copie en mémoire du Worker, une relecture à la fois,
-// dernière copie servie si la base est injoignable. PostgREST est simulé.
+// GET /api/catalog, /api/stats, /api/challenges et /api/challenges/:id/stats : copie en mémoire du
+// Worker, une relecture à la fois, dernière copie servie si la base est injoignable. PostgREST simulé.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Env } from '../../worker/env.ts'
 import worker from '../../worker/index.ts'
 import {
   CATALOG_TTL_MS,
+  CHALLENGE_STATS_SLOTS_MAX,
   STALE_MAX_MS,
   STATS_TTL_MS,
   publicRead,
@@ -153,5 +154,68 @@ describe('publicRead', () => {
     expect(JSON.parse(body)).toEqual({ fn: 'get_stats', version: 1 })
     t += 1
     await expect(publicRead('stats', env, now)).rejects.toMatchObject({ code: 'unavailable' })
+  })
+})
+
+describe('GET /api/challenges/:id/stats (contrats-defis.md §3.3)', () => {
+  let bodies: unknown[]
+  let answer: unknown
+
+  beforeEach(() => {
+    bodies = []
+    answer = { challengeId: 12, totals: { participations: 3 } }
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      dbCalls.push(url.split('/').pop() ?? '')
+      bodies.push(JSON.parse(String(init?.body ?? '{}')))
+      return Response.json(answer)
+    })
+  })
+
+  it('lit get_challenge_stats avec l’identifiant, puis sert sa copie', async () => {
+    await get('/api/challenges/12/stats')
+    const res = await get('/api/challenges/12/stats')
+    expect(res.status).toBe(200)
+    expect(res.headers.get('x-cache')).toBe('hit')
+    expect(await res.json()).toEqual(answer)
+    expect(dbCalls).toEqual(['get_challenge_stats'])
+    expect(bodies).toEqual([{ p_id: 12 }])
+  })
+
+  it('une copie par défi', async () => {
+    await get('/api/challenges/12/stats')
+    await get('/api/challenges/13/stats')
+    expect(bodies).toEqual([{ p_id: 12 }, { p_id: 13 }])
+  })
+
+  it('défi inconnu, brouillon ou annulé (null) : 404', async () => {
+    answer = null
+    const res = await get('/api/challenges/99/stats')
+    expect(res.status).toBe(404)
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('not_found')
+  })
+
+  it.each(['/api/challenges/0/stats', '/api/challenges/abc/stats', '/api/challenges/123456/stats'])(
+    '%s : adresse refusée sans appeler la base',
+    async (path) => {
+      const res = await get(path)
+      expect(res.status).toBe(404)
+      expect(dbCalls).toEqual([])
+    },
+  )
+
+  it('POST refusé (405)', async () => {
+    const res = await get('/api/challenges/12/stats', 'POST')
+    expect(res.status).toBe(405)
+  })
+
+  it('mémoire bornée : au-delà de CHALLENGE_STATS_SLOTS_MAX défis, les plus anciens sont relus', async () => {
+    for (let id = 1; id <= CHALLENGE_STATS_SLOTS_MAX + 1; id++)
+      await get(`/api/challenges/${id}/stats`)
+    expect(dbCalls).toHaveLength(CHALLENGE_STATS_SLOTS_MAX + 1)
+    await get(`/api/challenges/${CHALLENGE_STATS_SLOTS_MAX + 1}/stats`)
+    expect(dbCalls).toHaveLength(CHALLENGE_STATS_SLOTS_MAX + 1)
+    await get('/api/challenges/1/stats')
+    expect(dbCalls).toHaveLength(CHALLENGE_STATS_SLOTS_MAX + 2)
   })
 })

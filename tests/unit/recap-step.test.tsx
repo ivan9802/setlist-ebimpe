@@ -288,6 +288,13 @@ describe('défi du jour (ADR-011)', () => {
     fireEvent.click(deposit())
     await waitFor(() => expect(apiPost).toHaveBeenCalledTimes(1))
     expect(sentBodies()[0]?.challengeId).toBe(2)
+    await waitFor(() =>
+      expect(screen.getByTestId('lieu').textContent).toBe(`/merci/${FIXTURE_CODE}`),
+    )
+    const state = JSON.parse(screen.getByTestId('lieu').dataset.state ?? '{}') as {
+      submitted: { challengeTitle?: string }
+    }
+    expect(state.submitted.challengeTitle).toBe('Cinq titres, pas un de plus')
   })
 
   it('défi clôturé entre-temps : bannière, puis renvoi sans ce défi, même clé', async () => {

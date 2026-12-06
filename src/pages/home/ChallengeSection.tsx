@@ -2,6 +2,7 @@
 // sinon le prochain, sinon le dernier terminé. Rien quand aucun défi n'a encore été publié : le
 // parcours libre reste l'accueil normal. Le bouton mène au compositeur habituel ; la set-list y
 // est rattachée au défi affiché (ADR-011).
+import { Link } from 'react-router'
 import { ButtonLink } from '../../components/ui/Button.tsx'
 import {
   useChallenges,
@@ -77,9 +78,17 @@ export function ChallengeSection({ closed }: { closed: boolean }) {
           <p className="mt-3 text-caption text-muted">{c.upcomingNote}</p>
         )}
         {view.kind === 'completed' && (
-          <ButtonLink to="/resultats" variant="secondary" fullWidth className="mt-4">
+          <ButtonLink to={`/defis/${challenge.id}`} variant="secondary" fullWidth className="mt-4">
             {c.results}
           </ButtonLink>
+        )}
+        {view.kind === 'active' && (
+          <Link
+            to={`/defis/${challenge.id}`}
+            className="mt-3 inline-flex min-h-11 items-center text-[0.875rem] font-semibold underline underline-offset-4"
+          >
+            {c.resultsActive}
+          </Link>
         )}
         <p className="mt-4 text-[0.75rem] text-muted">{c.motto}</p>
       </div>

@@ -109,6 +109,24 @@ describe('GET /t/:code', () => {
     expect(html).not.toContain('Guest secret')
   })
 
+  it('reprend le titre du défi dans la description (contrats-defis.md §3.4)', async () => {
+    playlist = {
+      nickname: 'Ultra Fan',
+      tracks: [],
+      guests: [],
+      challenge: { id: 2, title: 'Cinq titres <pas un de plus>' },
+    }
+    const html = await (await get(`/t/${CODE}`)).text()
+    expect(meta(html, 'og:description')).toMatch(/^Défi : Cinq titres &lt;pas un de plus&gt;\. /)
+    expect(html).toContain('<meta name="twitter:description" content="Défi : Cinq titres')
+  })
+
+  it('sans défi : description habituelle', async () => {
+    playlist = { nickname: 'Ultra Fan', tracks: [], guests: [], challenge: null }
+    const html = await (await get(`/t/${CODE}`)).text()
+    expect(meta(html, 'og:description')).toMatch(/^Compose la set-list/)
+  })
+
   it('échappe le pseudo dans le HTML', async () => {
     playlist = { nickname: "N'Cho <b>&", tracks: [], guests: [] }
     const html = await (await get(`/t/${CODE}`)).text()

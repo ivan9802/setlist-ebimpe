@@ -97,6 +97,7 @@ function PublicPlaylist({ code }: { code: string }) {
     featuredArtists: track.featuredArtists ?? null,
   }))
   const guests = data.guests.map((guest) => guest.name)
+  const challengeTitle = data.challenge?.title ?? null
   const closed = campaign?.isOpen === false
 
   return (
@@ -109,6 +110,11 @@ function PublicPlaylist({ code }: { code: string }) {
         <p className="mt-3 text-caption text-muted">
           {t.publicPlaylist.date(formatDate(data.createdAt))}
         </p>
+        {challengeTitle && (
+          <p className="mt-1 text-caption font-semibold text-paper">
+            {t.card.challenge(challengeTitle)}
+          </p>
+        )}
 
         <SetlistSheet
           compact
@@ -125,7 +131,7 @@ function PublicPlaylist({ code }: { code: string }) {
             </h2>
             <SetlistShare
               code={code}
-              setlist={{ nickname: data.nickname, tracks, guests }}
+              setlist={{ nickname: data.nickname, tracks, guests, challengeTitle }}
               className="mt-4"
             />
           </section>

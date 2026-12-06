@@ -1,6 +1,6 @@
 // Réponses fictives de get_challenges (contrat Challenges, ADR-010) pour les tests unitaires, E2E
 // et le mode maquette. Dates relatives à l'instant donné. Pas un test.
-import type { ChallengeSummary, Challenges } from '../../shared/api-types.ts'
+import type { ChallengeStats, ChallengeSummary, Challenges } from '../../shared/api-types.ts'
 
 const HOUR = 3600 * 1000
 const iso = (ms: number) => new Date(ms).toISOString()
@@ -52,4 +52,33 @@ export const challengesCompleted = (now = Date.now()): Challenges => ({
   current: null,
   next: null,
   history: [challengeAt(now, { status: 'completed', title: 'Le titre qui ouvre le concert' })],
+})
+
+/** Résultats publiés (au moins 10 set-lists) : 7 titres classés, top 5 = 5 premiers. */
+export const challengeStatsFull = (id = 2, now = Date.now()): ChallengeStats => {
+  const ranking = [
+    'Gaffer au sol',
+    'Éclaté',
+    'Nuit de stade',
+    'Ebimpé debout',
+    'Tribune nord',
+    'Dernier rappel',
+    'Lumière froide',
+  ].map((title, i) => ({ trackId: i + 1, title, selections: 90 - i * 10, firstPositions: 7 - i }))
+  return {
+    challengeId: id,
+    computedAt: iso(now),
+    totals: { participations: 137, trackSelections: 420 },
+    top: ranking.slice(0, 5),
+    ranking,
+  }
+}
+
+/** Moins de 10 set-lists : totaux seuls (DEF-3). */
+export const challengeStatsWaiting = (id = 2, now = Date.now()): ChallengeStats => ({
+  challengeId: id,
+  computedAt: iso(now),
+  totals: { participations: 4, trackSelections: 12 },
+  top: null,
+  ranking: null,
 })
