@@ -20,7 +20,7 @@ export function challengeStatusAt(challenge: Timed, now: Date = new Date()): Cha
   return 'completed'
 }
 
-export type ChallengeInputField = 'title' | 'description' | 'startsAt' | 'endsAt'
+export type ChallengeInputField = 'title' | 'description' | 'startsAt' | 'endsAt' | 'focus'
 export type ChallengeInputIssue = 'required' | 'too_short' | 'too_long' | 'invalid' | 'before_start'
 
 /** Erreurs de saisie, champ par champ. Les dates ne sont exigées que pour publier. */

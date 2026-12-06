@@ -36,6 +36,22 @@ select public.admin_save_challenge(null, 'Le titre qui ouvre le concert',
 select public.admin_publish_challenge(<id>);
 ```
 
+Défi sur les guests (sprint G3) : cocher **Les guests** sous « Le défi porte sur », ou ajouter `'guests'` en sixième argument. Sans ce choix, le défi porte sur les titres. Le sujet se modifie jusqu'à l'ouverture, puis il est figé.
+
+```sql
+select public.admin_save_challenge(null, 'Un seul guest, lequel ?',
+  'Garde un seul guest : celui que tu veux le plus voir sur scène.',
+  '2026-12-22 00:00+00', '2026-12-23 00:00+00', 'guests');
+```
+
+Trois défis types sur les guests, à adapter (les guests restent des souhaits, RG-GST-05) :
+
+| Titre | Consigne |
+|---|---|
+| Un seul guest, lequel ? | Garde un seul guest : celui que tu veux le plus voir sur scène. |
+| Ton featuring de clôture | Choisis le guest qui doit monter sur scène pour le dernier titre. |
+| Le casting complet | Remplis tes cinq places de guests : la scène idéale, sans compromis. |
+
 `HUTE_CHALLENGE_OVERLAP` : le créneau chevauche un défi déjà publié. Choisir d'autres dates. Un défi qui commence à l'heure exacte où le précédent finit est accepté.
 
 ## 2. Corriger un défi en cours
@@ -87,6 +103,19 @@ Recalcul complet des résultats (défis compris), par exemple après une correct
 ```sql
 select public.admin_refresh_stats_full();
 ```
+
+## Déployer les défis sur les guests (sprint G3)
+
+Même ordre : la base, puis le frontend (le Worker ne change pas). La migration `20261209000100_guests_in_challenges.sql` :
+
+- ajoute `challenges.focus` (`tracks` par défaut : les défis existants ne changent pas) ;
+- remplace `admin_save_challenge` par une version à six arguments, le sixième (`p_focus`) facultatif : les appels à cinq arguments fonctionnent toujours ;
+- ajoute `guests` aux résultats d'un défi et recalcule les instantanés existants (verrou 42).
+
+1. Préproduction : migration, `supabase test db` (dont `150_defis_guests`), puis frontend. Vérifier `GET /api/challenges` (champ `focus`), `GET /api/challenges/<id>/stats` (champ `guests` dès 10 set-lists) et `/defis/<id>`.
+2. Production : après revue, sauvegarde vérifiée et accord du porteur.
+
+Retour arrière : redéployer le frontend précédent, qui ignore `focus` et `guests`. La base peut rester. S'il faut la ramener : recréer `admin_save_challenge` à cinq arguments depuis `20261206000200_challenges_admin.sql`, supprimer celle à six, puis `alter table public.challenges drop column focus;` et `select public.admin_refresh_stats_full();`.
 
 ## Vérifier
 

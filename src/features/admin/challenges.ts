@@ -23,7 +23,13 @@ export type ChallengeError = {
 
 export type ChallengeResult<T> = { ok: true; value: T } | { ok: false; error: ChallengeError }
 
-const FIELDS: readonly ChallengeInputField[] = ['title', 'description', 'startsAt', 'endsAt']
+const FIELDS: readonly ChallengeInputField[] = [
+  'title',
+  'description',
+  'startsAt',
+  'endsAt',
+  'focus',
+]
 
 function fieldOf(details: string | null | undefined): ChallengeInputField | undefined {
   if (!details) return undefined
@@ -71,6 +77,7 @@ export function saveChallenge(input: ChallengeInput, db: Db = adminClient()) {
       p_description: input.description,
       p_starts_at: input.startsAt,
       p_ends_at: input.endsAt,
+      p_focus: input.focus ?? 'tracks',
     }),
   )
 }

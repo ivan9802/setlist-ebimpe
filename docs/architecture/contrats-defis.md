@@ -129,8 +129,11 @@ type ChallengeStats = {
   totals: { participations: number; trackSelections: number }
   top: ChallengeRankedTrack[] | null     // 5 premiers (CHALLENGE_TOP_SIZE)
   ranking: ChallengeRankedTrack[] | null // 20 au plus (CHALLENGE_RANKING_SIZE)
+  guests?: { guestId: number; name: string; selections: number; percent: number }[] | null // sprint G3
 }
 ```
+
+Sprint G3 : `guests` donne, pour chaque guest choisi au moins une fois, sa part des set-lists comptées du défi (même forme et même tri que `Stats.guests`), à `null` sous le seuil. Il est compté directement sur les set-lists du défi, sans table de compteurs. `ChallengeSummary` gagne `focus: 'tracks' | 'guests'` : un défi sur les guests ouvre le compositeur sur l'étape Guests, le bandeau de l'étape Titres y renvoie, et `/defis/<id>` montre les guests en premier. Les deux champs sont facultatifs côté client : une réponse plus ancienne vaut « titres », sans guests.
 
 `top` et `ranking` valent `null` sous `RESULTS_THRESHOLD` (10 participations, décision du porteur du 05/12/2026). Le tri est celui des résultats globaux (RG-RES-05) : sélections, puis premières positions, puis titre sans accent. Les participations exclues ne comptent jamais.
 
@@ -149,7 +152,7 @@ Règles de modification : un brouillon ou un défi à venir se modifie entièrem
 | Fonction | Rôle | Erreurs |
 |---|---|---|
 | `admin_list_challenges()` → `AdminChallenge[]` | Historique, état calculé, participations valides et exclues | `HUTE_FORBIDDEN` |
-| `admin_save_challenge(p_id, p_title, p_description, p_starts_at, p_ends_at)` → `AdminChallenge` | Crée (`p_id` null, brouillon) ou modifie selon les règles ci-dessus | `HUTE_CHALLENGE_INVALID`, `HUTE_CHALLENGE_LOCKED`, `HUTE_CHALLENGE_OVERLAP`, `HUTE_NOT_FOUND` |
+| `admin_save_challenge(p_id, p_title, p_description, p_starts_at, p_ends_at, p_focus = 'tracks')` → `AdminChallenge` | Crée (`p_id` null, brouillon) ou modifie selon les règles ci-dessus ; `p_focus` (sprint G3) est figé comme les dates une fois le défi ouvert (`HUTE_CHALLENGE_LOCKED`, champ `focus`) | `HUTE_CHALLENGE_INVALID`, `HUTE_CHALLENGE_LOCKED`, `HUTE_CHALLENGE_OVERLAP`, `HUTE_NOT_FOUND` |
 | `admin_publish_challenge(p_id)` | `draft` → `scheduled` ; dates exigées, pas de chevauchement | `HUTE_CHALLENGE_INVALID`, `HUTE_CHALLENGE_OVERLAP`, `HUTE_CHALLENGE_LOCKED` |
 | `admin_close_challenge(p_id)` | Défi actif : `ends_at = now()` (au moins 1 ms après le début) | `HUTE_CHALLENGE_LOCKED` s'il n'est pas actif |
 | `admin_cancel_challenge(p_id)` | Brouillon, à venir ou en cours sans aucune participation → `cancelled` (le créneau est libéré) | `HUTE_CHALLENGE_HAS_ENTRIES`, `HUTE_CHALLENGE_LOCKED` |

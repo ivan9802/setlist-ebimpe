@@ -273,6 +273,9 @@ export const t = {
     countSr: (count: string, n: number) =>
       `${count} ${plural(n, 'set-list déposée', 'set-lists déposées')} pour ce défi`,
     cta: 'RELEVER LE DÉFI',
+    /** Sprint G3 : défi sur les guests, rappel dans le bandeau de l'étape Titres. */
+    guestsFocus: 'Ce défi se joue sur tes guests',
+    guestsFocusLink: 'Aller aux guests',
     upcomingNote: 'En attendant, ta set-list libre compte déjà dans les résultats.',
     results: 'Voir les résultats',
     resultsActive: 'Voir les résultats du défi',
@@ -389,6 +392,8 @@ export const t = {
     waitingText: (count: string, n: number) =>
       `${count} ${plural(n, 'set-list déposée', 'set-lists déposées')} pour ce défi. Le classement s'affiche dès la 10e.`,
     noEntries: 'Aucune set-list pour ce défi.',
+    guests: 'Les guests du défi',
+    guestsNote: 'Des souhaits de fans, pas une annonce.',
     notFound: "Ce défi n'existe pas ou n'est plus public.",
     allChallenges: 'Tous les défis',
     globalResults: 'Résultats de la campagne',

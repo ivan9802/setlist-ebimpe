@@ -144,14 +144,18 @@ Si beaucoup de fans passent l'étape, les sprints G2 et G4 passent avant G5 ; s'
 
 ## Sprint G3 : des défis sur les guests (point 6)
 
-- [ ] BACK : migration : guests dans `private.challenge_stats_payload` (`guests`, même seuil de 10) ; `get_challenge_stats` étendu ; tests pgTAP (égalité avec le calcul direct, exclusions)
-- [ ] BACK : contrat `ChallengeStats.guests` dans `shared/api-types.ts`, doc `contrats-defis.md`
-- [ ] FRONT : `/defis/:id` : bloc « Les guests du défi » (RankList)
-- [ ] FRONT : quand le défi parle des guests, le bandeau du compositeur pointe vers l'étape Guests
-- [ ] Contenu : 3 défis types proposés au porteur (« Un seul guest, lequel ? », « Ton featuring de clôture »…)
-- [ ] OPS : migration en préproduction d'abord (DEF-5)
+- [x] BACK : migration `20261209000100_guests_in_challenges.sql` : `challenges.focus` (`tracks` ou `guests`), `admin_save_challenge` à six arguments (`p_focus` facultatif, figé une fois le défi ouvert), `guests` dans les résultats d'un défi (seuil de 10), instantanés recalculés
+- [x] BACK : guests comptés directement sur les set-lists comptées du défi : pas de table de compteurs, `refresh_stats` et `refresh_stats_full` inchangés
+- [x] BACK : pgTAP `150_defis_guests` (24 vérifications : égalité avec le calcul direct, tri, seuil, exclusion, lecture publique, admin, droits)
+- [x] BACK : contrats `ChallengeFocus`, `ChallengeSummary.focus`, `ChallengeStats.guests`, `AdminChallenge.focus` ; `contrats-defis.md` et `procedures/defis.md` (déploiement, retour arrière)
+- [x] FRONT : admin : choix « Le défi porte sur » (titres ou guests), mention « Sur les guests » dans la liste
+- [x] FRONT : `/defis/:id` : bloc « Les guests du défi », en premier pour un défi sur les guests (dans l'ordre du DOM, pas seulement à l'écran)
+- [x] FRONT : « RELEVER LE DÉFI » ouvre l'étape Guests pour un défi sur les guests ; le bandeau de l'étape Titres renvoie vers elle
+- [x] Contenu : trois défis types dans `procedures/defis.md`
+- [x] Tests : unitaires (`challenge-guests`, `challenge-results`, `admin-challenges`), E2E `guests.spec.ts` (parcours, axe, 320 px)
+- [ ] OPS : migration en préproduction d'abord (DEF-5), puis recette
 
-**Critères d'acceptation** : résultats guests d'un défi égaux au calcul direct ; rien sous 10 set-lists.
+**Critères d'acceptation** : résultats guests d'un défi égaux au calcul direct ; rien sous 10 set-lists ; un client à cinq arguments crée toujours un défi.
 
 ## Sprint G4 : la story « Mon casting » (point 7)
 

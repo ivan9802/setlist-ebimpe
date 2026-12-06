@@ -2,6 +2,7 @@
 // Mêmes règles que supabase/migrations/20261206000200_challenges_admin.sql, sur des lignes en mémoire.
 // Pas un test.
 import type { AdminChallenge, ChallengeState } from '../../shared/admin-contracts.ts'
+import type { ChallengeFocus } from '../../shared/api-types.ts'
 import { challengeStatusAt } from '../../shared/challenges.ts'
 
 type Row = Record<string, unknown>
@@ -11,6 +12,8 @@ export type FakeChallenge = {
   id: number
   title: string
   description: string
+  /** Sprint G3 : sur quoi porte le défi. */
+  focus: ChallengeFocus
   state: ChallengeState
   starts_at: string | null
   ends_at: string | null
@@ -45,6 +48,7 @@ export class FakeChallenges {
         id: 1,
         title: 'Le titre qui ouvre le concert',
         description: 'Mets en premier le morceau qui doit lancer la soirée.',
+        focus: 'tracks',
         state: 'scheduled',
         starts_at: iso(t0 - 30 * HOUR),
         ends_at: iso(t0 - 6 * HOUR),
@@ -55,6 +59,7 @@ export class FakeChallenges {
         id: 2,
         title: 'Cinq titres, pas un de plus',
         description: 'Ta set-list idéale en cinq titres seulement.',
+        focus: 'tracks',
         state: 'scheduled',
         starts_at: iso(t0 - 2 * HOUR),
         ends_at: iso(t0 + 20 * HOUR),
@@ -99,6 +104,7 @@ export class FakeChallenges {
       id: c.id,
       title: c.title,
       description: c.description,
+      focus: c.focus,
       state: c.state,
       status: this.status(c),
       startsAt: c.starts_at,
@@ -156,6 +162,9 @@ export class FakeChallenges {
   private save(args: Row): Reply {
     const start = (args.p_starts_at as string | null) ?? null
     const end = (args.p_ends_at as string | null) ?? null
+    const focus = (args.p_focus ?? 'tracks') as ChallengeFocus
+    if (focus !== 'tracks' && focus !== 'guests')
+      return fail('HUTE_CHALLENGE_INVALID', { field: 'focus' })
     if (args.p_id === null || args.p_id === undefined) {
       const invalid = this.check(args.p_title, args.p_description, start, end, false)
       if (invalid) return invalid
@@ -163,6 +172,7 @@ export class FakeChallenges {
         id: Math.max(0, ...this.rows.map((r) => r.id)) + 1,
         title: String(args.p_title).trim(),
         description: String(args.p_description).trim(),
+        focus: focus,
         state: 'draft',
         starts_at: start,
         ends_at: end,
@@ -179,6 +189,8 @@ export class FakeChallenges {
     if (status === 'completed' || status === 'cancelled') return fail('HUTE_CHALLENGE_LOCKED')
     if (status === 'active' && (start !== c.starts_at || end !== c.ends_at))
       return fail('HUTE_CHALLENGE_LOCKED', { field: 'startsAt' })
+    if (status === 'active' && focus !== c.focus)
+      return fail('HUTE_CHALLENGE_LOCKED', { field: 'focus' })
     const invalid = this.check(args.p_title, args.p_description, start, end, status !== 'draft')
     if (invalid) return invalid
     if (status === 'scheduled' && end && Date.parse(end) <= this.now())
@@ -190,6 +202,7 @@ export class FakeChallenges {
       description: String(args.p_description).trim(),
       starts_at: start,
       ends_at: end,
+      focus,
     })
   }
 

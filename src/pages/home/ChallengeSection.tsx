@@ -8,6 +8,7 @@ import {
   useChallenges,
   useChallengeView,
   type ChallengeView,
+  challengeEntryPath,
 } from '../../features/challenges/useChallenges.ts'
 import { cx } from '../../lib/cx.ts'
 import { formatDate, formatNumber, formatTime } from '../../lib/format.ts'
@@ -70,7 +71,7 @@ export function ChallengeSection({ closed }: { closed: boolean }) {
           </p>
         )}
         {view.kind === 'active' && !closed && (
-          <ButtonLink to="/composer/morceaux" fullWidth className="mt-4">
+          <ButtonLink to={challengeEntryPath(challenge)} fullWidth className="mt-4">
             {c.cta}
           </ButtonLink>
         )}

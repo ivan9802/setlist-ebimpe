@@ -2,7 +2,7 @@
 // Source : supabase/migrations/20261129000100_admin_lot4.sql. La cohérence est vérifiée par
 // tests/unit/sql-contracts.test.ts.
 
-import type { ShareChannel } from './api-types.ts'
+import type { ChallengeFocus, ShareChannel } from './api-types.ts'
 
 /** En-têtes du CSV d'import, dans l'ordre du modèle `docs/modele-import-catalogue.csv`. */
 export const IMPORT_COLUMNS = [
@@ -106,6 +106,7 @@ export type AdminChallenge = {
   id: number
   title: string
   description: string
+  focus: ChallengeFocus
   state: ChallengeState
   status: ChallengeStatus
   startsAt: string | null
@@ -115,12 +116,14 @@ export type AdminChallenge = {
   participations: { valid: number; excluded: number }
 }
 
-/** Corps de `admin_save_challenge(p_id, p_title, p_description, p_starts_at, p_ends_at)`. */
+/** Corps de `admin_save_challenge(p_id, p_title, p_description, p_starts_at, p_ends_at, p_focus)`. */
 export type ChallengeInput = {
   /** null pour une création. */
   id: number | null
   title: string
   description: string
+  /** Facultatif : 'tracks' par défaut (sprint G3). */
+  focus?: ChallengeFocus
   startsAt: string | null
   endsAt: string | null
 }

@@ -87,3 +87,15 @@ export function activeChallengeId(data: Challenges | undefined, now: number): nu
   const view = challengeView(data, now)
   return view.kind === 'active' ? view.challenge.id : null
 }
+
+/**
+ * Sprint G3 : un défi sur les guests s'ouvre sur l'étape Guests ; sinon, comme avant, sur les
+ * titres. Un champ absent ou inconnu (réponse plus ancienne) vaut « titres ».
+ */
+export function isGuestsChallenge(challenge: Pick<ChallengeSummary, 'focus'> | null | undefined) {
+  return challenge?.focus === 'guests'
+}
+
+export function challengeEntryPath(challenge: Pick<ChallengeSummary, 'focus'> | null | undefined) {
+  return isGuestsChallenge(challenge) ? '/composer/guests' : '/composer/morceaux'
+}

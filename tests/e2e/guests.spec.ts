@@ -1,8 +1,13 @@
-// Étape Guests, sprints G1 et G2 : avis des Ultras, catégorie, fiche « i », ordre par session.
+// Étape Guests, sprints G1 à G3 : avis des Ultras, catégorie, fiche « i », ordre par session.
 // Accessibilité (axe, sérieux et critiques) et largeur de 320 px, sur téléphone et ordinateur.
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
-import { expect, seedDraft, test } from './fixtures.ts'
+import {
+  challengesGuestsActive,
+  challengeStatsFull,
+  GUESTS_CHALLENGE_TITLE,
+} from '../fixtures/challenges-public.ts'
+import { expect, mockApi, seedDraft, test } from './fixtures.ts'
 
 async function seriousViolations(page: Page): Promise<string[]> {
   const { violations } = await new AxeBuilder({ page }).analyze()
@@ -66,4 +71,32 @@ test('l’ordre des cartes reste le même pendant la session', async ({ page }) 
   await page.reload()
   await expect(page.getByRole('list', { name: 'Guests proposés' })).toBeVisible()
   expect(await cardOrder(page)).toEqual(first)
+})
+
+test.describe('défi sur les guests (sprint G3)', () => {
+  test('l’accueil mène à l’étape Guests ; les résultats montrent les guests en premier', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 })
+    await mockApi(page, {
+      get_challenges: challengesGuestsActive(),
+      get_challenge_stats: challengeStatsFull(),
+    })
+    await page.goto('/')
+    await page.getByRole('link', { name: 'RELEVER LE DÉFI' }).click()
+    await expect(page).toHaveURL(/\/composer\/guests$/)
+
+    await page.goto('/composer/morceaux')
+    await expect(page.getByRole('link', { name: 'Aller aux guests' })).toBeVisible()
+
+    await page.goto('/defis/2')
+    await expect(
+      page.getByRole('heading', { level: 1, name: GUESTS_CHALLENGE_TITLE }),
+    ).toBeVisible()
+    const guests = page.getByRole('list', { name: 'Les guests du défi' })
+    await expect(guests).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('Les guests du défi')
+    expect(await overflow(page)).toBeLessThanOrEqual(0)
+    expect(await seriousViolations(page)).toEqual([])
+  })
 })

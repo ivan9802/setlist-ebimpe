@@ -503,9 +503,14 @@ export const a = {
       descriptionHelp: 'Ce que les Ultras doivent faire. 400 caractères au plus.',
       startsAt: 'Début',
       endsAt: 'Fin',
+      focus: 'Le défi porte sur',
+      focusOptions: { tracks: 'Les titres', guests: 'Les guests' },
+      focusHelp:
+        'Un défi sur les guests mène les Ultras à l’étape Guests, et ses résultats montrent les guests en premier. Figé une fois le défi ouvert.',
       timeZone: 'Heure d’Abidjan (GMT).',
       activeLocked:
-        'Défi en cours : seuls le titre et la consigne se corrigent. Pour l’arrêter, clôture-le.',
+        'Défi en cours : seuls le titre et la consigne se corrigent (dates et sujet sont figés). Pour l’arrêter, clôture-le.',
+      focusTag: 'Sur les guests',
       draftNote: 'Le défi reste en brouillon. Publie-le depuis la liste quand il est prêt.',
       saving: 'Enregistrement…',
       saved: 'Défi enregistré.',

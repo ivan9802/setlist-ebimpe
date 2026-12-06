@@ -115,10 +115,15 @@ export type PublicPlaylist = {
 export type ChallengePublicStatus = 'scheduled' | 'active' | 'completed'
 
 /** Un défi tel que le public le voit (`get_challenges`). Dates ISO 8601, affichées à Abidjan. */
+/** Sur quoi porte un défi (sprint G3) : les titres (par défaut) ou les guests. */
+export type ChallengeFocus = 'tracks' | 'guests'
+
 export type ChallengeSummary = {
   id: number
   title: string
   description: string
+  /** Absent d'une réponse antérieure au sprint G3 : traiter comme 'tracks'. */
+  focus?: ChallengeFocus
   startsAt: string
   endsAt: string
   status: ChallengePublicStatus
@@ -157,6 +162,11 @@ export type ChallengeStats = {
   top: ChallengeRankedTrack[] | null
   /** `CHALLENGE_RANKING_SIZE` morceaux au plus ; même tri que `Stats.topTracks` (RG-RES-05). */
   ranking: ChallengeRankedTrack[] | null
+  /**
+   * Sprint G3 : part des set-lists du défi qui ont choisi chaque guest, même forme et même tri
+   * que `Stats.guests`. null sous le seuil ; absent d'une réponse antérieure au sprint G3.
+   */
+  guests?: NonNullable<Stats['guests']> | null
 }
 
 /** Format du code public : 10 caractères Crockford base32 (RG-VAL-08). */
