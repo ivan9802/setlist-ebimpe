@@ -176,7 +176,7 @@ function ChallengeResults({ id }: { id: number }) {
                     {ranking.slice(5).map((track, i) => (
                       <li
                         key={track.trackId}
-                        className="grid grid-cols-[2.5rem_1fr_auto] items-baseline gap-2"
+                        className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-baseline"
                       >
                         <span aria-hidden="true" className="font-display font-black text-tape">
                           {i + 6}
@@ -184,7 +184,7 @@ function ChallengeResults({ id }: { id: number }) {
                         <span className="truncate text-[0.875rem] font-semibold uppercase">
                           {track.title}
                         </span>
-                        <span className="text-[0.75rem] text-muted">
+                        <span className="pl-3 text-[0.75rem] text-muted">
                           {formatNumber(track.selections)}
                         </span>
                       </li>

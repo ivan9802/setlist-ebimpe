@@ -481,8 +481,11 @@ export const a = {
     } satisfies Record<ChallengeStatus, string>,
     noDates: 'Pas encore daté',
     period: (start: string, end: string) => `du ${start} au ${end}`,
-    entries: (valid: string, excluded: number) =>
-      excluded > 0 ? `${valid} (dont ${excluded} exclue${excluded > 1 ? 's' : ''} en plus)` : valid,
+    /** « 3 valides · 1 exclue » : les exclues ne comptent pas dans les résultats. */
+    entries: (valid: string, n: number, excluded: number) =>
+      excluded > 0
+        ? `${valid}\u00a0${n > 1 ? 'valides' : 'valide'} · ${excluded}\u00a0${excluded > 1 ? 'exclues' : 'exclue'}`
+        : valid,
     actions: {
       results: 'Résultats',
       edit: 'Modifier',

@@ -210,7 +210,11 @@ function ChallengeRow({
         </span>
       </td>
       <td className={cx(TD, 'tabular-nums')}>
-        {t.entries(formatNumber(c.participations.valid), c.participations.excluded)}
+        {t.entries(
+          formatNumber(c.participations.valid),
+          c.participations.valid,
+          c.participations.excluded,
+        )}
       </td>
       <td className={TD}>
         <div className="flex flex-wrap gap-x-4">
