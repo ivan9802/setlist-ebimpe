@@ -97,3 +97,81 @@ Note : `CA-NF-01` (CLS de `/composer/morceaux` sur mobile, 0,75) échoue aussi s
 - Les 14 vérifications du §8 du cahier des défis sont cochées en préproduction.
 - `npm audit` à 0 vulnérabilité haute ; CI verte.
 - Le porteur a donné son accord écrit pour la mise en production.
+
+---
+
+# Tâches : engagement autour des guests
+
+Objectif : rendre l'étape Guests plus vivante sans comptes, sans points ni classement individuel, en présentant toujours les guests comme des souhaits (RG-GST-05). Écritures publiques uniquement par le Worker et des fonctions SQL contrôlées.
+Branche du sprint G1 : `feat/guests-engagement` (depuis `feat/defis-quotidiens`, à fusionner après elle).
+
+**Mesurer avant les gros sprints** (préproduction, puis production en lecture seule) :
+
+```sql
+-- Part des set-lists avec au moins un guest, et nombre moyen de guests
+select round(100.0 * count(*) filter (where cardinality(guest_ids) > 0) / nullif(count(*), 0), 1) as pct_avec_guest,
+       round(avg(cardinality(guest_ids)), 2) as guests_moyens
+from public.playlists where status = 'valid';
+```
+
+Si beaucoup de fans passent l'étape, les sprints G2 et G4 passent avant G5 ; s'ils remplissent déjà leur casting, G3 et G5 rapporteront davantage.
+
+## Sprint G1 : ne rien perdre, voir l'avis des Ultras (points 1 et 4)
+
+- [x] FRONT : « Passer cette étape » seulement sans guest choisi ; il n'efface plus le casting (DEF-6)
+- [x] FRONT : carte choisie : « N % des Ultras le veulent aussi », depuis `get_stats` déjà lu par l'étape Titres (DEF-7) ; rien sous le seuil ; réponse mal formée ignorée
+- [x] FRONT : la carte s'allonge si son texte passe à la ligne, les cartes d'une rangée restent égales (débordement de 9 px à 320 px corrigé au passage)
+- [x] Tests : unitaires `guests-step.test.tsx` (règle de « Passer », pourcentage, seuil, `crowdPercents`) ; E2E CA-07 adapté
+- [ ] OPS : vérification en préproduction après fusion des défis
+
+**Critères d'acceptation**
+- Un fan qui a choisi des guests ne peut plus les perdre par « Passer ».
+- Au-dessus de 10 set-lists, chaque guest choisi affiche sa part ; en dessous, rien.
+- Aucun débordement à 320 px, aucune requête de plus que l'étape Titres.
+
+## Sprint G2 : découvrir les guests et un classement plus juste (points 2, 3 et 8)
+
+- [ ] FRONT : catégorie sous le nom sur la carte (déjà dans `get_catalog`)
+- [ ] FRONT : bouton « i » et petite fiche avec la description (200 caractères, déjà publique) ; accessible au clavier, sans ouvrir de page
+- [ ] FRONT : ordre des cartes mélangé une fois par session (graine dans `sessionStorage`), stable pendant la composition. **Décision du porteur** : l'ordre de l'admin (`display_order`) ne servirait plus qu'à l'accueil et à l'admin
+- [ ] FRONT : banderole de l'accueil « Le casting des Ultras en ce moment » : top 3 et parts, dès le seuil ; noms actuels en dessous
+- [ ] Admin : rappel de remplir catégorie et description (champs déjà présents)
+- [ ] Tests : unitaires (graine, fiche), E2E 320 px et axe
+
+**Critères d'acceptation** : un guest inconnu est identifiable sans quitter l'étape ; deux sessions ne voient pas le même ordre ; budget JS inchangé à 1 Ko près.
+
+## Sprint G3 : des défis sur les guests (point 6)
+
+- [ ] BACK : migration : guests dans `private.challenge_stats_payload` (`guests`, même seuil de 10) ; `get_challenge_stats` étendu ; tests pgTAP (égalité avec le calcul direct, exclusions)
+- [ ] BACK : contrat `ChallengeStats.guests` dans `shared/api-types.ts`, doc `contrats-defis.md`
+- [ ] FRONT : `/defis/:id` : bloc « Les guests du défi » (RankList)
+- [ ] FRONT : quand le défi parle des guests, le bandeau du compositeur pointe vers l'étape Guests
+- [ ] Contenu : 3 défis types proposés au porteur (« Un seul guest, lequel ? », « Ton featuring de clôture »…)
+- [ ] OPS : migration en préproduction d'abord (DEF-5)
+
+**Critères d'acceptation** : résultats guests d'un défi égaux au calcul direct ; rien sous 10 set-lists.
+
+## Sprint G4 : la story « Mon casting » (point 7)
+
+- [ ] FRONT : variante de `ShareCard` 1080 × 1920 centrée sur les guests (monogrammes, ou portraits autorisés), pseudo, titre du défi s'il y en a un
+- [ ] FRONT : choix du visuel à la confirmation (« Ma set-list » / « Mon casting »), seulement si au moins un guest
+- [ ] Juridique : seuls les visuels autorisés par le porteur (UC-14) ; mention « souhaits de fans »
+- [ ] Tests : unitaires du rendu, E2E téléchargement
+
+**Critères d'acceptation** : image lisible en vignette WhatsApp ; aucune image d'artiste non autorisée.
+
+## Sprint G5 : le duo rêvé (point 5)
+
+- [ ] Maquettes (étape Guests, récapitulatif, carte, résultats) et validation du porteur
+- [ ] BACK : ADR-012 : paires guest-titre (`playlists.guest_track_pairs` ou table dédiée), au plus un titre par guest choisi, titre présent dans la set-list
+- [ ] BACK : `submit_playlist_v3` (Turnstile, débit, idempotence inchangés), Worker `/api/submit` versionné, `submit_playlist_v2` conservé
+- [ ] BACK : `duo_stats` précalculées, « les duos les plus demandés » dans `get_stats` (seuil)
+- [ ] FRONT : choix facultatif « Sur quel titre ? » pour chaque guest, récapitulatif, carte de partage, `/resultats`
+- [ ] Modération : les paires suivent l'exclusion de la set-list
+- [ ] OPS : préproduction, k6, puis production avec accord écrit
+
+**Critères d'acceptation** : un ancien client (v2) dépose toujours ; résultats des duos égaux au calcul direct ; budget de 500 Ko respecté.
+
+## Plus tard : « Propose un guest »
+
+- [ ] À cadrer : formulaire modéré (Worker, Turnstile, limite de débit), file dans l'admin, vérification par le porteur avant tout ajout (RG-GST-04). Charge de modération à estimer avant de lancer.

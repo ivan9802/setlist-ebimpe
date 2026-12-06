@@ -15,6 +15,8 @@ export type GuestCardProps = {
   full: boolean
   /** Identifiant du message qui explique la limite, lié aux cartes bloquées. */
   fullReasonId?: string
+  /** Avis des Ultras, montré une fois le guest choisi (« 44 % des Ultras le veulent aussi »). */
+  crowd?: string | undefined
   onToggle: () => void
 }
 
@@ -32,6 +34,7 @@ export function GuestCard({
   selected,
   full,
   fullReasonId,
+  crowd,
   onToggle,
 }: GuestCardProps) {
   const blocked = full && !selected
@@ -45,8 +48,9 @@ export function GuestCard({
         if (!blocked) onToggle()
       }}
       className={cx(
-        // h-full : les cartes d'une même rangée gardent la même hauteur si un nom passe à la ligne.
-        'relative flex aspect-[156/150] h-full w-full flex-col rounded-paper bg-stage p-3 text-left',
+        // Le ratio est un minimum : la carte s'allonge si le nom ou l'avis des Ultras passe à la ligne
+        // (320 px). self-stretch, dans un parent en grille : les cartes d'une rangée restent égales.
+        'relative flex aspect-[156/150] w-full min-w-0 self-stretch flex-col rounded-paper bg-stage p-3 text-left',
         'transition-transform duration-(--duration-instant) ease-out',
         selected ? 'border-2 border-signal' : 'border border-concrete',
         blocked ? 'cursor-not-allowed' : 'motion-safe:active:scale-[.98]',
@@ -90,9 +94,16 @@ export function GuestCard({
         {name}
       </span>
       {selected ? (
-        <span className="mt-1.5 text-[0.6875rem] leading-none font-semibold tracking-[0.08em] text-signal uppercase">
-          {t.guests.inCasting}
-        </span>
+        <>
+          <span className="mt-1.5 text-[0.6875rem] leading-none font-semibold tracking-[0.08em] text-signal uppercase">
+            {t.guests.inCasting}
+          </span>
+          {crowd && (
+            <span className="mt-1 text-[0.75rem] leading-tight text-paper/80 motion-full:animate-fade-in">
+              {crowd}
+            </span>
+          )}
+        </>
       ) : (
         <span className="mt-1.5 text-[0.8125rem] leading-none text-muted">
           {blocked ? t.guests.full : `+ ${t.guests.add}`}

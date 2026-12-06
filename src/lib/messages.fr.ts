@@ -244,6 +244,14 @@ export const t = {
     /** Arrivée directe depuis l'accueil, set-list encore vide : la suite, ce sont les titres. */
     needTracks: 'Choisir mes titres',
     loadError: 'Impossible de charger les guests.',
+    /**
+     * Après un choix, l'avis des Ultras (get_stats, dès 10 set-lists) : un souhait partagé, jamais
+     * une annonce (RG-GST-05). Le choix du fan n'est pas encore compté, d'où « aussi ».
+     */
+    crowd: (percent: number) =>
+      percent < 1
+        ? 'Moins de 1\u00a0% des Ultras le veulent aussi'
+        : `${percent}\u00a0% des Ultras le veulent aussi`,
   },
 
   // Défis quotidiens (ADR-010, maquette 19) : bloc de l'accueil et rappel dans le compositeur.

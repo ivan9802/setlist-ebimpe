@@ -20,3 +20,5 @@ Voir [`docs/adr/README.md`](docs/adr/README.md) pour ADR-001 à ADR-009 (socle d
 | DEF-3 | Seuil de publication des classements d'un défi identique au global : 10 participations | 05/12/2026 |
 | DEF-4 | Six maquettes basse fidélité (19 à 24) avant le développement de l'interface | 05/12/2026 |
 | DEF-5 | Migrations et recette en préproduction (`hute-staging`) ; production (`tracklist`) seulement après revue, sauvegarde vérifiée et accord explicite du porteur | 05/12/2026 |
+| DEF-6 | Étape Guests : « Passer cette étape » n'est proposé que sans guest choisi et n'efface plus rien ; avec un casting, seul « Continuer » reste. Précise UC-05 (3a), qui vidait le casting sans prévenir | 06/12/2026 |
+| DEF-7 | Après un choix de guest, la carte montre « N % des Ultras le veulent aussi », lu dans `get_stats` (seuil de 10 set-lists), sans nouvelle donnée ni nouvel appel. Formulation de souhait (RG-GST-05) | 06/12/2026 |

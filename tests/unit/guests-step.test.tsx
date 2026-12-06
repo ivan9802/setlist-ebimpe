@@ -4,14 +4,23 @@ import { MemoryRouter, Route, Routes, useLocation, type InitialEntry } from 'rea
 import { ToastProvider } from '../../src/components/ui/Toast.tsx'
 import { draftStore } from '../../src/features/draft/store.ts'
 import { resetResourceCache } from '../../src/lib/useResource.ts'
+import type { Stats } from '../../shared/api-types.ts'
 import { catalogWithoutGuests, makeCatalog } from '../fixtures/catalog.ts'
+import { statsBelowThreshold, statsFull } from '../fixtures/stats.ts'
 
 const rpc = vi.fn()
 vi.mock('../../src/lib/api.ts', () => ({
   rpc: (...args: unknown[]) => rpc(...args),
   readPublic: (fn: string, options: unknown) => rpc(fn, {}, options),
 }))
-const { GuestsStep } = await import('../../src/pages/compose/GuestsStep.tsx')
+const { GuestsStep, crowdPercents } = await import('../../src/pages/compose/GuestsStep.tsx')
+
+/** Réponses par fonction : catalogue et classements (get_stats) séparés. */
+function answer(stats: Stats = statsBelowThreshold(), catalog = makeCatalog()) {
+  rpc.mockImplementation((fn: string) =>
+    Promise.resolve({ ok: true, value: fn === 'get_stats' ? stats : catalog }),
+  )
+}
 
 function Location() {
   return <p data-testid="lieu">{useLocation().pathname}</p>
@@ -38,7 +47,7 @@ beforeEach(() => {
   window.localStorage.clear()
   draftStore.reset()
   draftStore.addTrack(1, 20)
-  rpc.mockResolvedValue({ ok: true, value: makeCatalog() })
+  answer()
 })
 
 afterEach(() => {
@@ -88,13 +97,43 @@ describe('étape Guests (maquettes 04 et 04b)', () => {
     expect(draftStore.getSnapshot().guestIds).toEqual([2, 3, 4, 5])
   })
 
-  it('continue sans guest (CA-07) ou passe l’étape en vidant le casting (UC-05, 3a)', async () => {
+  it('sans guest, « Passer cette étape » mène au récapitulatif (CA-07, UC-05 3a)', async () => {
     renderStep()
     await screen.findByRole('list', { name: 'Guests proposés' })
-    fireEvent.click(card('Artiste Test Alpha'))
     fireEvent.click(screen.getByRole('button', { name: 'Passer cette étape' }))
     expect(draftStore.getSnapshot().guestIds).toEqual([])
     expect(screen.getByTestId('lieu').textContent).toBe('/composer/recap')
+  })
+
+  it('avec un casting, « Passer » disparaît : rien ne s’efface sans le demander (DEF-6)', async () => {
+    renderStep()
+    await screen.findByRole('list', { name: 'Guests proposés' })
+    fireEvent.click(card('Artiste Test Alpha'))
+    expect(screen.queryByRole('button', { name: 'Passer cette étape' })).toBeNull()
+    fireEvent.click(card('Artiste Test Alpha'))
+    expect(screen.getByRole('button', { name: 'Passer cette étape' })).toBeTruthy()
+    fireEvent.click(card('Artiste Test Alpha'))
+    fireEvent.click(screen.getByRole('button', { name: 'Continuer' }))
+    expect(draftStore.getSnapshot().guestIds).toEqual([1])
+  })
+
+  it('une carte choisie montre la part des Ultras qui veulent ce guest', async () => {
+    answer(statsFull())
+    renderStep()
+    await screen.findByRole('list', { name: 'Guests proposés' })
+    const alpha = card('Artiste Test Alpha')
+    expect(within(alpha).queryByText(/des Ultras le veulent aussi/)).toBeNull()
+    fireEvent.click(alpha)
+    expect(await within(alpha).findByText(/^44\s% des Ultras le veulent aussi$/)).toBeTruthy()
+    expect(alpha.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('sous le seuil de publication, aucune part n’est affichée', async () => {
+    renderStep()
+    await screen.findByRole('list', { name: 'Guests proposés' })
+    fireEvent.click(card('Artiste Test Alpha'))
+    await Promise.resolve()
+    expect(screen.queryByText(/des Ultras le veulent aussi/)).toBeNull()
   })
 
   it('« Continuer » garde le casting et mène au récapitulatif', async () => {
@@ -132,5 +171,26 @@ describe('étape Guests (maquettes 04 et 04b)', () => {
     rpc.mockResolvedValue({ ok: true, value: makeCatalog() })
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByRole('list', { name: 'Guests proposés' })).toBeTruthy()
+  })
+})
+
+describe('crowdPercents', () => {
+  it('arrondit la part de chaque guest choisi au moins une fois', () => {
+    const stats = statsFull()
+    stats.guests = [
+      { guestId: 1, name: 'A', selections: 10, percent: 43.6 },
+      { guestId: 2, name: 'B', selections: 1, percent: 0.4 },
+      { guestId: 3, name: 'C', selections: 0, percent: 0 },
+    ]
+    expect([...crowdPercents(stats)]).toEqual([
+      [1, 44],
+      [2, 0],
+    ])
+  })
+
+  it('ignore une réponse absente, sous le seuil ou mal formée', () => {
+    expect(crowdPercents(undefined).size).toBe(0)
+    expect(crowdPercents(statsBelowThreshold()).size).toBe(0)
+    expect(crowdPercents(makeCatalog() as unknown as Stats).size).toBe(0)
   })
 })

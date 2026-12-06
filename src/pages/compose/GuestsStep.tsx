@@ -3,7 +3,10 @@
 // barre d'action collante « Passer cette étape » / « Continuer ». Étape facultative (CA-07).
 // La limite est appliquée avant l'action (architecture §4.7) : au-delà, les cartes non choisies
 // sont désactivées avec la raison écrite (CA-06).
-import { useEffect } from 'react'
+// Sprint guests 1 : « Passer cette étape » n'apparaît que sans guest choisi, et n'efface donc
+// jamais un casting (DEF-6) ; une carte choisie montre la part des Ultras qui veulent ce guest.
+import { useEffect, useMemo } from 'react'
+import type { Stats } from '../../../shared/api-types.ts'
 import { useLocation, useNavigate } from 'react-router'
 import { GuestCard, GuestCardSkeleton } from '../../components/guests/GuestCard.tsx'
 import { isBackNavigation } from '../../components/layout/StepHeader.tsx'
@@ -13,10 +16,27 @@ import { Counter } from '../../components/ui/Counter.tsx'
 import { useToast } from '../../components/ui/Toast.tsx'
 import { activeIdsOf, useCatalog } from '../../features/catalog/useCatalog.ts'
 import { useDraft, useMarkDraftStarted } from '../../features/draft/useDraft.ts'
+import { useStats } from '../../features/results/useStats.ts'
 import { messageFor, t } from '../../lib/messages.fr.ts'
 import { prefersRichMotion } from '../../lib/motion.ts'
 
 const FULL_REASON_ID = 'casting-complet'
+
+/**
+ * Part (entière) des Ultras qui ont choisi chaque guest, d'après get_stats. Vide sous le seuil de
+ * publication (guests null) ou si la réponse n'a pas la forme attendue.
+ */
+export function crowdPercents(stats: Stats | undefined): Map<number, number> {
+  const out = new Map<number, number>()
+  const guests: unknown = stats?.guests
+  if (!Array.isArray(guests)) return out
+  for (const g of guests as Partial<NonNullable<Stats['guests']>[number]>[]) {
+    if (typeof g.guestId === 'number' && typeof g.percent === 'number' && g.selections) {
+      out.set(g.guestId, Math.round(g.percent))
+    }
+  }
+  return out
+}
 
 export function GuestsStep() {
   useMarkDraftStarted()
@@ -25,6 +45,8 @@ export function GuestsStep() {
   const toast = useToast()
   const { catalog, limits, error, reload } = useCatalog()
   const { draft, store } = useDraft()
+  const { data: stats } = useStats()
+  const crowd = useMemo(() => crowdPercents(stats), [stats])
 
   // UC-08 (1a) : ce qui n'est plus actif au catalogue quitte le brouillon, et le fan le sait.
   useEffect(() => {
@@ -53,11 +75,6 @@ export function GuestsStep() {
     if (outcome.ok && outcome.draft.guestIds.includes(id) && prefersRichMotion()) {
       navigator.vibrate?.(10)
     }
-  }
-  // UC-05 (3a) : passer, c'est continuer sans guest.
-  const skip = () => {
-    store.clearGuests()
-    navigate(next)
   }
 
   const loading = !catalog && !error
@@ -115,13 +132,16 @@ export function GuestsStep() {
               className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-6"
             >
               {catalog?.guests.map((guest) => (
-                <li key={guest.id}>
+                <li key={guest.id} className="grid">
                   <GuestCard
                     name={guest.name}
                     imageUrl={guest.imageUrl}
                     selected={draft.guestIds.includes(guest.id)}
                     full={full}
                     fullReasonId={FULL_REASON_ID}
+                    crowd={
+                      crowd.has(guest.id) ? t.guests.crowd(crowd.get(guest.id) ?? 0) : undefined
+                    }
                     onToggle={() => toggle(guest.id)}
                   />
                 </li>
@@ -133,13 +153,19 @@ export function GuestsStep() {
 
       {/* Barre d'action collante (maquette 04) ; sur ordinateur, à la suite de la grille. */}
       <div className="gutter-x fixed inset-x-0 bottom-0 z-20 grid grid-cols-2 items-center gap-3 bg-stage pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] lg:static lg:flex lg:justify-end lg:gap-8 lg:bg-transparent lg:pt-2">
-        <button
-          type="button"
-          onClick={skip}
-          className="min-h-12 justify-self-start text-[0.9375rem] font-semibold text-muted underline-offset-4 hover:text-paper hover:underline"
-        >
-          {t.guests.skip}
-        </button>
+        {/* UC-05 (3a) : passer, c'est continuer sans guest. Avec un casting, seul « Continuer »
+            reste : rien ne s'efface sans que le fan l'ait demandé (DEF-6). */}
+        {count === 0 ? (
+          <button
+            type="button"
+            onClick={() => navigate(next)}
+            className="min-h-12 justify-self-start text-[0.9375rem] font-semibold text-muted underline-offset-4 hover:text-paper hover:underline"
+          >
+            {t.guests.skip}
+          </button>
+        ) : (
+          <span aria-hidden="true" />
+        )}
         <Button onClick={() => navigate(next)} className="lg:min-w-[12rem]">
           {hasTracks ? t.guests.continue : t.guests.needTracks}
         </Button>
