@@ -484,6 +484,7 @@ export const a = {
     entries: (valid: string, excluded: number) =>
       excluded > 0 ? `${valid} (dont ${excluded} exclue${excluded > 1 ? 's' : ''} en plus)` : valid,
     actions: {
+      results: 'Résultats',
       edit: 'Modifier',
       publish: 'Publier',
       close: 'Clôturer',

@@ -309,6 +309,11 @@ test.describe('défis quotidiens (maquettes 21 et 22, ADR-010)', () => {
     const table = page.getByRole('table', { name: 'Défis, du plus récent au plus ancien' })
     await expect(table.getByRole('row')).toHaveCount(3)
     await expect(table.getByText('En cours')).toBeVisible()
+    // Résultats d'un défi publié : la page publique, dans un nouvel onglet.
+    const results = table.getByRole('link', { name: /^Résultats : / })
+    await expect(results).toHaveCount(2)
+    await expect(results.first()).toHaveAttribute('target', '_blank')
+    await expect(results.first()).toHaveAttribute('href', /^\/defis\/\d+$/)
     await expectNoSeriousViolations(page)
 
     // Création : contrôle de saisie, puis brouillon.

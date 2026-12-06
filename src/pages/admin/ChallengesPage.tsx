@@ -134,10 +134,11 @@ export function ChallengesPage() {
       )}
       {challenges && challenges.length === 0 && <p className="mt-8 text-muted">{t.empty}</p>}
       {challenges && challenges.length > 0 && (
-        <div className="mt-8 overflow-x-auto">
-          <table className={TABLE}>
+        // Sous 1 024 px, chaque défi devient une carte, comme les autres écrans de l'admin.
+        <div className="mt-8">
+          <table className={cx(TABLE, 'max-lg:block')}>
             <caption className="sr-only">{t.tableLabel}</caption>
-            <thead>
+            <thead className="max-lg:hidden">
               <tr>
                 {t.columns.map((c) => (
                   <th key={c} scope="col" className={TH}>
@@ -146,7 +147,7 @@ export function ChallengesPage() {
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="max-lg:flex max-lg:flex-col max-lg:gap-3">
               {challenges.map((c) => (
                 <ChallengeRow
                   key={c.id}
@@ -190,7 +191,7 @@ function ChallengeRow({
 }) {
   const actions = availableActions({ status, participations: c.participations })
   return (
-    <tr>
+    <tr className="max-lg:flex max-lg:flex-col max-lg:gap-2 max-lg:rounded-control max-lg:bg-stage max-lg:p-4 max-lg:[&>td]:h-auto max-lg:[&>td]:border-0 max-lg:[&>td]:p-0">
       <td className={cx(TD, 'max-w-[22rem] py-3')}>
         <p className="font-semibold">{c.title}</p>
         <p className="mt-1 line-clamp-2 text-[0.8125rem] text-muted">{c.description}</p>
@@ -213,6 +214,18 @@ function ChallengeRow({
       </td>
       <td className={TD}>
         <div className="flex flex-wrap gap-x-4">
+          {/* Résultats d'un défi publié : la page publique, qui lit get_challenge_stats (§3.3). */}
+          {status !== 'draft' && status !== 'cancelled' && (
+            <a
+              href={`/defis/${c.id}`}
+              target="_blank"
+              rel="noopener"
+              className={cx(LINK_BUTTON, 'relative')}
+            >
+              {t.actions.results}
+              <span className="sr-only"> : {c.title} (nouvel onglet)</span>
+            </a>
+          )}
           {actions.edit && (
             <button type="button" className={LINK_BUTTON} onClick={onEdit}>
               {t.actions.edit}

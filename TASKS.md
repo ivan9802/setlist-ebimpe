@@ -84,9 +84,13 @@ Note : `CA-NF-01` (CLS de `/composer/morceaux` sur mobile, 0,75) échoue aussi s
 
 ## Sprint 4 : tests, stabilisation et livraison
 
-- [ ] FRONT : accessibilité (WCAG AA), 360 px, navigateurs intégrés de WhatsApp et Instagram
-- [ ] BACK : revue des droits (test 080), safeupdate (test 090) sur les nouvelles fonctions
-- [ ] OPS : recette complète en préproduction, procédure de déploiement et de rollback rejouée
+- [x] FRONT : accessibilité et largeur : axe (aucune violation sérieuse), un seul h1 et aucun débordement à 320 px pour 8 états des défis, mobile et ordinateur (`defis.spec.ts`)
+- [x] FRONT : correctif CA-NF-01 : la place des filtres et de « Aller à » est réservée pendant le chargement de l'étape Titres (décalage de 0,75, présent depuis #51)
+- [x] FRONT : *Admin › Défis* : lien « Résultats » de chaque défi publié ; cartes sous 1 024 px comme les autres écrans (le tableau débordait sur téléphone)
+- [x] BACK : test 090 étendu aux fonctions des défis avec pg-safeupdate (exécuté par la CI, sauté sur le banc local) ; test 080 à jour depuis le sprint 3
+- [x] OPS : `npm audit` à 0 vulnérabilité ; fiche [`recette-defis.md`](docs/procedures/recette-defis.md) (14 vérifications, requêtes de contrôle, conditions de mise en production)
+- [ ] FRONT : navigateurs intégrés de WhatsApp et d'Instagram (à la main, ligne 12 de la recette)
+- [ ] OPS : recette complète en préproduction (`hute-staging`), procédure de déploiement et de rollback rejouée
 - [ ] OPS : mise en production **après accord explicite du porteur** et sauvegarde vérifiée
 
 **Critères d'acceptation**

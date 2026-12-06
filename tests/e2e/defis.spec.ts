@@ -1,12 +1,16 @@
 // Défis quotidiens, sprint 2 (ADR-010, ADR-011) : le bloc « DÉFI DU JOUR » de l'accueil mène au
 // compositeur habituel, le défi y est rappelé, et la set-list part avec son identifiant. Un défi
 // clôturé pendant la composition : la set-list est gardée et repart sans ce défi.
+import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import {
   ACTIVE_CHALLENGE_TITLE,
   challengeStatsFull,
+  challengeStatsWaiting,
   challengesActive,
+  challengesCompleted,
   challengesNone,
+  challengesUpcoming,
 } from '../fixtures/challenges-public.ts'
 import { FIXTURE_CODE, publicPlaylist } from '../fixtures/stats.ts'
 import { expect, mockApi, mockSubmit, seedDraft, test } from './fixtures.ts'
@@ -110,4 +114,53 @@ test.describe('résultats par défi (sprint 3)', () => {
     await page.goto(`/t/${FIXTURE_CODE}`)
     await expect(page.getByText(`Défi : ${ACTIVE_CHALLENGE_TITLE}`).first()).toBeVisible()
   })
+})
+
+// Sprint 4 : accessibilité (axe, WCAG AA) et largeur, dans chaque état des défis.
+test.describe('défis : accessibilité et petits écrans', () => {
+  const blocking = async (page: Page) => {
+    const { violations } = await new AxeBuilder({ page }).analyze()
+    return violations
+      .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+      .map((v) => `${v.id} : ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)
+  }
+  const overflow = (page: Page) =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+
+  const CASES = [
+    { name: 'accueil, défi en cours', path: '/', challenges: challengesActive() },
+    { name: 'accueil, défi à venir', path: '/', challenges: challengesUpcoming() },
+    { name: 'accueil, défi terminé', path: '/', challenges: challengesCompleted() },
+    { name: 'compositeur avec défi', path: '/composer/morceaux', challenges: challengesActive() },
+    { name: 'récapitulatif avec défi', path: '/composer/recap', challenges: challengesActive() },
+    { name: 'liste des défis', path: '/defis', challenges: challengesActive() },
+    { name: 'résultats d’un défi', path: '/defis/2', challenges: challengesActive() },
+    {
+      name: 'résultats d’un défi, sous le seuil',
+      path: '/defis/2',
+      challenges: challengesActive(),
+      stats: challengeStatsWaiting(),
+    },
+  ]
+
+  for (const c of CASES) {
+    test(`${c.name} : un h1, aucune violation axe sérieuse, rien ne déborde à 320 px`, async ({
+      page,
+    }) => {
+      await mockApi(page, {
+        get_challenges: c.challenges,
+        get_challenge_stats: c.stats ?? challengeStatsFull(),
+      })
+      await seedDraft(page, {
+        trackIds: Array.from({ length: 20 }, (_, i) => i + 1),
+        nickname: 'Mohamed_Abdoul_Karim_225',
+      })
+      await page.setViewportSize({ width: 320, height: 800 })
+      await page.goto(c.path)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+      await expect(page.getByText(/défi/i).first()).toBeVisible()
+      expect(await overflow(page)).toBeLessThanOrEqual(0)
+      expect(await blocking(page)).toEqual([])
+    })
+  }
 })
