@@ -159,10 +159,12 @@ Si beaucoup de fans passent l'étape, les sprints G2 et G4 passent avant G5 ; s'
 
 ## Sprint G4 : la story « Mon casting » (point 7)
 
-- [ ] FRONT : variante de `ShareCard` 1080 × 1920 centrée sur les guests (monogrammes, ou portraits autorisés), pseudo, titre du défi s'il y en a un
-- [ ] FRONT : choix du visuel à la confirmation (« Ma set-list » / « Mon casting »), seulement si au moins un guest
-- [ ] Juridique : seuls les visuels autorisés par le porteur (UC-14) ; mention « souhaits de fans »
-- [ ] Tests : unitaires du rendu, E2E téléchargement
+- [x] FRONT : `CastingStoryCard` 1 080 × 1 920 : campagne, titre du défi s'il y en a un, « Le casting de {pseudo} », 5 guests au plus en monogrammes (le premier en rouge), rappel « Des souhaits de fans, pas une annonce de programmation. », lien, mention d'indépendance. Texte utile hors des 285 px du haut et du bas (en-tête et barre de réponse des stories)
+- [x] Juridique : **monogrammes seulement, aucun portrait** (DEF-9) : l'image circule sans contrôle, et rien ne sort sans autorisation (UC-14) ; pas d'image d'un autre domaine à charger au moment de l'export
+- [x] FRONT : bouton « Story de mon casting » (nom accessible « Télécharger la story de mon casting », qui contient le libellé visible) sous la barre de partage, à la confirmation et sur `/t/:code` pour l'auteur, seulement si la set-list a au moins un guest ; comptée « download » (canaux de `share_counters` inchangés)
+- [x] Tests : unitaires `share.test.tsx` (contenu, 5 au plus, aucune image) et `confirmation.test.tsx` (bouton, nom du fichier, absent sans guest) ; E2E `share.spec.ts` (PNG réel de 1 080 × 1 920)
+- [ ] Porteur : valider le rendu (capture dans le compte rendu du sprint)
+- [ ] OPS : vérification en préproduction, dont le navigateur intégré de WhatsApp
 
 **Critères d'acceptation** : image lisible en vignette WhatsApp ; aucune image d'artiste non autorisée.
 

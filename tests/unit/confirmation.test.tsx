@@ -167,6 +167,32 @@ describe('confirmation après un dépôt (maquette 06)', () => {
     expect(sharedCalls()).toEqual(['download'])
   })
 
+  it('story « Mon casting » : proposée avec des guests, téléchargée sous son nom (sprint G4)', async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    URL.createObjectURL = vi.fn(() => 'blob:casting')
+    URL.revokeObjectURL = vi.fn()
+    renderAt(fromSubmission)
+    await screen.findByText('La set-list de ULTRA_225')
+    fireEvent.click(screen.getByRole('button', { name: 'Télécharger la story de mon casting' }))
+    await waitFor(() => expect(click).toHaveBeenCalled())
+    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe(
+      `mon-casting-${FIXTURE_CODE}-story.png`,
+    )
+    expect(sharedCalls()).toEqual(['download'])
+  })
+
+  it('sans guest, pas de story « Mon casting »', async () => {
+    renderAt({
+      ...fromSubmission,
+      state: {
+        ...fromSubmission.state,
+        submitted: { ...fromSubmission.state.submitted, guestIds: [] },
+      },
+    })
+    await screen.findByText('La set-list de ULTRA_225')
+    expect(screen.queryByRole('button', { name: 'Télécharger la story de mon casting' })).toBeNull()
+  })
+
   it('« Recommencer une set-list » ouvre un brouillon vide avec une nouvelle clé', async () => {
     draftStore.addTrack(1, 20)
     const key = draftStore.getSnapshot().idempotencyKey

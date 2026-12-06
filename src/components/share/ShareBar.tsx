@@ -21,6 +21,9 @@ type Props = {
   onStory: () => void
   storyBusy: boolean
   onLink: () => void
+  /** Sprint G4 : story « Mon casting », seulement si la set-list a au moins un guest. */
+  onCastingStory?: (() => void) | undefined
+  castingStoryBusy?: boolean
   className?: string | undefined
 }
 
@@ -35,6 +38,8 @@ export function ShareBar({
   onStory,
   storyBusy,
   onLink,
+  onCastingStory,
+  castingStoryBusy = false,
   className,
 }: Props) {
   const linkShare = onShareImage ? undefined : onShare
@@ -90,6 +95,19 @@ export function ShareBar({
           {t.share.link}
         </Button>
       </div>
+      {onCastingStory && (
+        <Button
+          variant="secondary"
+          size="compact"
+          fullWidth
+          onClick={onCastingStory}
+          loading={castingStoryBusy}
+          loadingLabel={t.share.imageBusy}
+          aria-label={t.share.castingStoryLabel}
+        >
+          {t.share.castingStory}
+        </Button>
+      )}
     </div>
   )
 }

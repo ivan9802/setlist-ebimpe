@@ -8,7 +8,8 @@ vi.mock('../../src/lib/api.ts', () => ({
   apiPost: (...args: unknown[]) => rpc(...(args as [])),
 }))
 
-const { ShareCard, nicknameFontSize } = await import('../../src/features/share/ShareCard.tsx')
+const { CastingStoryCard, ShareCard, nicknameFontSize } =
+  await import('../../src/features/share/ShareCard.tsx')
 const { copyText, countShare, publicUrl, shortLink, whatsappHref } =
   await import('../../src/features/share/links.ts')
 const { readSubmitted } = await import('../../src/pages/confirmation/state.ts')
@@ -87,6 +88,44 @@ describe('carte 1 080 × 1 350 (maquette 09, RG-PAR-01)', () => {
     expect(nicknameFontSize('ULTRA_225')).toBe(150)
     expect(nicknameFontSize('Mohamed_Abdoul_Karim_225')).toBeLessThanOrEqual(70)
     expect(nicknameFontSize('Mohamed_Abdoul_Karim_225') * 0.56 * 24).toBeLessThanOrEqual(936)
+  })
+})
+
+describe('story « Mon casting » 1 080 × 1 920 (sprint G4)', () => {
+  const six = ['Alpha', 'Bêta', 'Gamma', 'Delta', 'Epsilon', 'Zêta'].map((n) => `Artiste ${n}`)
+
+  it('pseudo, guests en monogrammes, rappel du souhait, lien et mention', () => {
+    const { container } = render(
+      <CastingStoryCard
+        nickname="ULTRA_225"
+        guests={six.slice(0, 3)}
+        link="hute.example/t/K7QM2XH9PA"
+        challengeTitle="Un seul guest, lequel ?"
+      />,
+    )
+    const root = container.firstElementChild as HTMLElement
+    expect(root.style.width).toBe('1080px')
+    expect(root.style.height).toBe('1920px')
+    expect(screen.getByText('Le casting de')).toBeTruthy()
+    expect(screen.getByText('ULTRA_225')).toBeTruthy()
+    expect(screen.getByText('Défi : Un seul guest, lequel ?')).toBeTruthy()
+    const items = screen.getAllByRole('listitem')
+    expect(items.map((li) => li.textContent)).toEqual([
+      'ARArtiste Alpha',
+      'ARArtiste Bêta',
+      'ARArtiste Gamma',
+    ])
+    expect(screen.getByText('Des souhaits de fans, pas une annonce de programmation.')).toBeTruthy()
+    expect(screen.getByText('Compose la tienne : hute.example/t/K7QM2XH9PA')).toBeTruthy()
+    expect(screen.getByText(/Initiative indépendante de fans/)).toBeTruthy()
+    // Aucun visuel : rien qui ne soit pas typographique (UC-14).
+    expect(container.querySelector('img')).toBeNull()
+  })
+
+  it('5 guests au plus ; sans défi, pas de ligne de défi', () => {
+    render(<CastingStoryCard nickname="Bintou_Yop" guests={six} link="x/t/K7QM2XH9PA" />)
+    expect(screen.getAllByRole('listitem')).toHaveLength(5)
+    expect(screen.queryByText(/^Défi :/)).toBeNull()
   })
 })
 

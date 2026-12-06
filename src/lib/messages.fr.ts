@@ -440,6 +440,10 @@ export const t = {
     title: (nickname: string) => `La set-list de ${nickname}`,
     fileName: (code: string) => `ma-set-list-${code}.png`,
     storyFileName: (code: string) => `ma-set-list-${code}-story.png`,
+    /** Sprint G4 : story centrée sur les guests, proposée dès qu'un guest est choisi. */
+    castingStory: 'Story de mon casting',
+    castingStoryLabel: 'Télécharger la story de mon casting',
+    castingFileName: (code: string) => `mon-casting-${code}-story.png`,
   },
 
   /** Carte 1 080 × 1 350 (maquette 09, RG-PAR-01). */
@@ -448,6 +452,9 @@ export const t = {
     title: 'La set-list de',
     compose: 'Compose la tienne :',
     challenge: (title: string) => `Défi : ${title}`,
+    castingTitle: 'Le casting de',
+    /** RG-GST-05, sur l'image elle-même : elle circule sans la page qui l'explique. */
+    castingWish: 'Des souhaits de fans, pas une annonce de programmation.',
   },
 
   /** RG-PSE-02, 03 et 07 : clés renvoyées par shared/nickname.ts et par le Worker. */

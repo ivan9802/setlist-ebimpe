@@ -58,6 +58,19 @@ test.describe('confirmation et partage (maquette 06, UC-07)', () => {
     expect(png.readUInt32BE(20)).toBe(1920)
   })
 
+  test('la story « Mon casting » est un PNG de 1 080 × 1 920 (sprint G4)', async ({ page }) => {
+    await deposit(page)
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Télécharger la story de mon casting' }).click(),
+    ])
+    expect(download.suggestedFilename()).toBe(`mon-casting-${FIXTURE_CODE}-story.png`)
+    const png = await readFile(await download.path())
+    expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
+    expect(png.readUInt32BE(16)).toBe(1080)
+    expect(png.readUInt32BE(20)).toBe(1920)
+  })
+
   test('l’auteur retrouve sa set-list depuis l’accueil, puis ses actions sur /t/:code', async ({
     page,
   }) => {

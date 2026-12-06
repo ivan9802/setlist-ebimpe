@@ -11,16 +11,24 @@ import { CARD_HEIGHT, CARD_WIDTH, STORY_HEIGHT } from './ShareCard.tsx'
 
 export type ImageStatus = 'idle' | 'rendering' | 'ready' | 'error'
 
-/** Carte (1 080 × 1 350, publication) ou story (1 080 × 1 920, statut WhatsApp, Instagram). */
-export type ImageFormat = 'card' | 'story'
+/**
+ * Carte (1 080 × 1 350, publication), story (1 080 × 1 920, statut WhatsApp, Instagram) ou story
+ * « Mon casting » (sprint G4, même format, guests seuls).
+ */
+export type ImageFormat = 'card' | 'story' | 'casting'
 
-const HEIGHTS: Record<ImageFormat, number> = { card: CARD_HEIGHT, story: STORY_HEIGHT }
+const HEIGHTS: Record<ImageFormat, number> = {
+  card: CARD_HEIGHT,
+  story: STORY_HEIGHT,
+  casting: STORY_HEIGHT,
+}
 
 type Options = {
   code: string
   nickname: string
   cardRef: RefObject<HTMLElement | null>
   storyRef?: RefObject<HTMLElement | null>
+  castingRef?: RefObject<HTMLElement | null>
   /** Message court pour le fan (lien copié, échec), affiché par la page. */
   notify: (message: string) => void
 }
@@ -50,9 +58,13 @@ export function canShareImages(): boolean {
 }
 
 const fileName = (code: string, format: ImageFormat) =>
-  format === 'story' ? t.share.storyFileName(code) : t.share.fileName(code)
+  format === 'story'
+    ? t.share.storyFileName(code)
+    : format === 'casting'
+      ? t.share.castingFileName(code)
+      : t.share.fileName(code)
 
-export function useShare({ code, nickname, cardRef, storyRef, notify }: Options) {
+export function useShare({ code, nickname, cardRef, storyRef, castingRef, notify }: Options) {
   const url = publicUrl(code)
   const [imageStatus, setImageStatus] = useState<ImageStatus>('idle')
   /** Format que le fan attend (il a appuyé dessus) ; la préparation discrète ne compte pas. */
@@ -66,7 +78,7 @@ export function useShare({ code, nickname, cardRef, storyRef, notify }: Options)
       if (done) return Promise.resolve(done)
       const inFlight = pending.current.get(format)
       if (inFlight) return inFlight
-      const node = (format === 'story' ? storyRef : cardRef)?.current
+      const node = { card: cardRef, story: storyRef, casting: castingRef }[format]?.current
       if (!node) return Promise.reject(new Error(`${format}_absent`))
       // Seule la carte pilote l'état affiché : c'est elle que « Partager l'image » envoie.
       if (format === 'card') setImageStatus('rendering')
@@ -88,7 +100,7 @@ export function useShare({ code, nickname, cardRef, storyRef, notify }: Options)
       pending.current.set(format, job)
       return job
     },
-    [cardRef, storyRef],
+    [cardRef, storyRef, castingRef],
   )
 
   /** Préparation silencieuse de la carte, après l'animation d'arrivée. */
