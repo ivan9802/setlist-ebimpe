@@ -14,5 +14,6 @@ Rédigées et testées au sprint 3 (voir `docs/planning/sprints.md`, tâche 3.10
 | Ajouter une pochette ou un portrait (images servies par Cloudflare, T-26) | `images.md` | Rédigée |
 | Défis quotidiens : créer, publier, clôturer, annuler, déployer, revenir en arrière (ADR-010, ADR-011) | `defis.md` | Rédigée, testée par `supabase/tests/120` à `140` |
 | Recette des défis en préproduction (14 vérifications du cahier) | `recette-defis.md` | À jouer sur `hute-staging` |
+| Aligner les guests sur la liste du porteur du 06/12/2026 (57 artistes) | `guests-liste.md` | Rédigée, testée par `supabase/tests/160_guests_liste.test.sql` ; à jouer sur `hute-staging` puis, avec accord, `hute-prod` |
 
 Chaque requête des fiches rédigées est rejouée par `supabase/tests/060_procedures.test.sql` : si une migration casse une procédure, la CI échoue. Toute modification d'une fiche doit être reportée dans ce test.

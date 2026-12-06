@@ -168,6 +168,14 @@ Si beaucoup de fans passent l'étape, les sprints G2 et G4 passent avant G5 ; s'
 
 **Critères d'acceptation** : image lisible en vignette WhatsApp ; aucune image d'artiste non autorisée.
 
+## Liste des guests du 06/12/2026
+
+- [x] DATA : fiche `docs/procedures/guests-liste.md` : 57 artistes, zone en catégorie, ordre de la liste ; les autres guests sont désactivés, jamais supprimés (RG-CAT-04) ; une seule instruction, rejouable sans effet
+- [x] Tests : pgTAP 160 (vérifier sans écrire, liste exacte, set-list intacte, nom reconnu malgré casse et espaces, guest remis, journal, deuxième passage sans effet)
+- [ ] OPS : jouer « Vérifier » sur `hute-staging`, traiter les doublons d'orthographe, puis « Agir » et « Contrôler »
+- [ ] Porteur : descriptions des nouveaux guests dans *Admin › Guests* (« Sans description ») ; images seulement si autorisées (UC-14)
+- [ ] OPS : `hute-prod` après sauvegarde vérifiée et accord écrit du porteur
+
 ## Sprint G5 : le duo rêvé (point 5)
 
 - [ ] Maquettes (étape Guests, récapitulatif, carte, résultats) et validation du porteur
