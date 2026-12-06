@@ -174,6 +174,61 @@ describe('étape Guests (maquettes 04 et 04b)', () => {
   })
 })
 
+describe('étape Guests : découvrir un guest (sprint G2)', () => {
+  it('la carte affiche la catégorie sous le nom', async () => {
+    renderStep()
+    await screen.findByRole('list', { name: 'Guests proposés' })
+    expect(within(card('Artiste Test Alpha')).getByText('Rap')).toBeTruthy()
+    expect(within(card('Artiste Test Bêta')).getByText('Afro')).toBeTruthy()
+  })
+
+  it('un bouton « i » seulement pour les guests qui ont une description', async () => {
+    renderStep()
+    await screen.findByRole('list', { name: 'Guests proposés' })
+    expect(screen.getByRole('button', { name: 'À propos de Artiste Test Alpha' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'À propos de Artiste Test Gamma' })).toBeNull()
+  })
+
+  it('la fiche montre la description, rappelle le souhait, et ajoute au casting', async () => {
+    renderStep()
+    await screen.findByRole('list', { name: 'Guests proposés' })
+    fireEvent.click(screen.getByRole('button', { name: 'À propos de Artiste Test Alpha' }))
+    const sheet = screen.getByRole('dialog', { name: 'Artiste Test Alpha' })
+    expect(within(sheet).getByText(/Artiste fictif n° 1/)).toBeTruthy()
+    expect(within(sheet).getByText(/ni annoncée ni confirmée/)).toBeTruthy()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Ajouter à mon casting' }))
+    expect(draftStore.getSnapshot().guestIds).toEqual([1])
+    fireEvent.click(screen.getByRole('button', { name: 'À propos de Artiste Test Alpha' }))
+    expect(
+      within(screen.getByRole('dialog', { name: 'Artiste Test Alpha' })).getByRole('button', {
+        name: 'Retirer de mon casting',
+      }),
+    ).toBeTruthy()
+  })
+
+  it('casting complet : la fiche explique la limite au lieu de proposer l’ajout', async () => {
+    for (const id of [3, 4, 5, 6, 7]) draftStore.toggleGuest(id, 5)
+    renderStep()
+    await screen.findByRole('list', { name: 'Guests proposés' })
+    fireEvent.click(screen.getByRole('button', { name: 'À propos de Artiste Test Bêta' }))
+    const sheet = screen.getByRole('dialog', { name: 'Artiste Test Bêta' })
+    expect(within(sheet).queryByRole('button', { name: 'Ajouter à mon casting' })).toBeNull()
+    expect(within(sheet).getByText(/Ton casting est complet/)).toBeTruthy()
+  })
+
+  it('l’ordre des cartes est mélangé, et le même à chaque retour sur l’étape', async () => {
+    const order = () =>
+      screen.getAllByRole('listitem').map((li) => li.querySelector('button')?.textContent)
+    const view = renderStep()
+    await screen.findByRole('list', { name: 'Guests proposés' })
+    const first = order()
+    view.unmount()
+    renderStep()
+    await screen.findByRole('list', { name: 'Guests proposés' })
+    expect(order()).toEqual(first)
+  })
+})
+
 describe('crowdPercents', () => {
   it('arrondit la part de chaque guest choisi au moins une fois', () => {
     const stats = statsFull()

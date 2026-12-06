@@ -5,17 +5,22 @@
 // sont désactivées avec la raison écrite (CA-06).
 // Sprint guests 1 : « Passer cette étape » n'apparaît que sans guest choisi, et n'efface donc
 // jamais un casting (DEF-6) ; une carte choisie montre la part des Ultras qui veulent ce guest.
-import { useEffect, useMemo } from 'react'
-import type { Stats } from '../../../shared/api-types.ts'
+// Sprint G2 : catégorie sur la carte, fiche « i » avec la description, ordre mélangé par session
+// (DEF-8).
+import { useEffect, useMemo, useState } from 'react'
+import type { CatalogGuest, Stats } from '../../../shared/api-types.ts'
 import { useLocation, useNavigate } from 'react-router'
 import { GuestCard, GuestCardSkeleton } from '../../components/guests/GuestCard.tsx'
 import { isBackNavigation } from '../../components/layout/StepHeader.tsx'
 import { Banner } from '../../components/ui/Banner.tsx'
 import { Button } from '../../components/ui/Button.tsx'
+import { Dialog } from '../../components/ui/Dialog.tsx'
+import { Icon } from '../../components/ui/Icon.tsx'
 import { Counter } from '../../components/ui/Counter.tsx'
 import { useToast } from '../../components/ui/Toast.tsx'
 import { activeIdsOf, useCatalog } from '../../features/catalog/useCatalog.ts'
 import { useDraft, useMarkDraftStarted } from '../../features/draft/useDraft.ts'
+import { sessionSeed, SHUFFLE_GUESTS, shuffledBySeed } from '../../features/guests/order.ts'
 import { useStats } from '../../features/results/useStats.ts'
 import { messageFor, t } from '../../lib/messages.fr.ts'
 import { prefersRichMotion } from '../../lib/motion.ts'
@@ -47,6 +52,12 @@ export function GuestsStep() {
   const { draft, store } = useDraft()
   const { data: stats } = useStats()
   const crowd = useMemo(() => crowdPercents(stats), [stats])
+  const [seed] = useState(sessionSeed)
+  const guests = useMemo(() => {
+    const list = catalog?.guests ?? []
+    return SHUFFLE_GUESTS ? shuffledBySeed(list, seed) : list
+  }, [catalog, seed])
+  const [about, setAbout] = useState<CatalogGuest | null>(null)
 
   // UC-08 (1a) : ce qui n'est plus actif au catalogue quitte le brouillon, et le fan le sait.
   useEffect(() => {
@@ -131,10 +142,11 @@ export function GuestsStep() {
               aria-label={t.guests.list}
               className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-6"
             >
-              {catalog?.guests.map((guest) => (
-                <li key={guest.id} className="grid">
+              {guests.map((guest) => (
+                <li key={guest.id} className="relative grid">
                   <GuestCard
                     name={guest.name}
+                    category={guest.category}
                     imageUrl={guest.imageUrl}
                     selected={draft.guestIds.includes(guest.id)}
                     full={full}
@@ -144,6 +156,17 @@ export function GuestsStep() {
                     }
                     onToggle={() => toggle(guest.id)}
                   />
+                  {guest.description && (
+                    <button
+                      type="button"
+                      aria-haspopup="dialog"
+                      onClick={() => setAbout(guest)}
+                      className="absolute top-0 left-0 grid size-11 place-items-center text-muted hover:text-paper"
+                    >
+                      <Icon name="info" />
+                      <span className="sr-only">{t.guests.about(guest.name)}</span>
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -170,6 +193,58 @@ export function GuestsStep() {
           {hasTracks ? t.guests.continue : t.guests.needTracks}
         </Button>
       </div>
+      <GuestSheet
+        guest={about}
+        selected={about !== null && draft.guestIds.includes(about.id)}
+        full={full}
+        onToggle={(id) => toggle(id)}
+        onClose={() => setAbout(null)}
+      />
     </>
+  )
+}
+
+/** Fiche d'un guest : catégorie, description, rappel du souhait, et le choix sans quitter la fiche. */
+function GuestSheet({
+  guest,
+  selected,
+  full,
+  onToggle,
+  onClose,
+}: {
+  guest: CatalogGuest | null
+  selected: boolean
+  full: boolean
+  onToggle: (id: number) => void
+  onClose: () => void
+}) {
+  const blocked = full && !selected
+  return (
+    <Dialog
+      open={guest !== null}
+      onClose={onClose}
+      sheet
+      title={guest?.name ?? ''}
+      subtitle={guest?.category ?? undefined}
+      closeLabel={t.guests.close}
+      footer={
+        guest && !blocked ? (
+          <Button
+            variant={selected ? 'secondary' : 'primary'}
+            onClick={() => {
+              onToggle(guest.id)
+              onClose()
+            }}
+            className="max-lg:w-full"
+          >
+            {selected ? t.guests.removeFromCasting : t.guests.addToCasting}
+          </Button>
+        ) : null
+      }
+    >
+      <p className="text-[1rem] leading-normal">{guest?.description}</p>
+      <p className="mt-4 text-[0.8125rem] text-muted">{t.guests.wish}</p>
+      {guest && blocked && <p className="mt-3 text-[0.9375rem]">{t.guests.fullHelp}</p>}
+    </Dialog>
   )
 }

@@ -131,12 +131,14 @@ Si beaucoup de fans passent l'étape, les sprints G2 et G4 passent avant G5 ; s'
 
 ## Sprint G2 : découvrir les guests et un classement plus juste (points 2, 3 et 8)
 
-- [ ] FRONT : catégorie sous le nom sur la carte (déjà dans `get_catalog`)
-- [ ] FRONT : bouton « i » et petite fiche avec la description (200 caractères, déjà publique) ; accessible au clavier, sans ouvrir de page
-- [ ] FRONT : ordre des cartes mélangé une fois par session (graine dans `sessionStorage`), stable pendant la composition. **Décision du porteur** : l'ordre de l'admin (`display_order`) ne servirait plus qu'à l'accueil et à l'admin
-- [ ] FRONT : banderole de l'accueil « Le casting des Ultras en ce moment » : top 3 et parts, dès le seuil ; noms actuels en dessous
-- [ ] Admin : rappel de remplir catégorie et description (champs déjà présents)
-- [ ] Tests : unitaires (graine, fiche), E2E 320 px et axe
+- [x] FRONT : catégorie sous le nom sur la carte (déjà dans `get_catalog`)
+- [x] FRONT : bouton « i » (zone de 44 px, seulement si une description existe) et fiche : catégorie, description, rappel du souhait (RG-GST-05), « Ajouter à mon casting » ou « Retirer » ; casting complet : la limite est expliquée. `Dialog` gagne une variante `sheet` (panneau en bas d'écran sous 1 024 px)
+- [x] FRONT : ordre des cartes mélangé une fois par session, stable pendant la composition (DEF-8, en attente de confirmation du porteur ; interrupteur `SHUFFLE_GUESTS`)
+- [x] Point 8 : **déjà en place** avant ce sprint : la tribune de l'accueil montre le top 3 des guests et leur part dès le seuil. Rien à ajouter
+- [x] Admin : rappel sur l'écran *Guests* ; mention « Sans description » sous chaque guest concerné
+- [x] Tests : unitaires `guest-order.test.ts` (graine, mélange, secours sans `sessionStorage`) et `guests-step.test.tsx` (catégorie, fiche, limite, ordre stable) ; E2E `guests.spec.ts` (axe, 320 px, focus rendu, ordre après rechargement)
+- [ ] Porteur : confirmer DEF-8 ; remplir catégorie et description des guests réels
+- [ ] OPS : vérification en préproduction après fusion
 
 **Critères d'acceptation** : un guest inconnu est identifiable sans quitter l'étape ; deux sessions ne voient pas le même ordre ; budget JS inchangé à 1 Ko près.
 

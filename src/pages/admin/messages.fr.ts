@@ -436,7 +436,8 @@ export const a = {
     title: 'Guests',
     add: 'Ajouter un guest',
     reminder:
-      'Liste à valider par le porteur. Les guests sont présentés aux fans comme des souhaits, jamais comme des invités confirmés. Portrait seulement s’il est autorisé.',
+      'Liste à valider par le porteur. Les guests sont présentés aux fans comme des souhaits, jamais comme des invités confirmés. Portrait seulement s’il est autorisé. La catégorie s’affiche sur la carte du guest et la description dans sa fiche : elles aident les fans à le reconnaître.',
+    noDescription: 'Sans description',
     columns: ['Ordre', 'Artiste', 'Catégorie', 'Visuel', 'Choisi dans', 'Statut', 'Actions'],
     tableLabel: 'Guests proposés aux fans',
     monogram: 'Monogramme',

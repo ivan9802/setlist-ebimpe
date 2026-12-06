@@ -9,6 +9,8 @@ import { Tape } from '../ui/Tape.tsx'
 
 export type GuestCardProps = {
   name: string
+  /** Catégorie saisie dans l'admin (« Rap », « Afro »…), sous le nom. */
+  category?: string | null | undefined
   imageUrl: string | null
   selected: boolean
   /** Casting complet : on ne peut plus ajouter, mais on peut retirer. */
@@ -30,6 +32,7 @@ export function guestMonogram(name: string): string {
 
 export function GuestCard({
   name,
+  category,
   imageUrl,
   selected,
   full,
@@ -93,6 +96,9 @@ export function GuestCard({
       >
         {name}
       </span>
+      {category && (
+        <span className="mt-0.5 truncate text-[0.75rem] leading-tight text-muted">{category}</span>
+      )}
       {selected ? (
         <>
           <span className="mt-1.5 text-[0.6875rem] leading-none font-semibold tracking-[0.08em] text-signal uppercase">

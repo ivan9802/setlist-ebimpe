@@ -248,6 +248,12 @@ export const t = {
      * Après un choix, l'avis des Ultras (get_stats, dès 10 set-lists) : un souhait partagé, jamais
      * une annonce (RG-GST-05). Le choix du fan n'est pas encore compté, d'où « aussi ».
      */
+    /** Fiche d'un guest (sprint G2) : bouton « i » de la carte et dialogue. */
+    about: (name: string) => `À propos de ${name}`,
+    close: 'Fermer',
+    addToCasting: 'Ajouter à mon casting',
+    removeFromCasting: 'Retirer de mon casting',
+    wish: 'Un souhait de fans : sa présence n’est ni annoncée ni confirmée.',
     crowd: (percent: number) =>
       percent < 1
         ? 'Moins de 1\u00a0% des Ultras le veulent aussi'
