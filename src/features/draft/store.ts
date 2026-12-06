@@ -10,6 +10,7 @@ import {
   moveTrack,
   purgeInactive,
   removeTrack,
+  setDuo,
   toggleGuest,
   type Draft,
   type Outcome,
@@ -77,8 +78,10 @@ export function createDraftStore({
       apply(toggleGuest(draft, guestId, maxGuests)),
     /** UC-05 (3a) : « Passer cette étape », on continue sans guest. */
     clearGuests: () => {
-      if (draft.guestIds.length > 0) commit({ ...draft, guestIds: [] })
+      if (draft.guestIds.length > 0) commit({ ...draft, guestIds: [], duos: [] })
     },
+    /** ADR-012 : titre voulu pour un guest choisi, ou aucun. */
+    setDuo: (guestId: number, trackId: number | null) => commit(setDuo(draft, guestId, trackId)),
     setNickname: (nickname: string) => {
       if (nickname !== draft.nickname) commit({ ...draft, nickname })
     },

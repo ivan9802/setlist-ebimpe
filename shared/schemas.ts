@@ -10,28 +10,47 @@ import { nicknameIssue } from './nickname.ts'
 const unique = (ids: number[]) => new Set(ids).size === ids.length
 const id = z.int().check(z.positive())
 
+/** ADR-012 : chaque duo vise un guest choisi et un titre de la set-list, un duo par guest. */
+export function duosAreValid(s: {
+  trackIds: number[]
+  guestIds: number[]
+  duos?: { guestId: number; trackId: number }[] | undefined
+}): boolean {
+  const duos = s.duos ?? []
+  return (
+    unique(duos.map((d) => d.guestId)) &&
+    duos.every((d) => s.guestIds.includes(d.guestId) && s.trackIds.includes(d.trackId))
+  )
+}
+
 /** Le Worker accepte jusqu'à un jour ; la base arrondit à 5 s et plafonne à 3 600 s (D-2). */
 export const COMPOSE_DURATION_ACCEPTED_MAX_S = 86_400
 
-export const SubmissionSchema = z.strictObject({
-  // La saisie brute est bornée ; le détail de la règle enfreinte vient de nicknameIssue().
-  nickname: z.string().check(
-    z.maxLength(64),
-    z.refine((v) => nicknameIssue(v) === null, 'nickname'),
-  ),
-  trackIds: z
-    .array(id)
-    .check(z.minLength(MIN_TRACKS), z.maxLength(MAX_TRACKS), z.refine(unique, 'trackIds')),
-  guestIds: z.array(id).check(z.maxLength(MAX_GUESTS), z.refine(unique, 'guestIds')),
-  noticeVersion: z.string().check(z.regex(/^\d{1,3}(\.\d{1,3}){0,2}$/)),
-  idempotencyKey: z.uuidv4(),
-  composeDurationS: z.nullable(z.int().check(z.gte(0), z.lte(COMPOSE_DURATION_ACCEPTED_MAX_S))),
-  turnstileToken: z.string().check(z.minLength(1), z.maxLength(2048)),
-  /** Champ piège : un robot qui remplit tout le remplit aussi. */
-  website: z.string().check(z.maxLength(0)),
-  /** ADR-011 : défi affiché ; la base vérifie qu'il est actif. */
-  challengeId: z.optional(z.nullable(id)),
-})
+export const SubmissionSchema = z
+  .strictObject({
+    // La saisie brute est bornée ; le détail de la règle enfreinte vient de nicknameIssue().
+    nickname: z.string().check(
+      z.maxLength(64),
+      z.refine((v) => nicknameIssue(v) === null, 'nickname'),
+    ),
+    trackIds: z
+      .array(id)
+      .check(z.minLength(MIN_TRACKS), z.maxLength(MAX_TRACKS), z.refine(unique, 'trackIds')),
+    guestIds: z.array(id).check(z.maxLength(MAX_GUESTS), z.refine(unique, 'guestIds')),
+    noticeVersion: z.string().check(z.regex(/^\d{1,3}(\.\d{1,3}){0,2}$/)),
+    idempotencyKey: z.uuidv4(),
+    composeDurationS: z.nullable(z.int().check(z.gte(0), z.lte(COMPOSE_DURATION_ACCEPTED_MAX_S))),
+    turnstileToken: z.string().check(z.minLength(1), z.maxLength(2048)),
+    /** Champ piège : un robot qui remplit tout le remplit aussi. */
+    website: z.string().check(z.maxLength(0)),
+    /** ADR-011 : défi affiché ; la base vérifie qu'il est actif. */
+    challengeId: z.optional(z.nullable(id)),
+    /** ADR-012 : la cohérence avec guestIds et trackIds est vérifiée juste dessous. */
+    duos: z.optional(
+      z.array(z.strictObject({ guestId: id, trackId: id })).check(z.maxLength(MAX_GUESTS)),
+    ),
+  })
+  .check(z.refine(duosAreValid, { message: 'duos', path: ['duos'] }))
 
 export type Submission = z.infer<typeof SubmissionSchema>
 

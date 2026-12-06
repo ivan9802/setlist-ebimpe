@@ -35,6 +35,8 @@ export type ShareCardProps = {
   bare?: boolean
   /** Défi auquel la set-list répond (ADR-010) : une ligne sous celle de la campagne. */
   challengeTitle?: string | null | undefined
+  /** ADR-012 : titre du duo de chaque guest, aligné sur `guests` (null : pas de duo). */
+  duos?: readonly (string | null)[] | undefined
 }
 
 const MARGIN = 72
@@ -77,7 +79,9 @@ export function ShareCard({
   link,
   bare = false,
   challengeTitle = null,
+  duos,
 }: ShareCardProps) {
+  const hasDuos = guests.some((_, i) => Boolean(duos?.[i]))
   const twoColumns = !hasHalo(tracks)
   const titleLine = `${t.card.title} ${nickname}`
   return (
@@ -191,15 +195,39 @@ export function ShareCard({
             >
               {t.playlist.castingLabel}
             </p>
-            {/* Les 5 guests tiennent sur 2 lignes au plus (règle de la maquette 18). */}
-            <p
-              className={cx(
-                'mt-[20px] line-clamp-2 font-display leading-[1.05] font-black uppercase',
-                twoColumns ? 'text-[46px]' : 'text-[44px]',
-              )}
-            >
-              {guests.join(' · ')}
-            </p>
+            {hasDuos ? (
+              // ADR-012 : un guest par ligne, le titre du duo en plus petit ; sur 2 colonnes quand
+              // la set-list en a 2, pour que 20 titres et 5 duos tiennent au-dessus du lien.
+              <ul
+                className={cx(
+                  'mt-[12px] grid gap-y-[4px]',
+                  twoColumns ? 'grid-cols-2 gap-x-[24px]' : 'grid-cols-1',
+                )}
+              >
+                {guests.map((name, i) => (
+                  <li
+                    key={`${i}-${name}`}
+                    className={cx(
+                      'truncate leading-[1.05]',
+                      twoColumns ? 'text-[24px]' : 'text-[26px]',
+                    )}
+                  >
+                    <span className="font-display font-black uppercase">{name}</span>
+                    {duos?.[i] && <span className="font-semibold"> {t.duo.on(duos[i])}</span>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              /* Les 5 guests tiennent sur 2 lignes au plus (règle de la maquette 18). */
+              <p
+                className={cx(
+                  'mt-[20px] line-clamp-2 font-display leading-[1.05] font-black uppercase',
+                  twoColumns ? 'text-[46px]' : 'text-[44px]',
+                )}
+              >
+                {guests.join(' · ')}
+              </p>
+            )}
           </div>
         )}
       </div>
@@ -258,7 +286,11 @@ export function CastingStoryCard({
   guests,
   link,
   challengeTitle = null,
-}: Pick<ShareCardProps, 'ref' | 'nickname' | 'guests' | 'link' | 'challengeTitle'>) {
+  duos,
+}: Pick<ShareCardProps, 'ref' | 'nickname' | 'guests' | 'link' | 'challengeTitle'> & {
+  /** ADR-012 : titre du duo de chaque guest, écrit sous son nom (null : pas de duo). */
+  duos?: readonly (string | null)[] | undefined
+}) {
   const top = STORY_OFFSET
   return (
     <div
@@ -308,8 +340,15 @@ export function CastingStoryCard({
             >
               {guestMonogram(name)}
             </span>
-            <span className="truncate font-display text-[64px] leading-none font-black uppercase">
-              {name}
+            <span className="min-w-0">
+              <span className="block truncate font-display text-[64px] leading-none font-black uppercase">
+                {name}
+              </span>
+              {duos?.[i] && (
+                <span className="mt-[10px] block truncate text-[32px] leading-none font-semibold">
+                  {t.duo.on(duos[i])}
+                </span>
+              )}
             </span>
           </li>
         ))}

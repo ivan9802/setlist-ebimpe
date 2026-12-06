@@ -178,13 +178,14 @@ Si beaucoup de fans passent l'étape, les sprints G2 et G4 passent avant G5 ; s'
 
 ## Sprint G5 : le duo rêvé (point 5)
 
-- [ ] Maquettes (étape Guests, récapitulatif, carte, résultats) et validation du porteur
-- [ ] BACK : ADR-012 : paires guest-titre (`playlists.guest_track_pairs` ou table dédiée), au plus un titre par guest choisi, titre présent dans la set-list
-- [ ] BACK : `submit_playlist_v3` (Turnstile, débit, idempotence inchangés), Worker `/api/submit` versionné, `submit_playlist_v2` conservé
-- [ ] BACK : `duo_stats` précalculées, « les duos les plus demandés » dans `get_stats` (seuil)
-- [ ] FRONT : choix facultatif « Sur quel titre ? » pour chaque guest, récapitulatif, carte de partage, `/resultats`
-- [ ] Modération : les paires suivent l'exclusion de la set-list
-- [ ] OPS : préproduction, k6, puis production avec accord écrit
+- [x] Maquettes : remplacées par les captures du compte rendu (récapitulatif, carte 10 et 20 titres, story) ; ADR-012 validé par le porteur le 06/12/2026
+- [x] BACK : ADR-012 (proposé) : `playlists.duo_track_ids`, aligné sur `guest_ids`, un titre par guest au plus, pris dans la set-list ; immuable (RG-VAL-06)
+- [x] BACK : `submit_playlist_v3` (Turnstile, débit, idempotence inchangés) ; v2 et v1 deviennent des enveloppes ; Worker branché sur la v3, `duos` facultatif dans `POST /api/submit`
+- [x] BACK : `duo_stats` tenue par les passages incrémental et complet (verrou 42) ; `get_stats.duos` (10 au plus, null sous 10 participations) ; `duoTrackTitle` dans `get_public_playlist`, seulement quand il y a un duo
+- [x] FRONT : « Tes duos rêvés » au récapitulatif (une liste native par guest, facultative) ; brouillon `duos` compatible avec les anciens ; feuille, carte (un guest par ligne quand il y a un duo), story « Mon casting » (titre sous le nom), page publique, « Les duos les plus demandés » sous l'onglet Guests de `/resultats`
+- [x] Modération : les duos d'une set-list exclue sortent au recalcul complet (pgTAP 170)
+- [x] Tests : pgTAP 170 (23) et 080 mis à jour ; Worker (v3, alignement, duos incohérents) ; unitaires (règles, brouillon, requête, récapitulatif, confirmation, carte, story, résultats, page publique) ; E2E `duos.spec.ts` (axe, 320 px, PNG)
+- [ ] OPS : préproduction (migration `20261210000100`, `supabase test db`, puis Worker et SPA ensemble), k6, puis production avec accord écrit
 
 **Critères d'acceptation** : un ancien client (v2) dépose toujours ; résultats des duos égaux au calcul direct ; budget de 500 Ko respecté.
 

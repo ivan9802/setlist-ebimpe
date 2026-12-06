@@ -167,6 +167,44 @@ describe('dépôt (UC-06, architecture §8.1)', () => {
     })
   })
 
+  it('duo rêvé : titre choisi pour un guest, sur la feuille, dans l’envoi et l’état (ADR-012)', async () => {
+    renderStep()
+    await ready()
+    const select = screen.getByLabelText('Artiste Test Bêta sur…') as HTMLSelectElement
+    // Les titres proposés sont ceux de la set-list, dans son ordre, après « Pas de titre précis ».
+    expect([...select.options].map((o) => o.textContent)).toEqual([
+      'Pas de titre précis',
+      'Gaffer au sol',
+      'Éclaté',
+      'Nuit de stade',
+    ])
+    fireEvent.change(select, { target: { value: '2' } })
+    expect(screen.getByText('Artiste Test Bêta sur Nuit de stade')).toBeTruthy()
+    fireEvent.click(deposit())
+    await waitFor(() => expect(apiPost).toHaveBeenCalledTimes(1))
+    expect(sentBodies()[0]?.duos).toEqual([{ guestId: 2, trackId: 2 }])
+    await waitFor(() =>
+      expect(JSON.parse(screen.getByTestId('lieu').dataset.state ?? 'null')).toEqual({
+        submitted: {
+          nickname: 'ULTRA_225',
+          trackIds: [3, 1, 2],
+          guestIds: [2],
+          duos: [{ guestId: 2, trackId: 2 }],
+        },
+      }),
+    )
+  })
+
+  it('sans guest, pas de choix de duo ; sans choix, la requête n’a pas de duos', async () => {
+    draftStore.clearGuests()
+    renderStep()
+    await ready()
+    expect(screen.queryByText('Tes duos rêvés')).toBeNull()
+    fireEvent.click(deposit())
+    await waitFor(() => expect(apiPost).toHaveBeenCalledTimes(1))
+    expect('duos' in (sentBodies()[0] ?? {})).toBe(false)
+  })
+
   it('ignore le double appui pendant l’envoi (6f)', async () => {
     let answer: (value: unknown) => void = () => {}
     apiPost.mockReturnValue(new Promise((resolve) => (answer = resolve)))

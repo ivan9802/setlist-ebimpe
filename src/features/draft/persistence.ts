@@ -16,6 +16,18 @@ const isIdList = (value: unknown, max: number): value is number[] =>
   value.every((id) => Number.isSafeInteger(id) && (id as number) > 0) &&
   new Set(value).size === value.length
 
+/** ADR-012 : un duo par guest choisi, sur un titre de la set-list. */
+const isDuoList = (value: unknown, trackIds: number[], guestIds: number[]): boolean =>
+  Array.isArray(value) &&
+  value.every(
+    (d: unknown) =>
+      typeof d === 'object' &&
+      d !== null &&
+      guestIds.includes((d as { guestId: number }).guestId) &&
+      trackIds.includes((d as { trackId: number }).trackId),
+  ) &&
+  new Set(value.map((d: { guestId: number }) => d.guestId)).size === value.length
+
 const isTime = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0
 
@@ -39,7 +51,8 @@ export function loadDraft(raw: string | null): Draft | null {
     !UUID_V4.test(d.idempotencyKey) ||
     !isTime(d.startedAt) ||
     !isTime(d.updatedAt) ||
-    (d.keyUsed !== undefined && typeof d.keyUsed !== 'boolean')
+    (d.keyUsed !== undefined && typeof d.keyUsed !== 'boolean') ||
+    (d.duos !== undefined && !isDuoList(d.duos, d.trackIds, d.guestIds))
   ) {
     return null
   }
@@ -47,6 +60,12 @@ export function loadDraft(raw: string | null): Draft | null {
     v: 1,
     trackIds: d.trackIds,
     guestIds: d.guestIds,
+    duos: Array.isArray(d.duos)
+      ? (d.duos as { guestId: number; trackId: number }[]).map(({ guestId, trackId }) => ({
+          guestId,
+          trackId,
+        }))
+      : [],
     nickname: d.nickname,
     idempotencyKey: d.idempotencyKey,
     startedAt: d.startedAt,

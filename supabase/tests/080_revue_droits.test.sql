@@ -29,7 +29,7 @@ select is(
   array[
     'admin_actions:SELECT', 'admin_users:SELECT', 'blocked_terms:DELETE,INSERT,SELECT',
     'campaign_settings:SELECT,UPDATE', 'challenge_stats_snapshot:SELECT', 'challenge_track_stats:SELECT',
-    'challenges:SELECT', 'guest_stats:SELECT', 'guests:DELETE,INSERT,SELECT,UPDATE',
+    'challenges:SELECT', 'duo_stats:SELECT', 'guest_stats:SELECT', 'guests:DELETE,INSERT,SELECT,UPDATE',
     'playlists:SELECT', 'projects:DELETE,INSERT,SELECT,UPDATE', 'share_counters:SELECT',
     'stats_snapshot:SELECT', 'track_stats:SELECT', 'tracks:DELETE,INSERT,SELECT,UPDATE'
   ],
@@ -76,8 +76,9 @@ select is(
    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname in ('public', 'private') and has_function_privilege('service_role', p.oid, 'execute')),
   array['public.get_catalog', 'public.get_challenge_stats', 'public.get_challenges', 'public.get_public_playlist',
-        'public.get_stats', 'public.increment_share', 'public.is_admin', 'public.submit_playlist', 'public.submit_playlist_v2'],
-  'service_role (Worker) : submit_playlist (v1 et v2) et lectures publiques, aucune procédure admin'
+        'public.get_stats', 'public.increment_share', 'public.is_admin', 'public.submit_playlist', 'public.submit_playlist_v2',
+        'public.submit_playlist_v3'],
+  'service_role (Worker) : submit_playlist (v1, v2 et v3) et lectures publiques, aucune procédure admin'
 );
 select is(
   (select coalesce(array_agg(n.nspname || '.' || p.proname order by n.nspname, p.proname), '{}')

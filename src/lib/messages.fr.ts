@@ -314,6 +314,16 @@ export const t = {
         : `${names.join(', ')} ne sont plus disponibles. Retire-les puis valide à nouveau.`,
   },
 
+  /** Sprint G5, ADR-012 : le titre voulu pour chaque guest. */
+  duo: {
+    title: 'Tes duos rêvés',
+    help: 'Facultatif. Sur quel titre de ta set-list veux-tu chaque guest ?',
+    label: (name: string) => `${name} sur…`,
+    none: 'Pas de titre précis',
+    with: (name: string, title: string) => `${name} sur ${title}`,
+    on: (title: string) => `sur ${title}`,
+  },
+
   confirmation: {
     eyebrow: "C'est déposé",
     title: 'Ta set-list est sur scène.',
@@ -364,6 +374,11 @@ export const t = {
     byProject: 'Par projet',
     projectSelections: (count: string, n: number) =>
       `${count} ${plural(n, 'sélection', 'sélections')}`,
+    /** Sprint G5, ADR-012. */
+    duos: 'Les duos les plus demandés',
+    duoLine: (count: string) => `${count}\u00a0×`,
+    duoLineSr: (count: string) => `demandé ${count} fois`,
+    duosNote: 'Le titre sur lequel les Ultras veulent chaque guest. Des souhaits, pas une annonce.',
     guestsNote:
       'Pourcentage des set-lists qui ont choisi ce guest. Ce sont des souhaits de fans, pas une annonce de programmation.',
     waitingTitle: 'Les premiers résultats arrivent bientôt.',

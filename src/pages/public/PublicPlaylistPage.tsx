@@ -97,6 +97,7 @@ function PublicPlaylist({ code }: { code: string }) {
     featuredArtists: track.featuredArtists ?? null,
   }))
   const guests = data.guests.map((guest) => guest.name)
+  const duos = data.guests.map((guest) => guest.duoTrackTitle ?? null)
   const challengeTitle = data.challenge?.title ?? null
   const closed = campaign?.isOpen === false
 
@@ -121,6 +122,7 @@ function PublicPlaylist({ code }: { code: string }) {
           label={t.publicPlaylist.title(data.nickname)}
           tracks={tracks}
           guests={guests}
+          duos={duos}
           className="mx-auto mt-7 w-full max-w-[19rem] rotate-1 sm:max-w-sm"
         />
 
@@ -131,7 +133,7 @@ function PublicPlaylist({ code }: { code: string }) {
             </h2>
             <SetlistShare
               code={code}
-              setlist={{ nickname: data.nickname, tracks, guests, challengeTitle }}
+              setlist={{ nickname: data.nickname, tracks, guests, duos, challengeTitle }}
               className="mt-4"
             />
           </section>

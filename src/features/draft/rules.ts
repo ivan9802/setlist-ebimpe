@@ -1,6 +1,6 @@
 // Règles du brouillon (cadrage §8.3, §8.4 et §8.7), en fonctions pures : chaque action rend un
 // nouveau brouillon ou un refus expliqué. Les limites sont appliquées AVANT l'action (§4.7).
-import type { CampaignLimits } from '../../../shared/api-types.ts'
+import type { CampaignLimits, Duo } from '../../../shared/api-types.ts'
 
 /** Brouillon persisté (architecture §4.4, `hute:draft:v1`). */
 export type Draft = {
@@ -8,6 +8,11 @@ export type Draft = {
   /** Ordre du tableau = position dans la set-list ; la position 1 est le titre d'ouverture. */
   trackIds: number[]
   guestIds: number[]
+  /**
+   * Sprint G5, ADR-012 : titre voulu pour un guest choisi, pris dans la set-list. Un duo par guest
+   * au plus. Ajout compatible avec la version 1 (absent = aucun duo).
+   */
+  duos: Duo[]
   /** Saisie brute ; la normalisation est faite à la validation (shared/, puis la base). */
   nickname: string
   /** Clé d'idempotence (RG-VAL-03), renouvelée après une validation confirmée. */
@@ -31,6 +36,7 @@ export function createDraft(idempotencyKey: string): Draft {
     v: 1,
     trackIds: [],
     guestIds: [],
+    duos: [],
     nickname: '',
     idempotencyKey,
     startedAt: 0,
@@ -46,10 +52,14 @@ export function addTrack(draft: Draft, trackId: number, maxTracks: number): Outc
   return { ok: true, draft: { ...draft, trackIds: [...draft.trackIds, trackId] } }
 }
 
-/** RG-TRK-05 : les positions suivantes remontent, sans trou. */
+/** RG-TRK-05 : les positions suivantes remontent, sans trou. Un duo sur ce titre disparaît. */
 export function removeTrack(draft: Draft, trackId: number): Draft {
   if (!draft.trackIds.includes(trackId)) return draft
-  return { ...draft, trackIds: draft.trackIds.filter((id) => id !== trackId) }
+  return {
+    ...draft,
+    trackIds: draft.trackIds.filter((id) => id !== trackId),
+    duos: draft.duos.filter((d) => d.trackId !== trackId),
+  }
 }
 
 /** RG-TRK-06 : déplace le morceau de la position `from` à `to` (index à partir de 0). */
@@ -68,11 +78,33 @@ export function toggleGuest(draft: Draft, guestId: number, maxGuests: number): O
   if (draft.guestIds.includes(guestId)) {
     return {
       ok: true,
-      draft: { ...draft, guestIds: draft.guestIds.filter((id) => id !== guestId) },
+      draft: {
+        ...draft,
+        guestIds: draft.guestIds.filter((id) => id !== guestId),
+        duos: draft.duos.filter((d) => d.guestId !== guestId),
+      },
     }
   }
   if (draft.guestIds.length >= maxGuests) return { ok: false, reason: 'full' }
   return { ok: true, draft: { ...draft, guestIds: [...draft.guestIds, guestId] } }
+}
+
+/**
+ * ADR-012 : le titre voulu pour un guest choisi, ou aucun (`null`). Sans effet si le guest n'est
+ * pas choisi ou si le titre n'est pas dans la set-list.
+ */
+export function setDuo(draft: Draft, guestId: number, trackId: number | null): Draft {
+  if (!draft.guestIds.includes(guestId)) return draft
+  if (trackId !== null && !draft.trackIds.includes(trackId)) return draft
+  const current = draft.duos.find((d) => d.guestId === guestId)?.trackId ?? null
+  if (current === trackId) return draft
+  const others = draft.duos.filter((d) => d.guestId !== guestId)
+  return { ...draft, duos: trackId === null ? others : [...others, { guestId, trackId }] }
+}
+
+/** Duos dans l'ordre des guests, pour l'envoi et l'affichage. */
+export function duoTrackOf(draft: Pick<Draft, 'duos'>, guestId: number): number | null {
+  return draft.duos.find((d) => d.guestId === guestId)?.trackId ?? null
 }
 
 /** RG-TRK-01 : au moins 1 morceau, et rien au-delà des limites en vigueur. */
@@ -101,14 +133,23 @@ export function purgeInactive(
       ...draft,
       trackIds: draft.trackIds.filter((id) => active.trackIds.has(id)),
       guestIds: draft.guestIds.filter((id) => active.guestIds.has(id)),
+      duos: draft.duos.filter(
+        (d) => active.trackIds.has(d.trackId) && active.guestIds.has(d.guestId),
+      ),
     },
     removedTrackIds,
     removedGuestIds,
   }
 }
 
-/** Vrai si le contenu soumis change (morceaux, ordre, guests ou pseudo). */
+/** Vrai si le contenu soumis change (morceaux, ordre, guests, duos ou pseudo). */
 export function contentChanged(a: Draft, b: Draft): boolean {
   const same = (x: number[], y: number[]) => x.length === y.length && x.every((v, i) => v === y[i])
-  return !same(a.trackIds, b.trackIds) || !same(a.guestIds, b.guestIds) || a.nickname !== b.nickname
+  const duos = (d: Draft) => d.guestIds.map((g) => duoTrackOf(d, g) ?? 0)
+  return (
+    !same(a.trackIds, b.trackIds) ||
+    !same(a.guestIds, b.guestIds) ||
+    !same(duos(a), duos(b)) ||
+    a.nickname !== b.nickname
+  )
 }
