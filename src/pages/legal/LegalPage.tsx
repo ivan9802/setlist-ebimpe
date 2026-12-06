@@ -7,7 +7,8 @@ import { legal } from '../../lib/messages.legal.fr.ts'
 
 export type LegalKind = keyof typeof legal.pages
 
-type Segment = string | { todo: string } | { to: string; text: string }
+type Segment =
+  string | { todo: string } | { to: string; text: string } | { href: string; text: string }
 
 function renderSegment(segment: Segment, key: number) {
   if (typeof segment === 'string') return <span key={key}>{segment}</span>
@@ -16,6 +17,21 @@ function renderSegment(segment: Segment, key: number) {
       <span key={key} className="text-warning">
         {segment.todo}
       </span>
+    )
+  }
+  if ('href' in segment) {
+    // Contact (mailto:) ou WhatsApp : lien externe, sans référent transmis.
+    return (
+      <a
+        key={key}
+        href={segment.href}
+        className="underline underline-offset-4"
+        {...(segment.href.startsWith('https:')
+          ? { target: '_blank', rel: 'noopener noreferrer' }
+          : {})}
+      >
+        {segment.text}
+      </a>
     )
   }
   return (
@@ -51,7 +67,7 @@ export function LegalPage({ page }: { page: LegalKind }) {
       ))}
       <p className="mt-6 text-[0.75rem] text-muted">
         {legal.version(campaign?.noticeVersion ?? DEFAULT_VERSION)}
-        <span className="text-warning">{legal.updatedTodo}</span>
+        {legal.updated}
       </p>
     </article>
   )

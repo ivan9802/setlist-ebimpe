@@ -68,6 +68,7 @@ export const t = {
     terms: 'Conditions de participation',
     termsShort: 'Conditions',
     fullName: 'HIMRA ULTRA TRACKLIST EXPERIENCE',
+    madeBy: "Réalisé par la team Akatsouki_47, étudiants de l'ESATIC.",
   },
 
   steps: {

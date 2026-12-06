@@ -31,9 +31,21 @@ describe('pages légales (maquettes 14, 15 et 16, CA-NF-11)', () => {
       'Hébergement',
       'Marques et contenus',
       'Contact',
+      'Réalisation',
     ])
+    // Réalisation et contact publiés par le porteur (06/12/2026).
+    expect(screen.getAllByText(/team Akatsouki_47/).length).toBeGreaterThan(0)
+    const mails = screen.getAllByRole('link', { name: 'ivan.coulibaly98@gmail.com' })
+    expect(mails[0]?.getAttribute('href')).toBe('mailto:ivan.coulibaly98@gmail.com')
+    const whatsapp = screen.getAllByRole('link', { name: '+225 07 02 55 47 54' })
+    expect(whatsapp[0]?.getAttribute('href')).toBe('https://wa.me/2250702554754')
+    expect(whatsapp[0]?.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(screen.getByText(/ouverts à toute réalisation de projet/)).toBeTruthy()
     // Ce que seul le porteur peut fournir reste visible, en ambre, jusqu'à ce qu'il soit rempli.
-    const todo = screen.getByText('[À fournir : nom et prénom.]')
+    expect(screen.getByText('Ouattara Kalo.')).toBeTruthy()
+    const todo = screen.getByText(
+      '[À fournir : adresse complète, reprise du site officiel de Cloudflare.]',
+    )
     expect(todo.className).toContain('text-warning')
   })
 
@@ -53,7 +65,7 @@ describe('pages légales (maquettes 14, 15 et 16, CA-NF-11)', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Conditions' })).toBeTruthy()
     expect(screen.getByText(/pas des invités annoncés/)).toBeTruthy()
     // La version affichée est celle de la campagne (RG-JUR-02).
-    expect(await screen.findByText(/Version 1\.0 · mise à jour le/)).toBeTruthy()
+    expect(await screen.findByText(/Version 1\.0 · mise à jour le 06\/12\/2026/)).toBeTruthy()
   })
 })
 

@@ -1,10 +1,30 @@
 // Textes des pages légales (maquettes 14, 15 et 16 ; RG-JUR-01 à 05 ; cadrage §9.3), à part de
 // messages.fr.ts : ils ne sont chargés qu'avec les pages légales, pas au premier affichage.
 // Les éléments que seul le porteur peut fournir sont marqués `todo` et affichés en ambre.
+
+/** Réalisation de la plateforme et contact, publiés à la demande du porteur (06/12/2026). */
+const TEAM = "la team Akatsouki_47, étudiants de l'ESATIC"
+const EMAIL = 'ivan.coulibaly98@gmail.com'
+const WHATSAPP = '+225 07 02 55 47 54'
+const email = { href: `mailto:${EMAIL}`, text: EMAIL }
+const whatsapp = { href: 'https://wa.me/2250702554754', text: WHATSAPP }
+
+/** Paragraphe commun aux trois pages : qui a réalisé la plateforme, et comment nous joindre. */
+const madeBy = [
+  `Cette plateforme a été réalisée par ${TEAM} (École supérieure africaine des technologies de l'information et de la communication, Abidjan).`,
+] as const
+const openForProjects = [
+  'Nous sommes ouverts à toute réalisation de projet : écris-nous à ',
+  email,
+  ' ou sur WhatsApp au ',
+  whatsapp,
+  '.',
+] as const
+
 export const legal = {
   eyebrow: 'Informations',
   version: (version: string) => `Version ${version} · mise à jour le `,
-  updatedTodo: 'JJ/MM/2026',
+  updated: '06/12/2026',
   pages: {
     notice: {
       title: 'Mentions légales',
@@ -13,16 +33,15 @@ export const legal = {
           title: 'Éditeur',
           body: [
             [
-              {
-                todo: "[À fournir : nom de la personne ou de l'association, statut, adresse de contact.]",
-              },
-              ' Ce site est une initiative indépendante de fans.',
+              "Team Akatsouki_47, étudiants de l'ESATIC (Abidjan, Côte d'Ivoire). Contact : ",
+              email,
+              '. Ce site est une initiative indépendante de fans.',
             ],
           ],
         },
         {
           title: 'Directeur de la publication',
-          body: [[{ todo: '[À fournir : nom et prénom.]' }]],
+          body: [['Ouattara Kalo.']],
         },
         {
           title: 'Hébergement',
@@ -49,11 +68,15 @@ export const legal = {
           title: 'Contact',
           body: [
             [
-              { todo: '[À fournir : adresse e-mail de contact du porteur.]' },
-              " Pour demander le retrait d'une set-list, indique son code (10 caractères).",
+              'Par e-mail à ',
+              email,
+              ' ou sur WhatsApp au ',
+              whatsapp,
+              ". Pour demander le retrait d'une set-list, indique son code (10 caractères).",
             ],
           ],
         },
+        { title: 'Réalisation', body: [madeBy, openForProjects] },
       ],
     },
     privacy: {
@@ -109,12 +132,19 @@ export const legal = {
           title: 'Tes droits',
           body: [
             [
-              'Pour retirer une set-list, écris au contact des ',
+              'Pour retirer une set-list, écris à ',
+              email,
+              ' (voir aussi les ',
               { to: '/mentions-legales', text: 'mentions légales' },
-              ' avec son code. Réponse sous 7 jours.',
+              ') avec son code. Réponse sous 7 jours.',
             ],
           ],
         },
+        {
+          title: 'Responsable',
+          body: [[`Les données sont gérées par ${TEAM}, joignable à `, email, '.']],
+        },
+        { title: 'Réalisation', body: [madeBy, openForProjects] },
       ],
     },
     terms: {
@@ -154,8 +184,15 @@ export const legal = {
         },
         {
           title: 'Retrait',
-          body: [['Tu peux demander le retrait de ta set-list avec son code.']],
+          body: [
+            [
+              'Tu peux demander le retrait de ta set-list avec son code, en écrivant à ',
+              email,
+              '.',
+            ],
+          ],
         },
+        { title: 'Réalisation', body: [madeBy, openForProjects] },
       ],
     },
   },
