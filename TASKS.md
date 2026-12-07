@@ -24,11 +24,16 @@ Branche : `feat/defis-votes`, empilée sur `feat/retrait-duo-aller-a` (DEF-11).
 
 ## Sprint 2 : interface publique et parcours de vote
 
-- [ ] FRONT : maquettes (DEF-16) ; accueil à plusieurs défis ; pages de vote ; confirmation ; E2E 1, 2, 3, 8, 9, 10
+- [x] FRONT : maquettes basse fidélité (DEF-16, `docs/maquettes/votes-basse-fidelite.md`), écrites avec l'implémentation : **à valider par le porteur**
+- [x] FRONT : accueil à plusieurs défis (« Votes en cours ») ; `/defis` liste les votes ; page `/defis/:id/voter` (duel en monogrammes, chanson d'entrée) ; confirmation et revote ; résultats d'un vote au seuil, relus toutes les 30 s
+- [x] FRONT : API simulée (`scripts/mock-api.ts`, `tests/fixtures/challenges-public.ts`, `mockVote`)
+- [x] Tests : unitaires `votes.test.ts`, `vote-page.test.tsx` ; E2E `votes.spec.ts` (scénarios 1, 2, 3, 8, 9, 10 ; axe, 320 px)
 
 ## Sprint 3 : administration multi-types
 
-- [ ] BACK/FRONT : type et série, options, verrouillage, exclusion d'une participation, export ; E2E 6, 7
+- [x] BACK : migration additive `20261212000100_votes_admin.sql` (`admin_list_responses`) ; pgTAP `190_votes_admin.test.sql` (8) ; 080 mis à jour
+- [x] FRONT : type et série, options tirées du catalogue (2 guests, 2 à 20 titres), verrouillage après publication, participations d'un vote (exclusion avec motif, export CSV), journal lisible
+- [x] Tests : faux Supabase étendu (`tests/fixtures/challenges.ts`) ; `admin-challenges.test.ts` ; E2E `admin.spec.ts` (scénarios 6, 6 bis, 7)
 
 ## Sprint 4 : statistiques, cartes PNG et partage
 

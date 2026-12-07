@@ -11,7 +11,7 @@ import type {
   StatusFilter,
 } from '../../features/admin/data.ts'
 import type { ChallengeStatus } from '../../../shared/admin-contracts.ts'
-import type { ShareChannel } from '../../../shared/api-types.ts'
+import type { ChallengeKind, ShareChannel } from '../../../shared/api-types.ts'
 import type { ChallengeInputIssue } from '../../../shared/challenges.ts'
 import type { ChallengeError } from '../../features/admin/challenges.ts'
 
@@ -472,7 +472,14 @@ export const a = {
     empty:
       'Aucun défi pour l’instant. Crée le premier : il reste en brouillon tant que tu ne le publies pas.',
     tableLabel: 'Défis, du plus récent au plus ancien',
-    columns: ['Défi', 'Période', 'État', 'Set-lists', 'Actions'],
+    columns: ['Défi', 'Période', 'État', 'Participations', 'Actions'],
+    /** ADR-015 : type du défi, rappelé sous son titre. */
+    kinds: {
+      setlist: 'Set-list',
+      guest_duel: 'Duel de guests',
+      entrance_song: "Chanson d'entrée",
+    } satisfies Record<ChallengeKind, string>,
+    series: (key: string) => `Série ${key}`,
     status: {
       draft: 'Brouillon',
       scheduled: 'À venir',
@@ -493,6 +500,28 @@ export const a = {
       publish: 'Publier',
       close: 'Clôturer',
       cancel: 'Annuler le défi',
+      responses: 'Participations',
+    },
+    /** Participations d'un vote : liste, exclusion, export (sprint 3). */
+    responses: {
+      title: (challenge: string) => `Participations : ${challenge}`,
+      intro:
+        'Chaque ligne est un vote reçu. Aucune donnée personnelle n’est gardée. Une participation exclue sort aussitôt des résultats.',
+      loading: 'Chargement des participations…',
+      empty: 'Aucune participation pour l’instant.',
+      tableLabel: 'Participations, des plus récentes aux plus anciennes',
+      columns: ['N°', 'Option', 'Reçue le', 'Statut', 'Action'],
+      status: { valid: 'Valide', excluded: 'Exclue' },
+      exclude: 'Exclure',
+      excludeSr: (id: number) => `Exclure la participation ${id}`,
+      comment: 'Motif (facultatif, journalisé)',
+      confirmExclude: (id: number) => `Exclure la participation n° ${id} ?`,
+      confirmText:
+        'Elle ne comptera plus dans les résultats. L’action est journalisée et ne s’annule pas.',
+      excluded: 'Participation exclue.',
+      export: 'Exporter en CSV',
+      summary: (valid: number, excluded: number) =>
+        `${valid} ${valid > 1 ? 'valides' : 'valide'} · ${excluded} ${excluded > 1 ? 'exclues' : 'exclue'}`,
     },
     form: {
       createTitle: 'Nouveau défi',
@@ -511,6 +540,21 @@ export const a = {
       activeLocked:
         'Défi en cours : seuls le titre et la consigne se corrigent (dates et sujet sont figés). Pour l’arrêter, clôture-le.',
       focusTag: 'Sur les guests',
+      kind: 'Type de défi',
+      kindHelp:
+        'Set-list : les Ultras répondent avec le compositeur. Duel et chanson d’entrée : un vote, ouvert en même temps que les autres défis. Figé à la publication.',
+      seriesKey: 'Série (facultatif)',
+      seriesKeyHelp:
+        'Deux défis d’une même série ne peuvent pas se chevaucher. Lettres minuscules, chiffres, - et _. Par défaut : le type.',
+      options: 'Options du vote',
+      duelHelp: 'Deux guests actifs, présentés comme des souhaits de fans. Pas de portrait.',
+      duelSlot: (n: number) => `Guest ${n}`,
+      duelNone: '— Choisir un guest —',
+      songHelp: 'De 2 à 20 titres actifs du catalogue, dans l’ordre de sélection.',
+      songSearch: 'Filtrer les titres',
+      songCount: (n: number) => `${n} / 20 titres choisis`,
+      optionsLocked: 'Options figées depuis la publication.',
+      catalogLoading: 'Chargement du catalogue…',
       draftNote: 'Le défi reste en brouillon. Publie-le depuis la liste quand il est prêt.',
       saving: 'Enregistrement…',
       saved: 'Défi enregistré.',
@@ -543,7 +587,10 @@ export const a = {
       invalid: 'Une valeur est refusée. Vérifie le titre, la consigne et les dates.',
       overlap: 'Ce créneau chevauche un défi déjà publié. Choisis d’autres dates.',
       locked: 'Ce défi ne peut plus être modifié dans son état actuel. Recharge la liste.',
-      has_entries: 'Ce défi a déjà reçu des set-lists : il ne peut pas être annulé. Clôture-le.',
+      has_entries:
+        'Ce défi a déjà reçu des participations : il ne peut pas être annulé. Clôture-le.',
+      options:
+        'Options refusées : un duel demande 2 guests actifs différents, une chanson d’entrée 2 à 20 titres actifs différents.',
     } satisfies Partial<Record<ChallengeError['failure'], string>>,
   },
 
@@ -592,10 +639,14 @@ export const a = {
       challengeInsert: 'Défi créé',
       challengeUpdate: 'Défi modifié',
       challengeDelete: 'Défi supprimé',
+      responseExclude: 'Participation exclue',
+      challengeOptions: 'Options du vote',
       other: (action: string) => action,
     },
     targets: {
       playlist: (code: string) => `Set-list ${code}`,
+      response: (id: string) => `Participation n° ${id}`,
+      challenge: (id: string) => `Défi n° ${id}`,
       terms: 'Termes interdits',
       campaign: 'Campagne',
       stats: 'Statistiques',
@@ -603,6 +654,7 @@ export const a = {
     },
     reason: (reason: string) => `Motif : ${reason}.`,
     restored: 'Exclusion annulée.',
+    optionsCount: (n: number) => `${n} ${n > 1 ? 'options' : 'option'}.`,
     created: 'Création.',
     deleted: 'Suppression.',
     fromSql: ' (console SQL)',

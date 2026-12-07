@@ -9,6 +9,8 @@
 export const TURNSTILE_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
 /** Action vérifiée par le Worker avec le jeton (architecture §5.2, turnstile.ts). */
 export const TURNSTILE_ACTION = 'submit'
+/** ADR-016 : action d'un vote, vérifiée par le Worker (worker/routes/vote.ts). */
+export const TURNSTILE_VOTE_ACTION = 'vote'
 const LOAD_TIMEOUT_MS = 10_000
 const TOKEN_TIMEOUT_MS = 30_000
 
@@ -70,7 +72,11 @@ export type Verifier = {
   dispose: () => void
 }
 
-export function createVerifier(container: HTMLElement, siteKey: string): Verifier {
+export function createVerifier(
+  container: HTMLElement,
+  siteKey: string,
+  action: string = TURNSTILE_ACTION,
+): Verifier {
   let api: TurnstileApi | null = null
   let widgetId: string | undefined
   let pending: { resolve: (token: string) => void; reject: (error: Error) => void } | null = null
@@ -91,7 +97,7 @@ export function createVerifier(container: HTMLElement, siteKey: string): Verifie
       if (disposed) throw new Error('turnstile_disposed')
       widgetId ??= api.render(container, {
         sitekey: siteKey,
-        action: TURNSTILE_ACTION,
+        action,
         execution: 'execute',
         appearance: 'interaction-only',
         language: 'fr',

@@ -4,7 +4,7 @@
 // Le script Turnstile est remplacé par un widget factice, et /api/submit (Worker, pas encore
 // écrit) répond un code fictif ; `mockSubmit(page, …)` change cette réponse.
 import { test as base, expect, type Page, type Request } from '@playwright/test'
-import type { SubmitRequest } from '../../shared/api-types.ts'
+import type { SubmitRequest, VoteRequest } from '../../shared/api-types.ts'
 import type { ApiErrorBody } from '../../shared/errors.ts'
 import { FakeSupabase } from '../fixtures/admin.ts'
 import { makeCatalog } from '../fixtures/catalog.ts'
@@ -13,8 +13,17 @@ import { FIXTURE_CODE, publicPlaylist, statsFull } from '../fixtures/stats.ts'
 import { FAKE_TURNSTILE_SCRIPT } from '../fixtures/turnstile.ts'
 
 type Rpc =
-  'get_catalog' | 'get_stats' | 'get_challenges' | 'get_challenge_stats' | 'get_public_playlist'
+  | 'get_catalog'
+  | 'get_stats'
+  | 'get_challenges'
+  | 'get_challenge_stats'
+  | 'get_challenge_options'
+  | 'get_public_playlist'
 type Answers = Partial<Record<Rpc, unknown>>
+
+/** Réponse par défi : `get_challenge_stats` et `get_challenge_options` acceptent `(id) => …`. */
+const perId = (answer: unknown, id: number): unknown =>
+  typeof answer === 'function' ? (answer as (id: number) => unknown)(id) : answer
 
 export async function mockApi(page: Page, overrides: Answers = {}): Promise<void> {
   const answers: Answers = {
@@ -30,13 +39,17 @@ export async function mockApi(page: Page, overrides: Answers = {}): Promise<void
       const code = (route.request().postDataJSON() as { p_code?: string } | null)?.p_code
       return route.fulfill({ json: code === FIXTURE_CODE ? publicPlaylist() : null })
     }
-    const answer = answers[fn]
+    const pId = (route.request().postDataJSON() as { p_id?: number } | null)?.p_id ?? 0
+    const answer = perId(answers[fn], pId)
     if (answer instanceof Error) return route.fulfill({ status: 503, body: '' })
     return route.fulfill({ json: answer ?? null })
   })
-  // Résultats d'un défi par le Worker : même réponse pour tout identifiant, 404 si null.
-  await page.route(/\/api\/challenges\/\d+\/stats$/, async (route) => {
-    const answer = answers.get_challenge_stats
+  // Résultats et options d'un défi par le Worker : 404 si null.
+  await page.route(/\/api\/challenges\/\d+\/(stats|options)$/, async (route) => {
+    const [, id = '0', name] =
+      /\/(\d+)\/(stats|options)$/.exec(new URL(route.request().url()).pathname) ?? []
+    const fn = name === 'stats' ? 'get_challenge_stats' : 'get_challenge_options'
+    const answer = perId(answers[fn], Number(id))
     if (answer instanceof Error)
       return route.fulfill({ status: 503, json: { error: { code: 'unavailable' } } })
     if (answer === null || answer === undefined)
@@ -119,6 +132,38 @@ export async function mockSubmit(
   return { bodies: () => requests.map((r) => r.postDataJSON() as SubmitRequest) }
 }
 
+export type VoteAnswer =
+  | { status: 200 | 201 }
+  | { status: number; error: Omit<ApiErrorBody['error'], 'requestId'> }
+  | 'abort'
+
+/**
+ * Réponses successives de POST /api/challenges/:id/responses (la dernière se répète), et corps
+ * reçus. Un succès renvoie l'option envoyée, comme le Worker.
+ */
+export async function mockVote(
+  page: Page,
+  answers: VoteAnswer[] = [{ status: 201 }],
+): Promise<{ bodies: () => VoteRequest[]; urls: () => string[] }> {
+  const requests: Request[] = []
+  await page.route(/\/api\/challenges\/\d+\/responses$/, async (route) => {
+    requests.push(route.request())
+    const answer = answers[Math.min(requests.length - 1, answers.length - 1)] ?? 'abort'
+    if (answer === 'abort') return route.abort('internetdisconnected')
+    if ('error' in answer)
+      return route.fulfill({
+        status: answer.status,
+        json: { error: { ...answer.error, requestId: 'e2e' } },
+      })
+    const body = route.request().postDataJSON() as VoteRequest
+    return route.fulfill({ status: answer.status, json: { optionId: body.optionId } })
+  })
+  return {
+    bodies: () => requests.map((r) => r.postDataJSON() as VoteRequest),
+    urls: () => requests.map((r) => new URL(r.url()).pathname),
+  }
+}
+
 /**
  * Espace /admin : Auth et PostgREST servis par le faux Supabase (comptes et code TOTP dans
  * tests/fixtures/admin.ts). Renvoie le faux, pour lire ou changer ses données pendant le test.
@@ -129,7 +174,7 @@ export async function mockAdmin(page: Page, fake = new FakeSupabase()): Promise<
     const url = new URL(request.url())
     const path = url.pathname.replace(/^\/__mock__/, '')
     if (
-      /^\/rest\/v1\/rpc\/(get_catalog|get_stats|get_challenges|get_challenge_stats|get_public_playlist)$/.test(
+      /^\/rest\/v1\/rpc\/(get_catalog|get_stats|get_challenges|get_challenge_stats|get_challenge_options|get_public_playlist)$/.test(
         path,
       )
     )

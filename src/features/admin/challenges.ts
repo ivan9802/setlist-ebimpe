@@ -5,6 +5,8 @@ import type { PostgrestError } from '@supabase/supabase-js'
 import {
   CHALLENGE_SQL_ERRORS,
   type AdminChallenge,
+  type AdminChallengeOption,
+  type AdminChallengeResponse,
   type ChallengeFailure,
   type ChallengeInput,
 } from '../../../shared/admin-contracts.ts'
@@ -12,26 +14,32 @@ import type { ChallengeInputField } from '../../../shared/challenges.ts'
 import { adminClient } from './client.ts'
 import { failureOf, type AdminFailure, type Db } from './data.ts'
 
-export type { AdminChallenge, ChallengeInput }
+export type { AdminChallenge, AdminChallengeOption, AdminChallengeResponse, ChallengeInput }
 
 /** Échec d'une procédure de défi : échec général, ou règle propre aux défis. */
 export type ChallengeError = {
   failure: AdminFailure | Exclude<ChallengeFailure, 'forbidden' | 'not_found'>
   /** Champ visé quand la base le précise (détail JSON de HUTE_CHALLENGE_INVALID ou _LOCKED). */
-  field?: ChallengeInputField
+  field?: ChallengeErrorField
 }
+
+/** Champs du formulaire, plus le type et les options d'un vote (ADR-015). */
+export type ChallengeErrorField = ChallengeInputField | 'kind' | 'options'
 
 export type ChallengeResult<T> = { ok: true; value: T } | { ok: false; error: ChallengeError }
 
-const FIELDS: readonly ChallengeInputField[] = [
+const FIELDS: readonly ChallengeErrorField[] = [
   'title',
   'description',
   'startsAt',
   'endsAt',
   'focus',
+  'seriesKey',
+  'kind',
+  'options',
 ]
 
-function fieldOf(details: string | null | undefined): ChallengeInputField | undefined {
+function fieldOf(details: string | null | undefined): ChallengeErrorField | undefined {
   if (!details) return undefined
   try {
     const value: unknown = (JSON.parse(details) as { field?: unknown }).field
@@ -78,8 +86,45 @@ export function saveChallenge(input: ChallengeInput, db: Db = adminClient()) {
       p_starts_at: input.startsAt,
       p_ends_at: input.endsAt,
       p_focus: input.focus ?? 'tracks',
+      p_kind: input.kind ?? null,
+      p_series_key: input.seriesKey?.trim() || null,
     }),
   )
+}
+
+/** Options d'un brouillon de vote (ADR-015) : 2 guests, ou 2 à 20 morceaux, dans l'ordre. */
+export function setChallengeOptions(
+  id: number,
+  options: readonly ({ guestId: number } | { trackId: number })[],
+  db: Db = adminClient(),
+) {
+  return call<AdminChallenge>(
+    db.rpc('admin_set_challenge_options', { p_id: id, p_options: options }),
+  )
+}
+
+/** Participations d'un vote, les plus récentes d'abord (admin_list_responses). */
+export function listResponses(id: number, db: Db = adminClient()) {
+  return call<AdminChallengeResponse[]>(db.rpc('admin_list_responses', { p_id: id }))
+}
+
+/** Exclut une participation : elle sort aussitôt des compteurs ; action journalisée. */
+export function excludeResponse(id: number, comment: string, db: Db = adminClient()) {
+  return call<{ id: number; status: 'excluded' }>(
+    db.rpc('admin_exclude_response', { p_id: id, p_comment: comment.trim() || null }),
+  )
+}
+
+/** Export CSV des participations d'un vote : une ligne par vote, sans donnée personnelle. */
+export function responsesCsvRows(
+  responses: readonly AdminChallengeResponse[],
+  options: readonly AdminChallengeOption[],
+): (string | number)[][] {
+  const label = new Map(options.map((o) => [o.id, o.label]))
+  return [
+    ['id', 'option_id', 'option', 'statut', 'date'],
+    ...responses.map((r) => [r.id, r.optionId, label.get(r.optionId) ?? '', r.status, r.createdAt]),
+  ]
 }
 
 export type ChallengeTransition = 'publish' | 'close' | 'cancel'
@@ -99,7 +144,10 @@ export function transitionChallenge(
 }
 
 /** Actions proposées pour un défi, selon son état (mêmes règles que les procédures SQL). */
-export function availableActions(c: Pick<AdminChallenge, 'status' | 'participations'>): {
+export function availableActions(
+  c: Pick<AdminChallenge, 'status' | 'participations'> & Pick<Partial<AdminChallenge>, 'kind'>,
+): {
+  responses: boolean
   edit: boolean
   publish: boolean
   close: boolean
@@ -107,6 +155,8 @@ export function availableActions(c: Pick<AdminChallenge, 'status' | 'participati
 } {
   const entries = c.participations.valid + c.participations.excluded
   return {
+    // Un vote reçu par erreur peut être exclu ; la liste reste lisible après la clôture.
+    responses: (c.kind ?? 'setlist') !== 'setlist' && c.status !== 'draft',
     edit: c.status === 'draft' || c.status === 'scheduled' || c.status === 'active',
     publish: c.status === 'draft',
     close: c.status === 'active',

@@ -55,12 +55,12 @@ Une nouvelle clé est une nouvelle participation (ADR-016). Aucune adresse IP, a
 | `admin_save_challenge(…, p_focus, p_kind, p_series_key)` | Crée ou modifie ; sans `p_kind`, une modification garde le type ; changer le type d'un brouillon retire ses options ; `kind` et `series_key` figés à la publication | `HUTE_CHALLENGE_INVALID`, `HUTE_CHALLENGE_LOCKED`, `HUTE_CHALLENGE_OVERLAP` |
 | `admin_set_challenge_options(p_id, p_options jsonb)` | Remplace les options d'un brouillon (`[{ "guestId": 3 }, …]` ou `[{ "trackId": 8 }, …]`) | `HUTE_CHALLENGE_LOCKED`, `HUTE_CHALLENGE_OPTIONS_INVALID` |
 | `admin_publish_challenge(p_id)` | Exige les options du type (ADR-015) | `HUTE_CHALLENGE_OPTIONS_INVALID` en plus des erreurs actuelles |
-| `admin_list_responses(p_id)` (sprint 3) | Participations d'un vote (`AdminChallengeResponse[]`), sans donnée personnelle | `HUTE_FORBIDDEN`, `HUTE_NOT_FOUND` |
+| `admin_list_responses(p_id)` | Participations d'un vote (`AdminChallengeResponse[]`), les plus récentes d'abord, sans clé d'idempotence ni donnée personnelle ; `HUTE_NOT_FOUND` pour un défi `setlist` | `HUTE_FORBIDDEN`, `HUTE_NOT_FOUND` |
 | `admin_exclude_response(p_id, p_comment)` | Passe une participation en `excluded`, la retire aussitôt des compteurs (verrou 42) et la journalise (`response_exclude`) | `HUTE_FORBIDDEN`, `HUTE_NOT_FOUND` |
 
-Chaque écriture laisse une ligne dans `admin_actions`. L'export (sprint 3) reprendra `admin_list_responses` et `get_challenge_stats`.
+Chaque écriture laisse une ligne dans `admin_actions`. L'export CSV des participations est produit dans le navigateur à partir de `admin_list_responses` (`id;option_id;option;statut;date`, cellules neutralisées).
 
-Migration : `supabase/migrations/20261211000100_votes.sql`. Tests : `supabase/tests/180_votes.test.sql` (72 assertions), `tests/worker/vote.test.ts`.
+Migrations : `supabase/migrations/20261211000100_votes.sql`, `20261212000100_votes_admin.sql`. Tests : `supabase/tests/180_votes.test.sql` (72 assertions), `190_votes_admin.test.sql` (8), `tests/worker/vote.test.ts`.
 
 ## 4. Ordre de livraison
 

@@ -284,6 +284,42 @@ export const t = {
     retryFree: 'Envoyer sans défi',
   },
 
+  /** Défis de vote (ADR-013 à ADR-016) : duel de guests et chanson d'entrée. */
+  vote: {
+    kind: { guest_duel: 'Duel de guests', entrance_song: "Chanson d'entrée" },
+    sectionTitle: 'Votes en cours',
+    sectionIntro: 'Un choix, un geste. Tu peux voter autant de fois que tu veux.',
+    cta: 'VOTER',
+    count: (count: string, n: number) => `${count} ${plural(n, 'participation', 'participations')}`,
+    until: (date: string, time: string) => `Jusqu'au ${date} à ${time}`,
+    legend: 'Ton choix',
+    versus: 'contre',
+    submit: 'Valider mon vote',
+    sending: 'Envoi…',
+    choose: 'Choisis une option avant de valider.',
+    doneTitle: 'Vote enregistré',
+    doneChoice: (label: string) => `Ton choix : ${label}`,
+    again: 'Voter encore',
+    againNote: 'Tu peux voter à nouveau : chaque participation compte.',
+    results: 'Voir les résultats',
+    participationsNote: 'Les résultats comptent des participations, pas des personnes.',
+    guestsNote: 'Ce sont des souhaits de fans, pas une annonce.',
+    closed: 'Ce vote est terminé. Merci pour ta participation.',
+    upcoming: (date: string, time: string) => `Ce vote ouvre le ${date} à ${time}.`,
+    closedError: 'Ce vote vient de se terminer : ton choix n’a pas été compté.',
+    optionError: "Cette option n'est plus proposée. Recharge la page et choisis à nouveau.",
+    loadError: 'Impossible de charger ce vote.',
+    notFound: "Ce vote n'existe pas ou n'est plus public.",
+    allChallenges: 'Tous les défis',
+    resultsTitle: 'Résultats du vote',
+    waiting: (count: string, n: number) =>
+      `${count} ${plural(n, 'participation', 'participations')} pour l'instant. La répartition s'affiche à partir de 10.`,
+    noEntries: 'Aucune participation pour le moment.',
+    line: (percent: string, count: string) => `${percent} · ${count}`,
+    lineSr: (percent: string, count: string, n: number) =>
+      `${percent}, ${count} ${plural(n, 'participation', 'participations')}`,
+  },
+
   recap: {
     title: 'Signe ta set-list',
     sheetLabel: 'Ta set-list',

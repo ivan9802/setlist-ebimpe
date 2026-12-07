@@ -13,6 +13,7 @@ import { RecallSection } from './RecallSection.tsx'
 import { SheetSection } from './SheetSection.tsx'
 import { StickyCta } from './StickyCta.tsx'
 import { TribuneSection } from './TribuneSection.tsx'
+import { VotesSection } from './VotesSection.tsx'
 
 export function HomePage() {
   const { catalog } = useCatalog()
@@ -32,6 +33,7 @@ export function HomePage() {
         participations={participations}
       />
       <ChallengeSection closed={closed} />
+      <VotesSection />
       <MySetlistSection />
       {!closed && <SheetSection catalog={catalog} />}
       <TribuneSection stats={stats} />

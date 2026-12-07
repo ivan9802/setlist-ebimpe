@@ -67,7 +67,7 @@ select is(
    where n.nspname in ('public', 'private') and has_function_privilege('authenticated', p.oid, 'execute')),
   array['public.admin_cancel_challenge', 'public.admin_close_challenge', 'public.admin_dashboard',
         'public.admin_exclude_response', 'public.admin_export_playlists', 'public.admin_import_catalog',
-        'public.admin_list_challenges', 'public.admin_publish_challenge', 'public.admin_refresh_stats_full',
+        'public.admin_list_challenges', 'public.admin_list_responses', 'public.admin_publish_challenge', 'public.admin_refresh_stats_full',
         'public.admin_save_challenge', 'public.admin_set_challenge_options', 'public.admin_set_playlist_status',
         'public.get_catalog', 'public.get_challenge_options', 'public.get_challenge_stats', 'public.get_challenges',
         'public.get_public_playlist', 'public.get_stats', 'public.is_admin'],

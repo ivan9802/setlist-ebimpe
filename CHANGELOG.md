@@ -4,6 +4,13 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (défis de vote, sprints 2 et 3 : interface publique et administration)
+
+- **Accueil** : bloc « Votes en cours » sous le défi du jour, une carte par vote ouvert (type, fin, participations). `/defis` liste aussi les votes.
+- **Vote** (`/defis/:id/voter`, chunk à part) : duel de guests en monogrammes (aucun portrait, souhaits de fans), chanson d'entrée en liste ; Turnstile action `vote` ; confirmation, « Voter encore » avec une clé neuve ; après une panne, le même vote repart avec la même clé.
+- **Résultats d'un vote** (`/defis/:id`) : participations, puis répartition en pourcentages à partir de 10 ; relus toutes les 30 s, onglet visible seulement.
+- **Admin** : type et série d'un défi, options choisies dans le catalogue et figées à la publication, liste des participations d'un vote avec exclusion motivée et export CSV ; migration additive `20261212000100_votes_admin.sql` (`admin_list_responses`).
+
 ### Ajouté (défis de vote, sprint 1 : base et API, sans interface)
 
 - **Plusieurs défis actifs** (ADR-013) : `challenges.kind` (`setlist`, `guest_duel`, `entrance_song`) et `series_key` ; un seul défi actif par série (exclusion GiST avec `btree_gist`). Le défi `setlist` reste unique, et une set-list n'est jamais rattachée à un vote.

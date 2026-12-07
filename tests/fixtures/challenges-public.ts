@@ -1,6 +1,11 @@
 // Réponses fictives de get_challenges (contrat Challenges, ADR-010) pour les tests unitaires, E2E
 // et le mode maquette. Dates relatives à l'instant donné. Pas un test.
-import type { ChallengeStats, ChallengeSummary, Challenges } from '../../shared/api-types.ts'
+import type {
+  ChallengeOptions,
+  ChallengeStats,
+  ChallengeSummary,
+  Challenges,
+} from '../../shared/api-types.ts'
 
 const HOUR = 3600 * 1000
 const iso = (ms: number) => new Date(ms).toISOString()
@@ -101,4 +106,87 @@ export const challengeStatsWaiting = (id = 2, now = Date.now()): ChallengeStats 
   top: null,
   ranking: null,
   guests: null,
+})
+
+// ---- Défis de vote (ADR-013 à ADR-016) ----
+
+export const DUEL_TITLE = 'Qui doit monter sur scène ?'
+export const ENTRANCE_TITLE = "La chanson d'entrée"
+
+/** Un défi de set-list en cours, un duel de guests (id 4) et une chanson d'entrée (id 5) ouverts. */
+export const challengesWithVotes = (now = Date.now()): Challenges => {
+  const setlist = challengeAt(now, { status: 'active', kind: 'setlist' })
+  const duel = challengeAt(now, {
+    status: 'active',
+    id: 4,
+    kind: 'guest_duel',
+    title: DUEL_TITLE,
+    description: 'Deux guests, un seul choix : un souhait de fan.',
+    participations: 42,
+  })
+  const entrance = challengeAt(now, {
+    status: 'active',
+    id: 5,
+    kind: 'entrance_song',
+    title: ENTRANCE_TITLE,
+    description: 'Le titre qui doit lancer le concert.',
+    participations: 8,
+  })
+  return {
+    computedAt: iso(now),
+    current: setlist,
+    next: null,
+    history: [],
+    active: [setlist, duel, entrance],
+    upcoming: [],
+  }
+}
+
+export const duelOptions = (): ChallengeOptions => ({
+  challengeId: 4,
+  kind: 'guest_duel',
+  options: [
+    { id: 41, position: 1, guestId: 1, trackId: null, label: 'Artiste Test Alpha', detail: null },
+    { id: 42, position: 2, guestId: 2, trackId: null, label: 'Artiste Test Bêta', detail: null },
+  ],
+})
+
+export const entranceOptions = (): ChallengeOptions => ({
+  challengeId: 5,
+  kind: 'entrance_song',
+  options: ['Gaffer au sol', 'Éclaté', 'Nuit de stade'].map((label, i) => ({
+    id: 51 + i,
+    position: i + 1,
+    guestId: null,
+    trackId: i + 1,
+    label,
+    detail: 'Projet test',
+  })),
+})
+
+/** Duel publié : 42 participations, 61,9 % / 38,1 %. */
+export const duelStatsFull = (now = Date.now()): ChallengeStats => ({
+  challengeId: 4,
+  computedAt: iso(now),
+  kind: 'guest_duel',
+  totals: { participations: 42, trackSelections: 0 },
+  top: null,
+  ranking: null,
+  guests: null,
+  options: [
+    { optionId: 41, label: 'Artiste Test Alpha', responses: 26, percent: 61.9 },
+    { optionId: 42, label: 'Artiste Test Bêta', responses: 16, percent: 38.1 },
+  ],
+})
+
+/** Chanson d'entrée sous le seuil : 8 participations, pas de répartition. */
+export const entranceStatsWaiting = (now = Date.now()): ChallengeStats => ({
+  challengeId: 5,
+  computedAt: iso(now),
+  kind: 'entrance_song',
+  totals: { participations: 8, trackSelections: 0 },
+  top: null,
+  ranking: null,
+  guests: null,
+  options: null,
 })

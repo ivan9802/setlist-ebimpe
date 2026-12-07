@@ -83,6 +83,22 @@ export function describeEntry(e: JournalEntry, names: CatalogNames | null): Line
       target: j.targets.playlist(id),
       detail: j.restored + origin,
     }
+  if (e.action === 'response_exclude') {
+    const comment = typeof d.comment === 'string' && d.comment ? `« ${d.comment} »` : ''
+    return {
+      action: j.actions.responseExclude,
+      target: j.targets.response(id),
+      detail:
+        [j.targets.challenge(String(d.challengeId ?? '')), comment].filter(Boolean).join(' · ') +
+        origin,
+    }
+  }
+  if (e.action === 'challenge_options')
+    return {
+      action: j.actions.challengeOptions,
+      target: j.targets.challenge(id),
+      detail: j.optionsCount(Array.isArray(d.options) ? d.options.length : 0) + origin,
+    }
   if (e.action === 'stats_refresh_full')
     return { action: j.actions.refresh, target: j.targets.stats, detail: origin.trim() }
 
