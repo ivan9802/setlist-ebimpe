@@ -46,13 +46,21 @@ function FromSubmission({ code, submitted }: { code: string; submitted: Submitte
     if (!catalog) return null
     const tracks = new Map(catalog.tracks.map((tr) => [tr.id, tr]))
     const guests = new Map(catalog.guests.map((g) => [g.id, g]))
+    const chosen = submitted.guestIds.flatMap((id) => {
+      const guest = guests.get(id)
+      return guest ? [guest] : []
+    })
     return {
       nickname: submitted.nickname,
       tracks: submitted.trackIds.flatMap((id) => {
         const track = tracks.get(id)
         return track ? [{ title: track.title, featuredArtists: track.featuredArtists }] : []
       }),
-      guests: submitted.guestIds.flatMap((id) => guests.get(id)?.name ?? []),
+      guests: chosen.map((guest) => guest.name),
+      duos: chosen.map((guest) => {
+        const trackId = submitted.duos?.find((d) => d.guestId === guest.id)?.trackId
+        return trackId === undefined ? null : (tracks.get(trackId)?.title ?? null)
+      }),
       challengeTitle: submitted.challengeTitle ?? null,
     }
   }, [catalog, submitted])
@@ -76,6 +84,7 @@ function FromCode({ code }: { code: string }) {
       featuredArtists: track.featuredArtists ?? null,
     })),
     guests: data.guests.map((guest) => guest.name),
+    duos: data.guests.map((guest) => guest.duoTrackTitle ?? null),
     challengeTitle: data.challenge?.title ?? null,
   }
   return <Confirmation code={code} setlist={setlist} />
@@ -123,6 +132,7 @@ function Confirmation({ code, setlist }: { code: string; setlist: Setlist }) {
             heading={t.confirmation.sheetHeading(setlist.nickname)}
             tracks={setlist.tracks}
             guests={setlist.guests}
+            duos={setlist.duos}
             previewCount={PREVIEW_TRACKS}
             className="confirm-sheet rotate-1"
             tapeClassName="confirm-tape"

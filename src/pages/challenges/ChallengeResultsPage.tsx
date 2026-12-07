@@ -13,7 +13,12 @@ import { Button, ButtonLink } from '../../components/ui/Button.tsx'
 import { Skeleton } from '../../components/ui/Skeleton.tsx'
 import { StatTile } from '../../components/ui/StatTile.tsx'
 import { useCampaign } from '../../features/catalog/useCatalog.ts'
-import { useChallenges, useChallengeView } from '../../features/challenges/useChallenges.ts'
+import {
+  challengeEntryPath,
+  isGuestsChallenge,
+  useChallenges,
+  useChallengeView,
+} from '../../features/challenges/useChallenges.ts'
 import { percentOf, usePolling } from '../../features/results/useStats.ts'
 import { readChallengeStats } from '../../lib/api.ts'
 import { cx } from '../../lib/cx.ts'
@@ -53,6 +58,23 @@ function rankItems(stats: ChallengeStats, list: ChallengeStats['ranking']): Rank
       value: t.results.line(count, percent),
       valueSr: t.results.lineSr(count, track.selections, percent),
       amount: track.selections,
+    }
+  })
+}
+
+/** Sprint G3 : guests du défi, au format de RankList (part des set-lists du défi). */
+function guestItems(stats: ChallengeStats): RankItem[] {
+  const guests: unknown = stats.guests
+  if (!Array.isArray(guests)) return []
+  return (guests as NonNullable<ChallengeStats['guests']>).map((guest) => {
+    const count = formatNumber(guest.selections)
+    const percent = `${Math.round(guest.percent)}\u00a0%`
+    return {
+      id: guest.guestId,
+      label: guest.name,
+      value: t.results.line(count, percent),
+      valueSr: t.results.lineSr(count, guest.selections, percent),
+      amount: guest.selections,
     }
   })
 }
@@ -97,6 +119,19 @@ function ChallengeResults({ id }: { id: number }) {
   const active = view.kind === 'active' && campaign?.isOpen !== false
   const participations = stats?.totals.participations ?? null
   const ranking = stats?.ranking ?? null
+  const guests = stats ? guestItems(stats) : []
+  const guestsFirst = isGuestsChallenge(summary)
+  // Défi sur les guests : leur bloc vient en premier, dans le DOM comme à l'écran.
+  const guestsBlock =
+    guests.length > 0 ? (
+      <section aria-labelledby="guests-defi" className={guestsFirst ? 'mt-7' : 'mt-6'}>
+        <h2 id="guests-defi" className={labelCaps}>
+          {r.guests}
+        </h2>
+        <p className="mt-1 text-[0.8125rem] text-muted">{r.guestsNote}</p>
+        <RankList label={r.guests} items={guests} className="mt-4" />
+      </section>
+    ) : null
 
   return (
     <div className={PAGE}>
@@ -161,6 +196,7 @@ function ChallengeResults({ id }: { id: number }) {
             </p>
           ) : (
             <>
+              {guestsFirst && guestsBlock}
               <section aria-labelledby="top-defi" className="mt-7">
                 <h2 id="top-defi" className={labelCaps}>
                   {r.top}
@@ -192,6 +228,7 @@ function ChallengeResults({ id }: { id: number }) {
                   </ol>
                 </section>
               )}
+              {!guestsFirst && guestsBlock}
             </>
           )}
 
@@ -223,7 +260,7 @@ function ChallengeResults({ id }: { id: number }) {
       )}
 
       {active && (
-        <ButtonLink to="/composer/morceaux" fullWidth className="mt-6">
+        <ButtonLink to={challengeEntryPath(summary)} fullWidth className="mt-6">
           {t.challenge.cta}
         </ButtonLink>
       )}

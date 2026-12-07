@@ -75,6 +75,9 @@ test.describe('recette du parcours (cadrage §11.1)', () => {
     await seedDraft(page, { trackIds: [1, 4], guestIds: [1], nickname: 'ULTRA_225' })
     const submit = await mockSubmit(page)
     await page.goto('/composer/guests')
+    // Avec un guest choisi, « Passer » n'est pas proposé (DEF-6) : le fan le retire d'abord.
+    await expect(page.getByRole('button', { name: 'Passer cette étape' })).toHaveCount(0)
+    await page.getByRole('button', { name: /^Artiste Test Alpha/ }).click()
     await page.getByRole('button', { name: 'Passer cette étape' }).click()
     await expect(page).toHaveURL(/\/composer\/recap$/)
     await deposit(page).click()

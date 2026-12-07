@@ -47,6 +47,28 @@ describe('persistance (RG-BRO-01, architecture §4.4)', () => {
     expect(loadDraft(JSON.stringify({ ...d, idempotencyKey: 'abc' }))).toBeNull()
   })
 
+  it('accepte un brouillon sans duos (avant le sprint G5) et refuse des duos incohérents', () => {
+    const d = { ...createDraft(uuid()), trackIds: [1, 2], guestIds: [7] }
+    const older: Partial<typeof d> = { ...d }
+    delete older.duos
+    expect(loadDraft(JSON.stringify(older))?.duos).toEqual([])
+    const ok = { ...d, duos: [{ guestId: 7, trackId: 2 }] }
+    expect(loadDraft(serializeDraft(ok))?.duos).toEqual([{ guestId: 7, trackId: 2 }])
+    expect(loadDraft(JSON.stringify({ ...d, duos: [{ guestId: 8, trackId: 2 }] }))).toBeNull()
+    expect(loadDraft(JSON.stringify({ ...d, duos: [{ guestId: 7, trackId: 9 }] }))).toBeNull()
+    expect(
+      loadDraft(
+        JSON.stringify({
+          ...d,
+          duos: [
+            { guestId: 7, trackId: 1 },
+            { guestId: 7, trackId: 2 },
+          ],
+        }),
+      ),
+    ).toBeNull()
+  })
+
   it('accepte un brouillon écrit avant l’ajout du drapeau keyUsed', () => {
     const older: Record<string, unknown> = { ...createDraft(uuid()) }
     delete older.keyUsed

@@ -107,7 +107,12 @@ export function GuestsPage() {
                 className="max-lg:grid max-lg:grid-cols-2 max-lg:gap-x-4 max-lg:gap-y-1 max-lg:rounded-control max-lg:bg-stage max-lg:p-4 max-lg:[&>td]:h-auto max-lg:[&>td]:border-0 max-lg:[&>td]:p-0"
               >
                 <td className={cx(TD, 'tabular-nums')}>{i + 1}</td>
-                <td className={TD}>{g.name}</td>
+                <td className={TD}>
+                  {g.name}
+                  {!g.description && (
+                    <span className="block text-[0.75rem] text-warning">{t.noDescription}</span>
+                  )}
+                </td>
                 <td className={TD}>{g.category ?? a.none}</td>
                 <td className={TD}>{g.imageUrl ? t.portrait : t.monogram}</td>
                 <td className={cx(TD, 'tabular-nums')}>

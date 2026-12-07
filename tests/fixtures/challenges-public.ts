@@ -6,6 +6,7 @@ const HOUR = 3600 * 1000
 const iso = (ms: number) => new Date(ms).toISOString()
 
 export const ACTIVE_CHALLENGE_TITLE = 'Cinq titres, pas un de plus'
+export const GUESTS_CHALLENGE_TITLE = 'Un seul guest, lequel ?'
 
 export function challengeAt(
   now: number,
@@ -40,6 +41,19 @@ export const challengesActive = (now = Date.now()): Challenges => ({
   history: [challengeAt(now, { status: 'completed', title: 'Le titre qui ouvre le concert' })],
 })
 
+/** Sprint G3 : défi en cours qui porte sur les guests. */
+export const challengesGuestsActive = (now = Date.now()): Challenges => ({
+  computedAt: iso(now),
+  current: challengeAt(now, {
+    status: 'active',
+    title: GUESTS_CHALLENGE_TITLE,
+    description: 'Garde un seul guest : celui que tu veux le plus voir sur scène.',
+    focus: 'guests',
+  }),
+  next: null,
+  history: [],
+})
+
 export const challengesUpcoming = (now = Date.now()): Challenges => ({
   computedAt: iso(now),
   current: null,
@@ -71,6 +85,11 @@ export const challengeStatsFull = (id = 2, now = Date.now()): ChallengeStats => 
     totals: { participations: 137, trackSelections: 420 },
     top: ranking.slice(0, 5),
     ranking,
+    guests: [
+      { guestId: 1, name: 'Artiste Test Alpha', selections: 82, percent: 59.9 },
+      { guestId: 2, name: 'Artiste Test Bêta', selections: 41, percent: 29.9 },
+      { guestId: 3, name: 'Artiste Test Gamma', selections: 9, percent: 6.6 },
+    ],
   }
 }
 
@@ -81,4 +100,5 @@ export const challengeStatsWaiting = (id = 2, now = Date.now()): ChallengeStats 
   totals: { participations: 4, trackSelections: 12 },
   top: null,
   ranking: null,
+  guests: null,
 })

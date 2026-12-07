@@ -72,6 +72,29 @@ describe('construction de la requête', () => {
     })
   })
 
+  it('duos (ADR-012) : absents sans duo, sinon dans l’ordre des guests et seulement valides', () => {
+    const opts = { noticeVersion: '1.0', website: '', now: 1_095_400, challengeId: null }
+    expect('duos' in buildRequest({ ...draft, duos: [] }, opts, 'jeton')).toBe(false)
+    const body = buildRequest(
+      {
+        ...draft,
+        guestIds: [5, 6],
+        duos: [
+          { guestId: 6, trackId: 1 },
+          { guestId: 5, trackId: 3 },
+          { guestId: 9, trackId: 2 },
+          { guestId: 5, trackId: 99 },
+        ],
+      },
+      opts,
+      'jeton',
+    )
+    expect(body.duos).toEqual([
+      { guestId: 5, trackId: 3 },
+      { guestId: 6, trackId: 1 },
+    ])
+  })
+
   it('transmet le défi affiché (ADR-011)', () => {
     const body = buildRequest(
       draft,

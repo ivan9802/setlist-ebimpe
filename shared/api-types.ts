@@ -22,7 +22,15 @@ export type SubmitRequest = {
    * s'il y en a un. Un défi terminé, annulé ou inconnu est refusé (`challenge_closed`).
    */
   challengeId?: number | null | undefined
+  /**
+   * Sprint G5, ADR-012 : le titre voulu pour chaque guest, facultatif. Un duo par guest au plus ;
+   * le guest est dans `guestIds`, le titre dans `trackIds`. Absent : comportement de la v2.
+   */
+  duos?: Duo[] | undefined
 }
+
+/** Un guest sur un titre de la set-list (ADR-012). */
+export type Duo = { guestId: number; trackId: number }
 
 export type SubmitResponse = { code: string }
 
@@ -84,6 +92,19 @@ export type Stats = {
   topOpeners: { trackId: number; title: string; firstPositions: number }[] | null
   guests: { guestId: number; name: string; selections: number; percent: number }[] | null
   byProject: { projectId: number | null; name: string; selections: number }[] | null
+  /**
+   * Sprint G5, ADR-012 : les 10 duos les plus demandés. null sous le seuil ; absent d'une réponse
+   * antérieure au sprint G5.
+   */
+  duos?: RankedDuo[] | null | undefined
+}
+
+export type RankedDuo = {
+  guestId: number
+  guestName: string
+  trackId: number
+  title: string
+  selections: number
 }
 
 /** Retour de `get_public_playlist(p_code)` ; null si le code est inconnu ou la set-list exclue. */
@@ -100,7 +121,8 @@ export type PublicPlaylist = {
      */
     featuredArtists: string | null
   }[]
-  guests: { name: string }[]
+  /** `duoTrackTitle` : titre sur lequel l'auteur veut ce guest (ADR-012), absent sans duo. */
+  guests: { name: string; duoTrackTitle?: string | undefined }[]
   /**
    * Défi auquel la set-list répond, ou null (contrats-defis.md §3.4). Optionnel : une copie servie
    * par un service worker d'avant le sprint 3 ne l'a pas.
@@ -115,10 +137,15 @@ export type PublicPlaylist = {
 export type ChallengePublicStatus = 'scheduled' | 'active' | 'completed'
 
 /** Un défi tel que le public le voit (`get_challenges`). Dates ISO 8601, affichées à Abidjan. */
+/** Sur quoi porte un défi (sprint G3) : les titres (par défaut) ou les guests. */
+export type ChallengeFocus = 'tracks' | 'guests'
+
 export type ChallengeSummary = {
   id: number
   title: string
   description: string
+  /** Absent d'une réponse antérieure au sprint G3 : traiter comme 'tracks'. */
+  focus?: ChallengeFocus
   startsAt: string
   endsAt: string
   status: ChallengePublicStatus
@@ -157,6 +184,11 @@ export type ChallengeStats = {
   top: ChallengeRankedTrack[] | null
   /** `CHALLENGE_RANKING_SIZE` morceaux au plus ; même tri que `Stats.topTracks` (RG-RES-05). */
   ranking: ChallengeRankedTrack[] | null
+  /**
+   * Sprint G3 : part des set-lists du défi qui ont choisi chaque guest, même forme et même tri
+   * que `Stats.guests`. null sous le seuil ; absent d'une réponse antérieure au sprint G3.
+   */
+  guests?: NonNullable<Stats['guests']> | null
 }
 
 /** Format du code public : 10 caractères Crockford base32 (RG-VAL-08). */

@@ -1,6 +1,6 @@
 // POST /api/submit (architecture §5.7.1 et §8.1, ADR-005) : seule écriture publique.
 // Ordre : gardes (type, origine, débit par IP, taille, champ piège) → Turnstile → schéma Zod partagé →
-// submit_playlist_v2 avec la clé secrète. La base revérifie toutes les règles (RG-VAL-01).
+// submit_playlist_v3 avec la clé secrète (ADR-012). La base revérifie toutes les règles (RG-VAL-01).
 import type { SubmitResponse } from '../../shared/api-types.ts'
 import type { ErrorField } from '../../shared/errors.ts'
 import { nicknameIssue } from '../../shared/nickname.ts'
@@ -83,6 +83,9 @@ export async function submit(
             : 'required'
       } else if (field === 'trackIds' || field === 'guestIds') {
         fields[field] = 'invalid'
+      } else if (field === 'duos') {
+        // Un duo incohérent porte sur les guests : même message pour le fan.
+        fields.guestIds = 'invalid'
       }
     }
     const known = FIELDS.filter((field) => field in fields)
@@ -90,9 +93,14 @@ export async function submit(
   }
 
   const submission = parsed.data
-  // ADR-011 : la v2 rattache la participation au défi demandé (refusé s'il n'est plus actif) ou,
+  // ADR-012 : la base reçoit un titre par guest, aligné sur guestIds (null sans duo). Aucun duo :
+  // null, exactement comme la v2.
+  const duoByGuest = new Map((submission.duos ?? []).map((d) => [d.guestId, d.trackId]))
+  const duoTrackIds =
+    duoByGuest.size > 0 ? submission.guestIds.map((g) => duoByGuest.get(g) ?? null) : null
+  // ADR-011 : la participation est rattachée au défi demandé (refusé s'il n'est plus actif) ou,
   // sans défi demandé, au défi actif s'il y en a un.
-  const result = await rpc<SubmitResult>(env, 'submit_playlist_v2', {
+  const result = await rpc<SubmitResult>(env, 'submit_playlist_v3', {
     p_nickname: submission.nickname,
     p_track_ids: submission.trackIds,
     p_guest_ids: submission.guestIds,
@@ -100,6 +108,7 @@ export async function submit(
     p_idempotency_key: submission.idempotencyKey,
     p_compose_duration_s: submission.composeDurationS,
     p_challenge_id: submission.challengeId ?? null,
+    p_duo_track_ids: duoTrackIds,
   })
 
   if (!result || typeof result.code !== 'string') {

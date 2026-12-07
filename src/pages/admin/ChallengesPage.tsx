@@ -4,6 +4,7 @@
 // sans recharger. Heures d'Abidjan (GMT) = heures de la base, comme l'écran Campagne.
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import type { ChallengeStatus } from '../../../shared/admin-contracts.ts'
+import type { ChallengeFocus } from '../../../shared/api-types.ts'
 import {
   challengeInputIssues,
   challengeStatusAt,
@@ -194,6 +195,11 @@ function ChallengeRow({
     <tr className="max-lg:flex max-lg:flex-col max-lg:gap-2 max-lg:rounded-control max-lg:bg-stage max-lg:p-4 max-lg:[&>td]:h-auto max-lg:[&>td]:border-0 max-lg:[&>td]:p-0">
       <td className={cx(TD, 'max-w-[22rem] py-3')}>
         <p className="font-semibold">{c.title}</p>
+        {c.focus === 'guests' && (
+          <p className="mt-0.5 text-[0.75rem] font-semibold tracking-[0.06em] text-signal uppercase">
+            {t.form.focusTag}
+          </p>
+        )}
         <p className="mt-1 line-clamp-2 text-[0.8125rem] text-muted">{c.description}</p>
       </td>
       <td className={cx(TD, 'text-[0.875rem]')}>
@@ -255,13 +261,20 @@ function ChallengeRow({
   )
 }
 
-type Form = { title: string; description: string; startsAt: string; endsAt: string }
+type Form = {
+  title: string
+  description: string
+  startsAt: string
+  endsAt: string
+  focus: ChallengeFocus
+}
 
 const toForm = (c: AdminChallenge | null): Form => ({
   title: c?.title ?? '',
   description: c?.description ?? '',
   startsAt: toLocalInput(c?.startsAt ?? null),
   endsAt: toLocalInput(c?.endsAt ?? null),
+  focus: c?.focus ?? 'tracks',
 })
 
 function ChallengePanel({
@@ -309,6 +322,7 @@ function ChallengePanel({
       description: form.description,
       startsAt: fromLocalInput(form.startsAt),
       endsAt: fromLocalInput(form.endsAt),
+      focus: form.focus,
     }
     const issues = challengeInputIssues(input, { forPublish: status !== 'draft' })
     const found: Partial<Record<ChallengeInputField, string>> = {}
@@ -413,6 +427,39 @@ function ChallengePanel({
           onChange={(e) => set('endsAt', e.target.value)}
           {...(errors.endsAt ? { error: errors.endsAt } : {})}
         />
+        <fieldset
+          className="col-span-2"
+          disabled={datesLocked}
+          aria-describedby={`${descriptionId}-sujet${errors.focus ? ` ${descriptionId}-sujet-erreur` : ''}`}
+        >
+          <legend className="font-semibold">{t.form.focus}</legend>
+          <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1">
+            {(['tracks', 'guests'] as const).map((value) => (
+              <label key={value} className="flex min-h-11 cursor-pointer items-center gap-3">
+                <input
+                  type="radio"
+                  name="sujet-du-defi"
+                  value={value}
+                  checked={form.focus === value}
+                  onChange={() => set('focus', value)}
+                  className="size-5 accent-signal"
+                />
+                {t.form.focusOptions[value]}
+              </label>
+            ))}
+          </div>
+          {errors.focus && (
+            <p
+              id={`${descriptionId}-sujet-erreur`}
+              className="text-caption font-semibold text-warning"
+            >
+              {errors.focus}
+            </p>
+          )}
+          <p id={`${descriptionId}-sujet`} className="mt-1 text-caption text-muted">
+            {t.form.focusHelp}
+          </p>
+        </fieldset>
         <p className="col-span-2 text-[0.8125rem] text-muted">
           {datesLocked ? t.form.activeLocked : status === 'draft' ? t.form.draftNote : null}
         </p>

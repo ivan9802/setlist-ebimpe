@@ -60,6 +60,24 @@ export const statsFull = (): Stats => ({
     { projectId: 3, name: 'Single Test', selections: 4_870 },
     { projectId: null, name: 'Hors projet', selections: 1_900 },
   ],
+  // Sprint G5 : statsAboveThreshold n'a pas ce champ, comme une réponse d'avant le sprint.
+  duos: [
+    {
+      guestId: 1,
+      guestName: 'Artiste Test Alpha',
+      trackId: 2,
+      title: 'Nuit de stade',
+      selections: 640,
+    },
+    {
+      guestId: 2,
+      guestName: 'Artiste Test Bêta',
+      trackId: 5,
+      title: 'Tribune nord',
+      selections: 410,
+    },
+    { guestId: 1, guestName: 'Artiste Test Alpha', trackId: 1, title: 'Éclaté', selections: 95 },
+  ],
 })
 
 export const FIXTURE_CODE = 'K7QM2XH9PA'
@@ -77,3 +95,12 @@ export const publicPlaylist = (): PublicPlaylist => ({
   })),
   guests: fixtureGuests.slice(0, 2).map((g) => ({ name: g.name })),
 })
+
+/** Sprint G5 : la même, avec un duo pour le premier guest (ADR-012). */
+export const publicPlaylistWithDuo = (): PublicPlaylist => {
+  const base = publicPlaylist()
+  return {
+    ...base,
+    guests: base.guests.map((g, i) => (i === 0 ? { ...g, duoTrackTitle: 'Nuit de stade' } : g)),
+  }
+}

@@ -68,6 +68,7 @@ export const t = {
     terms: 'Conditions de participation',
     termsShort: 'Conditions',
     fullName: 'HIMRA ULTRA TRACKLIST EXPERIENCE',
+    madeBy: "Réalisé par la team Akatsouki_47, étudiants de l'ESATIC.",
   },
 
   steps: {
@@ -244,6 +245,20 @@ export const t = {
     /** Arrivée directe depuis l'accueil, set-list encore vide : la suite, ce sont les titres. */
     needTracks: 'Choisir mes titres',
     loadError: 'Impossible de charger les guests.',
+    /**
+     * Après un choix, l'avis des Ultras (get_stats, dès 10 set-lists) : un souhait partagé, jamais
+     * une annonce (RG-GST-05). Le choix du fan n'est pas encore compté, d'où « aussi ».
+     */
+    /** Fiche d'un guest (sprint G2) : bouton « i » de la carte et dialogue. */
+    about: (name: string) => `À propos de ${name}`,
+    close: 'Fermer',
+    addToCasting: 'Ajouter à mon casting',
+    removeFromCasting: 'Retirer de mon casting',
+    wish: 'Un souhait de fans : sa présence n’est ni annoncée ni confirmée.',
+    crowd: (percent: number) =>
+      percent < 1
+        ? 'Moins de 1\u00a0% des Ultras le veulent aussi'
+        : `${percent}\u00a0% des Ultras le veulent aussi`,
   },
 
   // Défis quotidiens (ADR-010, maquette 19) : bloc de l'accueil et rappel dans le compositeur.
@@ -259,6 +274,9 @@ export const t = {
     countSr: (count: string, n: number) =>
       `${count} ${plural(n, 'set-list déposée', 'set-lists déposées')} pour ce défi`,
     cta: 'RELEVER LE DÉFI',
+    /** Sprint G3 : défi sur les guests, rappel dans le bandeau de l'étape Titres. */
+    guestsFocus: 'Ce défi se joue sur tes guests',
+    guestsFocusLink: 'Aller aux guests',
     upcomingNote: 'En attendant, ta set-list libre compte déjà dans les résultats.',
     results: 'Voir les résultats',
     resultsActive: 'Voir les résultats du défi',
@@ -295,6 +313,16 @@ export const t = {
       names.length === 1
         ? `${names[0]} n'est plus disponible. Retire-le puis valide à nouveau.`
         : `${names.join(', ')} ne sont plus disponibles. Retire-les puis valide à nouveau.`,
+  },
+
+  /** Sprint G5, ADR-012 : le titre voulu pour chaque guest. */
+  duo: {
+    title: 'Tes duos rêvés',
+    help: 'Facultatif. Sur quel titre de ta set-list veux-tu chaque guest ?',
+    label: (name: string) => `${name} sur…`,
+    none: 'Pas de titre précis',
+    with: (name: string, title: string) => `${name} sur ${title}`,
+    on: (title: string) => `sur ${title}`,
   },
 
   confirmation: {
@@ -347,6 +375,11 @@ export const t = {
     byProject: 'Par projet',
     projectSelections: (count: string, n: number) =>
       `${count} ${plural(n, 'sélection', 'sélections')}`,
+    /** Sprint G5, ADR-012. */
+    duos: 'Les duos les plus demandés',
+    duoLine: (count: string) => `${count}\u00a0×`,
+    duoLineSr: (count: string) => `demandé ${count} fois`,
+    duosNote: 'Le titre sur lequel les Ultras veulent chaque guest. Des souhaits, pas une annonce.',
     guestsNote:
       'Pourcentage des set-lists qui ont choisi ce guest. Ce sont des souhaits de fans, pas une annonce de programmation.',
     waitingTitle: 'Les premiers résultats arrivent bientôt.',
@@ -375,6 +408,8 @@ export const t = {
     waitingText: (count: string, n: number) =>
       `${count} ${plural(n, 'set-list déposée', 'set-lists déposées')} pour ce défi. Le classement s'affiche dès la 10e.`,
     noEntries: 'Aucune set-list pour ce défi.',
+    guests: 'Les guests du défi',
+    guestsNote: 'Des souhaits de fans, pas une annonce.',
     notFound: "Ce défi n'existe pas ou n'est plus public.",
     allChallenges: 'Tous les défis',
     globalResults: 'Résultats de la campagne',
@@ -421,6 +456,10 @@ export const t = {
     title: (nickname: string) => `La set-list de ${nickname}`,
     fileName: (code: string) => `ma-set-list-${code}.png`,
     storyFileName: (code: string) => `ma-set-list-${code}-story.png`,
+    /** Sprint G4 : story centrée sur les guests, proposée dès qu'un guest est choisi. */
+    castingStory: 'Story de mon casting',
+    castingStoryLabel: 'Télécharger la story de mon casting',
+    castingFileName: (code: string) => `mon-casting-${code}-story.png`,
   },
 
   /** Carte 1 080 × 1 350 (maquette 09, RG-PAR-01). */
@@ -429,6 +468,9 @@ export const t = {
     title: 'La set-list de',
     compose: 'Compose la tienne :',
     challenge: (title: string) => `Défi : ${title}`,
+    castingTitle: 'Le casting de',
+    /** RG-GST-05, sur l'image elle-même : elle circule sans la page qui l'explique. */
+    castingWish: 'Des souhaits de fans, pas une annonce de programmation.',
   },
 
   /** RG-PSE-02, 03 et 07 : clés renvoyées par shared/nickname.ts et par le Worker. */

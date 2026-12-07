@@ -72,7 +72,8 @@ export const fixtureGuests: CatalogGuest[] = guestNames.map((name, i) => ({
   id: i + 1,
   name,
   category: i % 2 === 0 ? 'Rap' : 'Afro',
-  description: null,
+  // Fiche « i » (sprint G2) : seuls les deux premiers ont une description.
+  description: i < 2 ? `Artiste fictif n° ${i + 1}, révélé sur la scène d'Abidjan.` : null,
   imageUrl: null,
 }))
 

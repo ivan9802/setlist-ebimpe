@@ -5,6 +5,7 @@
 // (renderPng) : les tailles sont donc en px, indépendantes du réglage de police du téléphone.
 // Jusqu'à 10 titres sur 1 colonne, au-delà sur 2 colonnes (décision des maquettes, n° 3).
 import type { Ref } from 'react'
+import { guestMonogram } from '../../components/guests/GuestCard.tsx'
 import { Tape } from '../../components/ui/Tape.tsx'
 import { cx } from '../../lib/cx.ts'
 import { t } from '../../lib/messages.fr.ts'
@@ -34,6 +35,8 @@ export type ShareCardProps = {
   bare?: boolean
   /** Défi auquel la set-list répond (ADR-010) : une ligne sous celle de la campagne. */
   challengeTitle?: string | null | undefined
+  /** ADR-012 : titre du duo de chaque guest, aligné sur `guests` (null : pas de duo). */
+  duos?: readonly (string | null)[] | undefined
 }
 
 const MARGIN = 72
@@ -76,7 +79,9 @@ export function ShareCard({
   link,
   bare = false,
   challengeTitle = null,
+  duos,
 }: ShareCardProps) {
+  const hasDuos = guests.some((_, i) => Boolean(duos?.[i]))
   const twoColumns = !hasHalo(tracks)
   const titleLine = `${t.card.title} ${nickname}`
   return (
@@ -190,15 +195,39 @@ export function ShareCard({
             >
               {t.playlist.castingLabel}
             </p>
-            {/* Les 5 guests tiennent sur 2 lignes au plus (règle de la maquette 18). */}
-            <p
-              className={cx(
-                'mt-[20px] line-clamp-2 font-display leading-[1.05] font-black uppercase',
-                twoColumns ? 'text-[46px]' : 'text-[44px]',
-              )}
-            >
-              {guests.join(' · ')}
-            </p>
+            {hasDuos ? (
+              // ADR-012 : un guest par ligne, le titre du duo en plus petit ; sur 2 colonnes quand
+              // la set-list en a 2, pour que 20 titres et 5 duos tiennent au-dessus du lien.
+              <ul
+                className={cx(
+                  'mt-[12px] grid gap-y-[4px]',
+                  twoColumns ? 'grid-cols-2 gap-x-[24px]' : 'grid-cols-1',
+                )}
+              >
+                {guests.map((name, i) => (
+                  <li
+                    key={`${i}-${name}`}
+                    className={cx(
+                      'truncate leading-[1.05]',
+                      twoColumns ? 'text-[24px]' : 'text-[26px]',
+                    )}
+                  >
+                    <span className="font-display font-black uppercase">{name}</span>
+                    {duos?.[i] && <span className="font-semibold"> {t.duo.on(duos[i])}</span>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              /* Les 5 guests tiennent sur 2 lignes au plus (règle de la maquette 18). */
+              <p
+                className={cx(
+                  'mt-[20px] line-clamp-2 font-display leading-[1.05] font-black uppercase',
+                  twoColumns ? 'text-[46px]' : 'text-[44px]',
+                )}
+              >
+                {guests.join(' · ')}
+              </p>
+            )}
           </div>
         )}
       </div>
@@ -237,6 +266,112 @@ export function StoryCard({ ref, ...card }: ShareCardProps) {
       }}
     >
       <ShareCard {...card} bare />
+    </div>
+  )
+}
+
+/** Au plus 5 guests (MAX_GUESTS) : une rangée de 160 px chacun. */
+const CASTING_ROW = 160
+
+/**
+ * Story « Mon casting » 1 080 × 1 920 (sprint G4) : le casting seul, pour un statut WhatsApp.
+ * Monogrammes typographiques, jamais de portrait : l'image circule sans contrôle, et seuls des
+ * visuels autorisés peuvent sortir (UC-14). Le texte utile reste entre 285 px du haut et du bas,
+ * hors de l'en-tête et de la barre de réponse des stories. Rappel du souhait sur l'image même
+ * (RG-GST-05).
+ */
+export function CastingStoryCard({
+  ref,
+  nickname,
+  guests,
+  link,
+  challengeTitle = null,
+  duos,
+}: Pick<ShareCardProps, 'ref' | 'nickname' | 'guests' | 'link' | 'challengeTitle'> & {
+  /** ADR-012 : titre du duo de chaque guest, écrit sous son nom (null : pas de duo). */
+  duos?: readonly (string | null)[] | undefined
+}) {
+  const top = STORY_OFFSET
+  return (
+    <div
+      ref={ref}
+      className="relative overflow-hidden bg-night font-sans text-paper"
+      style={{ width: CARD_WIDTH, height: STORY_HEIGHT, backgroundImage: halo(STORY_OFFSET) }}
+    >
+      <p
+        className="absolute left-[72px] text-[28px] leading-none font-semibold tracking-[0.08em] text-signal uppercase"
+        style={{ top }}
+      >
+        {t.card.eyebrow}
+      </p>
+      {challengeTitle && (
+        <p
+          className="absolute left-[72px] w-[936px] truncate text-[30px] leading-none font-semibold uppercase"
+          style={{ top: top + 44 }}
+        >
+          {t.card.challenge(challengeTitle)}
+        </p>
+      )}
+      <p
+        className="absolute left-[72px] font-display leading-[0.8] font-black uppercase"
+        style={{ top: top + 104 }}
+      >
+        <span className="block text-[76px]">{t.card.castingTitle}</span>
+        <span
+          className="block pt-[14px] whitespace-nowrap"
+          style={{ fontSize: nicknameFontSize(nickname) }}
+        >
+          {nickname}
+        </span>
+      </p>
+
+      <ol className="absolute left-[72px] w-[936px]" style={{ top: top + 340 }}>
+        {guests.slice(0, 5).map((name, i) => (
+          <li
+            key={`${i}-${name}`}
+            className="grid grid-cols-[136px_1fr] items-center gap-[36px]"
+            style={{ height: CASTING_ROW }}
+          >
+            <span
+              className={cx(
+                'grid size-[136px] place-items-center rounded-[10px] font-display text-[76px] leading-none font-black',
+                i === 0 ? 'bg-signal text-night' : 'bg-stage text-paper',
+              )}
+            >
+              {guestMonogram(name)}
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate font-display text-[64px] leading-none font-black uppercase">
+                {name}
+              </span>
+              {duos?.[i] && (
+                <span className="mt-[10px] block truncate text-[32px] leading-none font-semibold">
+                  {t.duo.on(duos[i])}
+                </span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ol>
+
+      <p
+        className="absolute left-[72px] w-[936px] text-[30px] leading-[1.25] font-semibold"
+        style={{ top: STORY_HEIGHT - STORY_OFFSET - 190 }}
+      >
+        {t.card.castingWish}
+      </p>
+      <p
+        className="absolute left-[72px] text-[28px] leading-none font-semibold"
+        style={{ top: STORY_HEIGHT - STORY_OFFSET - 110 }}
+      >
+        {t.card.compose} {link}
+      </p>
+      <p
+        className="absolute left-[72px] w-[936px] text-[22px] leading-[1.32] text-muted"
+        style={{ top: STORY_HEIGHT - STORY_OFFSET - 64 }}
+      >
+        {t.independence}
+      </p>
     </div>
   )
 }

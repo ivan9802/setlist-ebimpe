@@ -7,6 +7,8 @@ import { catalogClosed, makeCatalog } from '../fixtures/catalog.ts'
 import {
   ACTIVE_CHALLENGE_TITLE,
   challengesActive,
+  challengesGuestsActive,
+  GUESTS_CHALLENGE_TITLE,
   challengesNone,
   challengeStatsFull,
   challengeStatsWaiting,
@@ -115,6 +117,43 @@ describe('/defis/:id', () => {
     expect(challengeIdOf('0')).toBeNull()
     expect(challengeIdOf('012')).toBeNull()
     expect(challengeIdOf(undefined)).toBeNull()
+  })
+})
+
+describe('/defis/:id : les guests du défi (sprint G3)', () => {
+  const sectionTitles = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+
+  it('défi sur les titres : les guests viennent après le classement, avec leur part', async () => {
+    readStats.mockReturnValue(ok(challengeStatsFull()))
+    renderAt('/defis/2')
+    const guests = await screen.findByRole('list', { name: 'Les guests du défi' })
+    expect(within(guests).getAllByRole('listitem')[0]?.textContent).toContain('Artiste Test Alpha')
+    expect(within(guests).getAllByRole('listitem')[0]?.textContent).toMatch(/60\s%/)
+    expect(screen.getByText('Des souhaits de fans, pas une annonce.')).toBeTruthy()
+    const titles = sectionTitles()
+    expect(titles.indexOf('Les guests du défi')).toBeGreaterThan(titles.indexOf('Top 5 du défi'))
+  })
+
+  it('défi sur les guests : leur bloc vient en premier, et le bouton mène à l’étape Guests', async () => {
+    serve({ challenges: challengesGuestsActive() })
+    readStats.mockReturnValue(ok(challengeStatsFull()))
+    renderAt('/defis/2')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: GUESTS_CHALLENGE_TITLE }),
+    ).toBeTruthy()
+    await screen.findByRole('list', { name: 'Les guests du défi' })
+    expect(sectionTitles()[0]).toBe('Les guests du défi')
+    const cta = await screen.findByRole('link', { name: 'RELEVER LE DÉFI' })
+    expect(cta.getAttribute('href')).toBe('/composer/guests')
+  })
+
+  it('sans guests (sous le seuil, ou réponse antérieure au sprint G3) : pas de bloc', async () => {
+    const old = challengeStatsFull()
+    delete old.guests
+    readStats.mockReturnValue(ok(old))
+    renderAt('/defis/2')
+    await screen.findByRole('list', { name: 'Top 5 du défi' })
+    expect(screen.queryByRole('list', { name: 'Les guests du défi' })).toBeNull()
   })
 })
 

@@ -101,10 +101,10 @@ describe('POST /api/submit : succès', () => {
     )
   })
 
-  it('appelle submit_playlist_v2 avec la clé secrète et les bons arguments', async () => {
+  it('appelle submit_playlist_v3 avec la clé secrète et les bons arguments', async () => {
     await post(validBody())
     const [call] = dbCalls()
-    expect(call?.url).toBe(`${SUPABASE}/rest/v1/rpc/submit_playlist_v2`)
+    expect(call?.url).toBe(`${SUPABASE}/rest/v1/rpc/submit_playlist_v3`)
     const headers = new Headers(call?.init.headers)
     expect(headers.get('apikey')).toBe('sb_secret_cle_de_test')
     expect(headers.get('authorization')).toBeNull()
@@ -116,7 +116,21 @@ describe('POST /api/submit : succès', () => {
       p_idempotency_key: '7f4c5f0e-3b8a-4c1d-9e2f-6a7b8c9d0e1f',
       p_compose_duration_s: 62,
       p_challenge_id: null,
+      p_duo_track_ids: null,
     })
+  })
+
+  it('transmet les duos alignés sur les guests, null pour un guest sans duo (ADR-012)', async () => {
+    await post({ ...validBody(), guestIds: [4, 7], duos: [{ guestId: 7, trackId: 1 }] })
+    expect(JSON.parse(String(dbCalls()[0]?.init.body))).toMatchObject({
+      p_guest_ids: [4, 7],
+      p_duo_track_ids: [null, 1],
+    })
+  })
+
+  it('liste de duos vide : comme sans duo', async () => {
+    await post({ ...validBody(), duos: [] })
+    expect(JSON.parse(String(dbCalls()[0]?.init.body))).toMatchObject({ p_duo_track_ids: null })
   })
 
   it('transmet le défi affiché (ADR-011)', async () => {
@@ -277,6 +291,22 @@ describe('POST /api/submit : schéma partagé', () => {
   it('6 guests : 400 sur guestIds', async () => {
     const res = await post({ ...validBody(), guestIds: [1, 2, 3, 4, 5, 6] })
     expect((await errorOf(res)).fields).toEqual({ guestIds: 'invalid' })
+  })
+
+  it('duo incohérent (guest non choisi, titre absent, deux duos pour un guest) : 400 sur guestIds', async () => {
+    for (const duos of [
+      [{ guestId: 9, trackId: 1 }],
+      [{ guestId: 4, trackId: 99 }],
+      [
+        { guestId: 4, trackId: 1 },
+        { guestId: 4, trackId: 2 },
+      ],
+    ]) {
+      const res = await post({ ...validBody(), duos })
+      expect(res.status).toBe(400)
+      expect((await errorOf(res)).fields).toEqual({ guestIds: 'invalid' })
+    }
+    expect(dbCalls()).toHaveLength(0)
   })
 
   it('clé d’idempotence mal formée ou champ en trop : 400', async () => {
