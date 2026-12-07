@@ -1,3 +1,43 @@
+# Tâches : défis de vote (duel de guests, chanson d'entrée)
+
+Références : [audit](docs/audit/evolution-defis.md), [ADR-013](docs/adr/013-defis-simultanes-series.md) à [ADR-016](docs/adr/016-participations-repetees.md), [`DECISIONS.md`](DECISIONS.md) (DEF-10 à DEF-16).
+Branche : `feat/defis-votes`, empilée sur `feat/retrait-duo-aller-a` (DEF-11).
+
+## Sprint 0 : audit, cadrage, architecture
+
+- [x] Audit du dépôt et des branches, contrôles exécutés (`docs/audit/evolution-defis.md`)
+- [x] Décisions du porteur D1 à D8 (DEF-10 à DEF-16)
+- [x] ADR-013 (séries), ADR-014 (votes indépendants), ADR-015 (types et cartes), ADR-016 (votes répétés)
+- [x] Retrait du duo rêvé et de « Aller à » sur `feat/retrait-duo-aller-a` (poussée, PR à ouvrir)
+- [ ] Contrats TypeScript (`api-types.ts`, `admin-contracts.ts`, `challenges.ts`) et `docs/api/defis-votes.md`
+- [ ] Stabiliser les E2E intermittents CA-05 et CA-NF-10 (`recette.spec.ts`)
+
+## Sprint 1 : base de données et API de participation
+
+- [ ] BACK : migration `kind`, `series_key`, `btree_gist`, exclusion par série ; `get_challenges` (`active`, `upcoming`, `kind`) ; rattachement limité à `setlist`
+- [ ] BACK : `challenge_options` (verrouillage), `challenge_responses`, `challenge_option_stats`, `submit_challenge_response`, `get_challenge_options`, `refresh_stats` étendu
+- [ ] BACK : Worker `POST /api/challenges/:id/responses` (`VOTE_LIMITER`, Turnstile, Zod), options en cache
+- [ ] BACK : pgTAP 180 ; tests 010, 080, 090 ; tests Worker ; `sql-contracts.test.ts`
+
+## Sprint 2 : interface publique et parcours de vote
+
+- [ ] FRONT : maquettes (DEF-16) ; accueil à plusieurs défis ; pages de vote ; confirmation ; E2E 1, 2, 3, 8, 9, 10
+
+## Sprint 3 : administration multi-types
+
+- [ ] BACK/FRONT : type et série, options, verrouillage, exclusion d'une participation, export ; E2E 6, 7
+
+## Sprint 4 : statistiques, cartes PNG et partage
+
+- [ ] FRONT : résultats au seuil, quatre modèles de carte (1350 et 1920) ; E2E 4, 5
+
+## Sprint 5 : intégration, performance et préproduction
+
+- [ ] OPS : migrations sur `hute-staging` avant le Worker, recette, k6, durée de `refresh_stats`, rollback rejoué
+- [ ] OPS : production **après accord écrit du porteur** et sauvegarde vérifiée
+
+---
+
 # Tâches : défis quotidiens
 
 « UN JOUR, UN DÉFI. LES ULTRAS DÉCIDENT. »

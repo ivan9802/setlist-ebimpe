@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Statut | Accepté le 05/12/2026 (sprint 0 des défis) |
+| Statut | Accepté le 05/12/2026 (sprint 0 des défis). Point 3 remplacé par [ADR-013](013-defis-simultanes-series.md) le 07/12/2026 |
 | Source | `docs/architecture/contrats-defis.md` |
 
 ## Contexte
