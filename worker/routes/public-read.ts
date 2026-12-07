@@ -140,26 +140,34 @@ export async function publicReadResponse(
   }
 }
 
-/** `/api/challenges/:id/stats` → identifiant du défi, ou null si l'adresse n'est pas de cette forme. */
-export function challengeStatsId(pathname: string): number | null {
-  const match = /^\/api\/challenges\/([1-9][0-9]{0,4})\/stats$/.exec(pathname)
-  return match ? Number(match[1]) : null
+/** Lectures par défi : résultats (contrats-defis.md §3.3) et options d'un vote (ADR-014). */
+const CHALLENGE_READS = { stats: 'get_challenge_stats', options: 'get_challenge_options' } as const
+export type ChallengeReadName = keyof typeof CHALLENGE_READS
+
+/**
+ * `/api/challenges/:id/stats` ou `/api/challenges/:id/options` → lecture et identifiant du défi,
+ * ou null si l'adresse n'est pas de cette forme.
+ */
+export function challengeReadOf(pathname: string): { name: ChallengeReadName; id: number } | null {
+  const match = /^\/api\/challenges\/([1-9][0-9]{0,4})\/(stats|options)$/.exec(pathname)
+  return match ? { name: match[2] as ChallengeReadName, id: Number(match[1]) } : null
 }
 
 /**
- * GET /api/challenges/:id/stats (contrats-defis.md §3.3) : instantané d'un défi, 30 s en mémoire
- * par défi. 404 si le défi est inconnu, brouillon ou annulé (la base renvoie null).
+ * GET /api/challenges/:id/stats et /options : 30 s en mémoire par défi et par lecture. 404 si la
+ * base renvoie null (défi inconnu, brouillon ou annulé ; pour les options, défi setlist aussi).
  */
-export async function challengeStatsResponse(
-  id: number,
+export async function challengeReadResponse(
+  { name, id }: { name: ChallengeReadName; id: number },
   env: Env,
   requestId: string,
   now: () => number = Date.now,
 ): Promise<{ response: Response; cache: CacheStatus }> {
   const { body, cache } = await cachedRead(
     {
-      key: `${CHALLENGE_STATS_PREFIX}${id}`,
-      fn: 'get_challenge_stats',
+      // Les résultats gardent leur clé d'avant les votes ; les options partagent le plafond de 200.
+      key: `${CHALLENGE_STATS_PREFIX}${name === 'stats' ? '' : `${name}:`}${id}`,
+      fn: CHALLENGE_READS[name],
       args: { p_id: id },
       ttlMs: CHALLENGES_TTL_MS,
     },

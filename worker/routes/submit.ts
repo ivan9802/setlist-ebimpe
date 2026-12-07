@@ -19,7 +19,7 @@ export type SubmitOutcome = { response: Response; created: boolean }
 
 const FIELDS: readonly ErrorField[] = ['nickname', 'trackIds', 'guestIds']
 
-function parseJson(text: string): Record<string, unknown> {
+export function parseJson(text: string): Record<string, unknown> {
   try {
     const value: unknown = JSON.parse(text)
     if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
@@ -32,7 +32,7 @@ function parseJson(text: string): Record<string, unknown> {
 }
 
 /** Noms d'hôte pour lesquels un jeton Turnstile est accepté. */
-function allowedHostnames(request: Request, env: Env): Set<string> {
+export function allowedHostnames(request: Request, env: Env): Set<string> {
   const hosts = new Set([new URL(request.url).hostname])
   for (const origin of (env.ALLOWED_ORIGINS ?? '').split(',')) {
     try {

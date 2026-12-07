@@ -32,6 +32,8 @@ function detailsFor(sqlCode: string, detail: Record<string, unknown>): AppErrorD
       return { fields: { trackIds: 'invalid' } }
     case 'HUTE_GUESTS_INVALID':
       return { fields: { guestIds: 'invalid' } }
+    case 'HUTE_OPTION_INVALID':
+      return { fields: { optionId: 'invalid' } }
     case 'HUTE_INACTIVE_ITEMS': {
       const trackIds = ids(detail.trackIds)
       const guestIds = ids(detail.guestIds)

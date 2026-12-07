@@ -9,15 +9,18 @@ Branche : `feat/defis-votes`, empilée sur `feat/retrait-duo-aller-a` (DEF-11).
 - [x] Décisions du porteur D1 à D8 (DEF-10 à DEF-16)
 - [x] ADR-013 (séries), ADR-014 (votes indépendants), ADR-015 (types et cartes), ADR-016 (votes répétés)
 - [x] Retrait du duo rêvé et de « Aller à » sur `feat/retrait-duo-aller-a` (poussée, PR à ouvrir)
-- [ ] Contrats TypeScript (`api-types.ts`, `admin-contracts.ts`, `challenges.ts`) et `docs/api/defis-votes.md`
-- [ ] Stabiliser les E2E intermittents CA-05 et CA-NF-10 (`recette.spec.ts`)
+- [x] Contrats TypeScript (`api-types.ts`, `admin-contracts.ts`, `challenges.ts`, `schemas.ts`, `errors.ts`, `constants.ts`), tests `shared-votes.test.ts`, et `docs/api/defis-votes.md`
+- [~] E2E intermittents CA-05 et CA-NF-10 (`recette.spec.ts`) : les deux tests attendent désormais le titre de la page d'arrivée. Sur 4 répétitions : aucun échec définitif, mais 5 tests de recette ne passent qu'à la seconde tentative quand la machine est chargée. À revoir en CI
 
 ## Sprint 1 : base de données et API de participation
 
-- [ ] BACK : migration `kind`, `series_key`, `btree_gist`, exclusion par série ; `get_challenges` (`active`, `upcoming`, `kind`) ; rattachement limité à `setlist`
-- [ ] BACK : `challenge_options` (verrouillage), `challenge_responses`, `challenge_option_stats`, `submit_challenge_response`, `get_challenge_options`, `refresh_stats` étendu
-- [ ] BACK : Worker `POST /api/challenges/:id/responses` (`VOTE_LIMITER`, Turnstile, Zod), options en cache
-- [ ] BACK : pgTAP 180 ; tests 010, 080, 090 ; tests Worker ; `sql-contracts.test.ts`
+- [x] BACK : migration `20261211000100_votes.sql` : `kind`, `series_key`, `btree_gist`, exclusion par série ; `get_challenges` (`active`, `upcoming`, `kind`) ; rattachement limité à `setlist`
+- [x] BACK : `challenge_options` (verrouillage par déclencheur), `challenge_responses`, `challenge_option_stats`, `submit_challenge_response`, `get_challenge_options`, `refresh_stats` et `refresh_stats_full` étendus
+- [x] BACK : admin : `admin_save_challenge` (type, série), `admin_set_challenge_options`, publication et annulation étendues, `admin_exclude_response`
+- [x] BACK : Worker `POST /api/challenges/:id/responses` (`VOTE_LIMITER`, Turnstile action `vote`, Zod), `GET /api/challenges/:id/options` en cache
+- [x] BACK : pgTAP `180_votes.test.sql` (72 assertions) ; tests 010 et 080 mis à jour ; `tests/worker/vote.test.ts` ; `sql-contracts.test.ts`
+- [ ] BACK : test 090 (pg-safeupdate) pour `refresh_stats_full` étendu : sauté sur le banc local, à vérifier en CI
+- [ ] OPS : `btree_gist` et migration sur `hute-staging` (sprint 5), avant le Worker
 
 ## Sprint 2 : interface publique et parcours de vote
 

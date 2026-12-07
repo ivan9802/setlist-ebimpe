@@ -4,6 +4,14 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (défis de vote, sprint 1 : base et API, sans interface)
+
+- **Plusieurs défis actifs** (ADR-013) : `challenges.kind` (`setlist`, `guest_duel`, `entrance_song`) et `series_key` ; un seul défi actif par série (exclusion GiST avec `btree_gist`). Le défi `setlist` reste unique, et une set-list n'est jamais rattachée à un vote.
+- **Votes indépendants des set-lists** (ADR-014) : `challenge_options`, `challenge_responses`, `challenge_option_stats`. Compteurs tenus par `refresh_stats` sous le verrou 42 ; répartition publiée à 10 participations valides. Aucune table des set-lists n'est touchée.
+- **API** : `POST /api/challenges/:id/responses` (Turnstile action `vote`, `VOTE_LIMITER` à 30 par minute et par IP, Zod), `GET /api/challenges/:id/options` ; `GET /api/challenges` gagne `active`, `upcoming` et `kind`, sans changer `current` ni `next`.
+- **Votes répétés** (ADR-016) : idempotence par défi ; une nouvelle clé est un nouveau vote.
+- **Admin (base)** : type et série d'un défi, options d'un brouillon verrouillées à la publication, exclusion d'un vote journalisée.
+
 ### Retiré (interface, décision du porteur du 07/12/2026)
 
 - **Duo rêvé** (ADR-012) : le bloc « Tes duos rêvés » du récapitulatif et tout affichage des duos (feuille, carte, story, page publique, « Les duos les plus demandés ») disparaissent. Le Worker, `submit_playlist_v3`, `duo_stats` et `get_stats.duos` restent en place : un client qui n'envoie pas de duo obtient le comportement de la v2. Un brouillon local qui contient des duos se charge toujours, sans eux.
