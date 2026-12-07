@@ -12,7 +12,7 @@ ADR-010 interdit tout chevauchement entre défis publiés (`challenges_no_overla
 ## Décision
 
 1. **Type** : colonne `challenges.kind text not null default 'setlist'`, limitée à `setlist`, `guest_duel` et `entrance_song` (ADR-015). Les défis existants deviennent `setlist`.
-2. **Série** : colonne `challenges.series_key text not null`, au format `^[a-z0-9-]{1,40}$`. Par défaut, elle vaut le type. Un défi `setlist` est toujours dans la série `setlist`. L'admin peut ouvrir une autre série pour un type de vote (par exemple `duel-soir`).
+2. **Série** : colonne `challenges.series_key text not null`, au format `^[a-z0-9_-]{1,40}$`. Par défaut, elle vaut le type. Un défi `setlist` est toujours dans la série `setlist`. L'admin peut ouvrir une autre série pour un type de vote (par exemple `duel-soir`).
 3. **Exclusion par série** : `exclude using gist (series_key with =, tstzrange(starts_at, ends_at) with &&) where (state = 'scheduled')`. Elle demande l'extension `btree_gist` pour l'égalité sur `text`. La nouvelle contrainte est créée avant la suppression de `challenges_no_overlap`, dans la même migration. Les données existantes la respectent : elle est plus permissive que l'ancienne.
 4. **Lecture publique** : `get_challenges()` ajoute `active: ChallengeSummary[]` (tous les défis actifs, triés par début puis identifiant) et `kind` dans chaque résumé. `current` ne renvoie plus que le défi `setlist` actif. `next` reste le prochain défi `setlist`, et `upcoming: ChallengeSummary[]` liste les 10 prochains, tous types confondus.
 5. **Rattachement implicite** (`submit_playlist_v3` sans `challengeId`) : limité au défi `setlist` actif. Un `challengeId` qui désigne un défi de vote est refusé (`HUTE_CHALLENGE_CLOSED`).

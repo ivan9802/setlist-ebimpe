@@ -140,29 +140,95 @@ export type ChallengePublicStatus = 'scheduled' | 'active' | 'completed'
 /** Sur quoi porte un défi (sprint G3) : les titres (par défaut) ou les guests. */
 export type ChallengeFocus = 'tracks' | 'guests'
 
+/**
+ * Type d'un défi (ADR-015). `setlist` : le compositeur. `guest_duel` : un choix entre deux guests.
+ * `entrance_song` : un titre parmi ceux retenus par l'admin. Les deux derniers sont des votes,
+ * indépendants des set-lists (ADR-014).
+ */
+export const CHALLENGE_KINDS = ['setlist', 'guest_duel', 'entrance_song'] as const
+export type ChallengeKind = (typeof CHALLENGE_KINDS)[number]
+export type VoteChallengeKind = Exclude<ChallengeKind, 'setlist'>
+
 export type ChallengeSummary = {
   id: number
   title: string
   description: string
   /** Absent d'une réponse antérieure au sprint G3 : traiter comme 'tracks'. */
   focus?: ChallengeFocus
+  /** ADR-015. Absent d'une réponse antérieure aux votes : traiter comme 'setlist'. */
+  kind?: ChallengeKind
   startsAt: string
   endsAt: string
   status: ChallengePublicStatus
-  /** Participations valides comptées au dernier instantané (retard d'une minute au plus). */
+  /**
+   * Participations valides comptées au dernier instantané (retard d'une minute au plus) : des
+   * set-lists pour `setlist`, des votes pour les autres types (ADR-016 : pas des personnes).
+   */
   participations: number
 }
 
 /**
  * Retour de `get_challenges()`, servi par `GET /api/challenges`.
- * `current` : le défi actif, s'il y en a un. `next` : le prochain programmé.
+ * `current` : le défi `setlist` actif, s'il y en a un. `next` : le prochain défi `setlist`.
  * `history` : les défis terminés, du plus récent au plus ancien (30 au plus).
+ * ADR-013 : `active` liste tous les défis actifs, tous types confondus, et `upcoming` les 10
+ * prochains ; absents d'une réponse antérieure aux votes (lire alors `current` et `next`).
  */
 export type Challenges = {
   computedAt: string
   current: ChallengeSummary | null
   next: ChallengeSummary | null
   history: ChallengeSummary[]
+  active?: ChallengeSummary[]
+  upcoming?: ChallengeSummary[]
+}
+
+/**
+ * Une option d'un vote (ADR-014) : un guest ou un titre du catalogue. `label` est le nom du guest
+ * ou le titre ; `detail`, la catégorie du guest ou le nom du projet du titre.
+ */
+export type ChallengeOption = {
+  id: number
+  position: number
+  guestId: number | null
+  trackId: number | null
+  label: string
+  detail: string | null
+}
+
+/**
+ * Retour de `get_challenge_options(p_id)`, servi par `GET /api/challenges/:id/options` ; null (404)
+ * si le défi est inconnu, brouillon, annulé ou de type `setlist`.
+ */
+export type ChallengeOptions = {
+  challengeId: number
+  kind: VoteChallengeKind
+  options: ChallengeOption[]
+}
+
+/** Corps de `POST /api/challenges/:id/responses` (ADR-014, ADR-016). */
+export type VoteRequest = {
+  optionId: number
+  /** UUID v4 tiré à chaque vote ; réutilisé seulement pour renvoyer une requête sans réponse. */
+  idempotencyKey: string
+  turnstileToken: string
+  /** Champ piège : doit rester vide. */
+  website: string
+}
+
+/**
+ * Réponse au vote : 201 pour une participation créée, 200 pour une répétition de la même clé.
+ * `optionId` est l'option enregistrée, celle de la première requête en cas de répétition.
+ */
+export type VoteResponse = { optionId: number }
+
+/** Résultat d'une option, dans l'ordre des options (`position`), pas du classement. */
+export type ChallengeOptionResult = {
+  optionId: number
+  label: string
+  responses: number
+  /** Part des participations valides, arrondie au dixième. */
+  percent: number
 }
 
 export type ChallengeRankedTrack = {
@@ -189,6 +255,13 @@ export type ChallengeStats = {
    * que `Stats.guests`. null sous le seuil ; absent d'une réponse antérieure au sprint G3.
    */
   guests?: NonNullable<Stats['guests']> | null
+  /** ADR-015. Absent d'une réponse antérieure aux votes : 'setlist'. */
+  kind?: ChallengeKind
+  /**
+   * ADR-014 : résultats d'un vote, null sous `RESULTS_THRESHOLD` (seul `totals.participations`
+   * est alors public). Absent pour un défi `setlist`. Pour un vote, `trackSelections` vaut 0.
+   */
+  options?: ChallengeOptionResult[] | null
 }
 
 /** Format du code public : 10 caractères Crockford base32 (RG-VAL-08). */

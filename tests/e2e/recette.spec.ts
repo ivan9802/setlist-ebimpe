@@ -58,6 +58,9 @@ test.describe('recette du parcours (cadrage §11.1)', () => {
     await expect(live).toContainText('Éclaté déposé en position 2 sur 3.')
     await page.getByRole('button', { name: 'Continuer' }).last().click()
     await expect(page).toHaveURL(/\/composer\/guests$/)
+    // L'adresse change avant l'affichage de l'étape (chargée à la demande) : attendre son titre,
+    // sinon le clic peut tomber sur le « Continuer » de l'étape Titres encore affichée.
+    await expect(page.getByRole('heading', { level: 1, name: /guests que je veux/ })).toBeVisible()
     await page.getByRole('button', { name: 'Continuer' }).click()
     await expect(page).toHaveURL(/\/composer\/recap$/)
     // Le récapitulatif montre l'ordre choisi, puis c'est cet ordre qui est déposé.
@@ -239,7 +242,10 @@ test.describe('CA-NF-10 : animations réduites', () => {
     await expect(page).toHaveURL(new RegExp(`/merci/${FIXTURE_CODE}$`))
     // « Aucune animation ne retarde une action » : dès que la page est là, le bouton principal
     // l'est aussi, sans attendre la fin d'une séquence d'arrivée.
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    // Le titre de la confirmation, pas celui du récapitulatif encore affiché pendant le chargement.
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Ta set-list est sur scène.' }),
+    ).toBeVisible()
     await expect(page.getByRole('link', { name: 'Partager sur WhatsApp' })).toBeVisible({
       timeout: 100,
     })

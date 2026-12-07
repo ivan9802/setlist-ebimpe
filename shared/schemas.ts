@@ -3,7 +3,7 @@
 // Les limites sont les plafonds absolus (20 et 5) ; la base vérifie les limites réglées par
 // l'admin, les éléments actifs, la campagne ouverte et la version de notice (RG-VAL-01).
 import * as z from 'zod/mini'
-import type { SubmitRequest } from './api-types.ts'
+import type { SubmitRequest, VoteRequest } from './api-types.ts'
 import { MAX_GUESTS, MAX_TRACKS, MIN_TRACKS } from './constants.ts'
 import { nicknameIssue } from './nickname.ts'
 
@@ -57,3 +57,14 @@ export type Submission = z.infer<typeof SubmissionSchema>
 // Le schéma et le contrat normatif (api-types) ne peuvent pas diverger sans erreur de compilation.
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
 export const SCHEMA_MATCHES_CONTRACT: Same<Submission, SubmitRequest> = true
+
+/** Corps de `POST /api/challenges/:id/responses` (ADR-014). La base vérifie l'option et le défi. */
+export const VoteSchema = z.strictObject({
+  // Plafond de `integer` : un identifiant plus grand ne peut pas exister.
+  optionId: id.check(z.lte(2_147_483_647)),
+  idempotencyKey: z.uuidv4(),
+  turnstileToken: z.string().check(z.minLength(1), z.maxLength(2048)),
+  website: z.string().check(z.maxLength(0)),
+})
+
+export const VOTE_SCHEMA_MATCHES_CONTRACT: Same<z.infer<typeof VoteSchema>, VoteRequest> = true

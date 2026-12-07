@@ -2,7 +2,7 @@
 // Source : supabase/migrations/20261129000100_admin_lot4.sql. La cohérence est vérifiée par
 // tests/unit/sql-contracts.test.ts.
 
-import type { ChallengeFocus, ShareChannel } from './api-types.ts'
+import type { ChallengeFocus, ChallengeKind, ShareChannel } from './api-types.ts'
 
 /** En-têtes du CSV d'import, dans l'ordre du modèle `docs/modele-import-catalogue.csv`. */
 export const IMPORT_COLUMNS = [
@@ -114,6 +114,29 @@ export type AdminChallenge = {
   createdAt: string
   /** Participations valides et exclues rattachées au défi (lecture directe, pas l'instantané). */
   participations: { valid: number; excluded: number }
+  /** ADR-015. Absent avant la migration des votes : 'setlist'. */
+  kind?: ChallengeKind
+  /** ADR-013. Absent avant la migration des votes : la valeur de `kind`. */
+  seriesKey?: string
+  /** ADR-014 : options d'un vote, dans l'ordre ; vide pour un défi `setlist`. */
+  options?: AdminChallengeOption[]
+}
+
+/** Une option d'un vote vue par l'admin. Exactement une cible : `guestId` ou `trackId`. */
+export type AdminChallengeOption = {
+  id: number
+  position: number
+  guestId: number | null
+  trackId: number | null
+  label: string
+}
+
+/** Une participation à un vote, pour la modération (`admin_list_responses`). Aucune donnée personnelle. */
+export type AdminChallengeResponse = {
+  id: number
+  optionId: number
+  status: 'valid' | 'excluded'
+  createdAt: string
 }
 
 /** Corps de `admin_save_challenge(p_id, p_title, p_description, p_starts_at, p_ends_at, p_focus)`. */
@@ -122,8 +145,12 @@ export type ChallengeInput = {
   id: number | null
   title: string
   description: string
-  /** Facultatif : 'tracks' par défaut (sprint G3). */
+  /** Facultatif : 'tracks' par défaut (sprint G3). Ne vaut que pour `setlist`. */
   focus?: ChallengeFocus
+  /** Facultatif : 'setlist' par défaut. Figé à la publication (ADR-015). */
+  kind?: ChallengeKind
+  /** Facultatif : la valeur de `kind` par défaut ; `setlist` impose 'setlist' (ADR-013). */
+  seriesKey?: string
   startsAt: string | null
   endsAt: string | null
 }
@@ -139,5 +166,7 @@ export const CHALLENGE_SQL_ERRORS = {
   HUTE_CHALLENGE_OVERLAP: 'overlap',
   HUTE_CHALLENGE_LOCKED: 'locked',
   HUTE_CHALLENGE_HAS_ENTRIES: 'has_entries',
+  /** ADR-015 : options absentes, en trop, d'une mauvaise cible ou inactives. */
+  HUTE_CHALLENGE_OPTIONS_INVALID: 'options',
 } as const
 export type ChallengeFailure = (typeof CHALLENGE_SQL_ERRORS)[keyof typeof CHALLENGE_SQL_ERRORS]
