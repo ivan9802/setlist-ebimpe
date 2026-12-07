@@ -4,6 +4,11 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Retiré (interface, décision du porteur du 07/12/2026)
+
+- **Duo rêvé** (ADR-012) : le bloc « Tes duos rêvés » du récapitulatif et tout affichage des duos (feuille, carte, story, page publique, « Les duos les plus demandés ») disparaissent. Le Worker, `submit_playlist_v3`, `duo_stats` et `get_stats.duos` restent en place : un client qui n'envoie pas de duo obtient le comportement de la v2. Un brouillon local qui contient des duos se charge toujours, sans eux.
+- **« Aller à »** : la liste déroulante des albums de l'étape Titres est retirée, avec la place qui lui était réservée pendant le chargement.
+
 ### Sécurité (audit du 02/12, durcissement)
 
 - **Partages** : `increment_share` n'est plus exécutable par `anon` ni `authenticated` (migration `20261202000100`). Le navigateur compte un partage par `POST /api/share` ; le Worker vérifie le type, l'origine et le canal, limite à 120 appels par minute et par adresse IP, puis appelle la fonction avec la clé secrète. Un script ne peut plus gonfler les compteurs sans limite.
@@ -15,7 +20,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 - **Recherche** dans le titre, le featuring et le nom de l'album (« epsilon » trouve « Lagune feat. Artiste Test Epsilon », « ep imaginaire » tout l'EP), toujours sans accents ni casse.
 - **« Les plus choisis »** : pastille de filtre qui liste les titres du classement public (`get_stats`), dans l'ordre, chacun avec la pochette de son projet ; affichée dès que le classement l'est (10 set-lists), retenue dans l'adresse (`?populaires=1`), ignorée sans classement.
-- **« Aller à »** : liste déroulante native des albums sur la liste complète (sans recherche ni filtre) ; elle amène l'album en haut de l'écran et y place le focus, sans animation si le fan les a réduites.
+- **« Aller à »** : liste déroulante native des albums sur la liste complète (sans recherche ni filtre) ; elle amène l'album en haut de l'écran et y place le focus, sans animation si le fan les a réduites. Retirée le 07/12/2026.
 
 ### Ajouté (partage : retrouver sa set-list, image et story)
 

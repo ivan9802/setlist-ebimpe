@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Statut | Accepté le 06/12/2026 par le porteur (sprint G5) |
+| Statut | Accepté le 06/12/2026 par le porteur (sprint G5). **Interface retirée le 07/12/2026** (DEF-10) ; base et Worker conservés |
 | Source | `TASKS.md`, sprint G5 ; ADR-004, ADR-005, ADR-011 |
 
 ## Contexte
