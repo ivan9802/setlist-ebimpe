@@ -206,8 +206,6 @@ export const t = {
     all: 'Tous',
     /** Classement public (get_stats), affiché dès 10 set-lists. */
     popular: 'Les plus choisis',
-    jumpLabel: 'Aller à',
-    jumpPlaceholder: 'Choisir un album',
     clearFilters: 'Effacer les filtres',
     types: { solo: 'Solo', collaboration: 'Collaboration', freestyle: 'Freestyle', autre: 'Autre' },
     add: 'Ajouter',

@@ -235,26 +235,6 @@ describe('aides au choix', () => {
     expect(screen.getByText('Corniche', { selector: 'p' })).toBeTruthy()
   })
 
-  it('« Aller à » propose les albums de la liste complète et s’efface au filtrage', async () => {
-    renderStep()
-    await screen.findByText('Éclaté', { selector: 'p' })
-    const jump = screen.getByRole('combobox', { name: /Aller à/ })
-    const options = within(jump)
-      .getAllByRole('option')
-      .map((o) => o.textContent)
-    expect(options).toEqual([
-      'Choisir un album',
-      'Album Fictif · 2026',
-      'EP Imaginaire · 2024',
-      'Single Test · 2025',
-      'Hors projet',
-    ])
-    fireEvent.change(jump, { target: { value: '2' } })
-    expect(document.activeElement?.id).toBe('groupe-2')
-    fireEvent.click(screen.getByRole('button', { name: 'Solo' }))
-    expect(screen.queryByRole('combobox', { name: /Aller à/ })).toBeNull()
-  })
-
   it('trouve un titre par son featuring', async () => {
     renderStep()
     await screen.findByText('Éclaté', { selector: 'p' })
