@@ -7,6 +7,7 @@ export const ERROR_CODES = [
   'nickname_blocked',
   'verification',
   'closed',
+  'challenge_closed',
   'inactive_items',
   'notice_outdated',
   'payload_too_large',
@@ -39,6 +40,7 @@ export const HTTP_STATUS: Record<Exclude<ErrorCode, 'network'>, number> = {
   nickname_blocked: 400,
   verification: 403,
   closed: 409,
+  challenge_closed: 409,
   inactive_items: 409,
   notice_outdated: 409,
   payload_too_large: 413,
@@ -52,6 +54,8 @@ export const HTTP_STATUS: Record<Exclude<ErrorCode, 'network'>, number> = {
 /** Codes levés par PostgreSQL (`RAISE EXCEPTION 'HUTE_…'`) et leur traduction. */
 export const SQL_ERROR_MAP: Readonly<Record<string, ErrorCode>> = {
   HUTE_CLOSED: 'closed',
+  // ADR-011 : défi demandé terminé, annulé, pas encore ouvert ou inconnu (submit_playlist_v2).
+  HUTE_CHALLENGE_CLOSED: 'challenge_closed',
   HUTE_NICKNAME_INVALID: 'validation',
   HUTE_NICKNAME_BLOCKED: 'nickname_blocked',
   HUTE_TRACKS_INVALID: 'validation',

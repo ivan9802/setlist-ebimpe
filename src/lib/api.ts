@@ -26,7 +26,8 @@ export type RequestOptions = { signal?: AbortSignal; timeoutMs?: number }
 
 /** Fonctions SQL accessibles avec la clé publishable (architecture §5.3). Le comptage des
  * partages passe par le Worker (POST /api/share). */
-export type PublicRpc = 'get_catalog' | 'get_stats' | 'get_public_playlist'
+export type PublicRpc =
+  'get_catalog' | 'get_stats' | 'get_challenges' | 'get_challenge_stats' | 'get_public_playlist'
 
 export const DEFAULT_TIMEOUT_MS = 10_000
 
@@ -119,7 +120,11 @@ export function rpc<T>(
 }
 
 /** Lectures servies par le Worker depuis sa mémoire (worker/routes/public-read.ts). */
-export const WORKER_READS = { get_catalog: '/api/catalog', get_stats: '/api/stats' } as const
+export const WORKER_READS = {
+  get_catalog: '/api/catalog',
+  get_stats: '/api/stats',
+  get_challenges: '/api/challenges',
+} as const
 export type WorkerRead = keyof typeof WORKER_READS
 
 /** Assez pour le délai du Worker vers la base (5 s) ; au-delà, le secours prend le relais. */
@@ -130,13 +135,35 @@ export const WORKER_READ_TIMEOUT_MS = 6_000
  * PostgREST en secours : quota du Worker épuisé (offre gratuite), Worker en panne, ou build sans
  * Worker (maquette), où /api/* renvoie la page de la SPA au lieu d'un objet JSON.
  */
-export async function readPublic<T>(
-  fn: WorkerRead,
-  { signal, timeoutMs = WORKER_READ_TIMEOUT_MS }: RequestOptions = {},
+export function readPublic<T>(fn: WorkerRead, options: RequestOptions = {}): Promise<Result<T>> {
+  return readThroughWorker<T>(WORKER_READS[fn], fn, {}, options)
+}
+
+/**
+ * Résultats d'un défi : GET /api/challenges/:id/stats, get_challenge_stats en secours. null : défi
+ * inconnu, brouillon ou annulé (le Worker répond 404, la base null).
+ */
+export function readChallengeStats<T>(
+  id: number,
+  options: RequestOptions = {},
+): Promise<Result<T>> {
+  return readThroughWorker<T>(
+    `/api/challenges/${id}/stats`,
+    'get_challenge_stats',
+    { p_id: id },
+    options,
+  )
+}
+
+async function readThroughWorker<T>(
+  path: string,
+  fn: PublicRpc,
+  args: Record<string, unknown>,
+  { signal, timeoutMs = WORKER_READ_TIMEOUT_MS }: RequestOptions,
 ): Promise<Result<T>> {
   const withSignal = signal ? { signal } : {}
   const viaWorker = await request<T>(
-    WORKER_READS[fn],
+    path,
     { method: 'GET', headers: { accept: 'application/json' } },
     { ...withSignal, timeoutMs },
   )
@@ -144,7 +171,7 @@ export async function readPublic<T>(
     return viaWorker
   }
   if (!viaWorker.ok && viaWorker.error.aborted) return viaWorker
-  return rpc<T>(fn, {}, withSignal)
+  return rpc<T>(fn, args, withSignal)
 }
 
 /** Appel du Worker de la même origine (`/api/*`), avec un identifiant de corrélation. */

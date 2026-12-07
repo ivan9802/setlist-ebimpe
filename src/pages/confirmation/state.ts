@@ -2,7 +2,13 @@
 // confirmé : la feuille s'affiche sans attendre le réseau. Il survit au rechargement (historique
 // du navigateur) ; sans lui (autre appareil, lien copié), la page se charge par le code (DA §7.5).
 
-export type SubmittedSetlist = { nickname: string; trackIds: number[]; guestIds: number[] }
+export type SubmittedSetlist = {
+  nickname: string
+  trackIds: number[]
+  guestIds: number[]
+  /** Défi auquel la set-list a été envoyée (ADR-011), pour la carte de partage. */
+  challengeTitle?: string | undefined
+}
 export type ConfirmationState = { submitted: SubmittedSetlist }
 
 const isIds = (value: unknown): value is number[] =>
@@ -13,8 +19,13 @@ export function readSubmitted(state: unknown): SubmittedSetlist | null {
   if (typeof state !== 'object' || state === null || !('submitted' in state)) return null
   const value: unknown = state.submitted
   if (typeof value !== 'object' || value === null) return null
-  const { nickname, trackIds, guestIds } = value as Record<string, unknown>
+  const { nickname, trackIds, guestIds, challengeTitle } = value as Record<string, unknown>
   if (typeof nickname !== 'string' || !isIds(trackIds) || !isIds(guestIds)) return null
   if (nickname === '' || trackIds.length === 0) return null
-  return { nickname, trackIds, guestIds }
+  return {
+    nickname,
+    trackIds,
+    guestIds,
+    ...(typeof challengeTitle === 'string' && challengeTitle !== '' ? { challengeTitle } : {}),
+  }
 }

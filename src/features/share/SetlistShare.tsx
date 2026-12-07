@@ -11,7 +11,13 @@ import { useShare } from './useShare.ts'
 /** L'image est préparée après l'animation d'arrivée (860 ms), pour ne pas la saccader. */
 export const PREPARE_DELAY_MS = 1200
 
-export type ShareableSetlist = { nickname: string; tracks: CardTrack[]; guests: string[] }
+export type ShareableSetlist = {
+  nickname: string
+  tracks: CardTrack[]
+  guests: string[]
+  /** Titre du défi auquel la set-list répond, porté par la carte et la story (ADR-010). */
+  challengeTitle?: string | null | undefined
+}
 
 export function SetlistShare({
   code,
@@ -44,6 +50,7 @@ export function SetlistShare({
     tracks: setlist.tracks,
     guests: setlist.guests,
     link: shortLink(code),
+    challengeTitle: setlist.challengeTitle ?? null,
   }
 
   return (

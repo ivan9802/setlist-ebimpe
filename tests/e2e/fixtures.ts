@@ -8,16 +8,20 @@ import type { SubmitRequest } from '../../shared/api-types.ts'
 import type { ApiErrorBody } from '../../shared/errors.ts'
 import { FakeSupabase } from '../fixtures/admin.ts'
 import { makeCatalog } from '../fixtures/catalog.ts'
+import { challengesNone } from '../fixtures/challenges-public.ts'
 import { FIXTURE_CODE, publicPlaylist, statsFull } from '../fixtures/stats.ts'
 import { FAKE_TURNSTILE_SCRIPT } from '../fixtures/turnstile.ts'
 
-type Rpc = 'get_catalog' | 'get_stats' | 'get_public_playlist'
+type Rpc =
+  'get_catalog' | 'get_stats' | 'get_challenges' | 'get_challenge_stats' | 'get_public_playlist'
 type Answers = Partial<Record<Rpc, unknown>>
 
 export async function mockApi(page: Page, overrides: Answers = {}): Promise<void> {
   const answers: Answers = {
     get_catalog: makeCatalog(),
     get_stats: statsFull(),
+    // Sans défi par défaut : les parcours existants restent ceux d'avant les défis.
+    get_challenges: challengesNone(),
     ...overrides,
   }
   await page.route('**/__mock__/rest/v1/rpc/*', async (route) => {
@@ -30,13 +34,22 @@ export async function mockApi(page: Page, overrides: Answers = {}): Promise<void
     if (answer instanceof Error) return route.fulfill({ status: 503, body: '' })
     return route.fulfill({ json: answer ?? null })
   })
+  // Résultats d'un défi par le Worker : même réponse pour tout identifiant, 404 si null.
+  await page.route(/\/api\/challenges\/\d+\/stats$/, async (route) => {
+    const answer = answers.get_challenge_stats
+    if (answer instanceof Error)
+      return route.fulfill({ status: 503, json: { error: { code: 'unavailable' } } })
+    if (answer === null || answer === undefined)
+      return route.fulfill({ status: 404, json: { error: { code: 'not_found' } } })
+    return route.fulfill({ json: answer })
+  })
   // Comptage des partages par le Worker.
   await page.route('**/api/share', (route) => route.fulfill({ status: 204 }))
   // Lectures servies par le Worker (/api/catalog, /api/stats) : mêmes réponses. Une panne y répond
   // 503, puis le secours PostgREST ci-dessus répond 503 aussi.
-  await page.route(/\/api\/(catalog|stats)$/, async (route) => {
+  await page.route(/\/api\/(catalog|stats|challenges)$/, async (route) => {
     const name = new URL(route.request().url()).pathname.split('/').pop()
-    const answer = answers[name === 'catalog' ? 'get_catalog' : 'get_stats']
+    const answer = answers[`get_${name}` as Rpc]
     if (answer instanceof Error)
       return route.fulfill({ status: 503, json: { error: { code: 'unavailable' } } })
     return route.fulfill({ json: answer ?? null })
@@ -115,7 +128,11 @@ export async function mockAdmin(page: Page, fake = new FakeSupabase()): Promise<
     const request = route.request()
     const url = new URL(request.url())
     const path = url.pathname.replace(/^\/__mock__/, '')
-    if (/^\/rest\/v1\/rpc\/(get_catalog|get_stats|get_public_playlist)$/.test(path))
+    if (
+      /^\/rest\/v1\/rpc\/(get_catalog|get_stats|get_challenges|get_challenge_stats|get_public_playlist)$/.test(
+        path,
+      )
+    )
       return route.fallback()
     const raw = request.postData()
     const reply = fake.handle({

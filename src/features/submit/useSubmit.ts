@@ -28,7 +28,16 @@ export function useSubmit({ getDraft, markKeyUsed, getToken, onSuccess, onError 
   const busy = useRef(false)
 
   const submit = useCallback(
-    async ({ noticeVersion, website }: { noticeVersion: string; website: string }) => {
+    async ({
+      noticeVersion,
+      website,
+      challengeId = null,
+    }: {
+      noticeVersion: string
+      website: string
+      /** Défi affiché au moment d'envoyer (ADR-011). */
+      challengeId?: number | null
+    }) => {
       if (busy.current) return
       busy.current = true
       setStatus('sending')
@@ -38,6 +47,7 @@ export function useSubmit({ getDraft, markKeyUsed, getToken, onSuccess, onError 
         draft,
         noticeVersion,
         website,
+        challengeId,
         now: Date.now,
         getToken,
         markKeyUsed,

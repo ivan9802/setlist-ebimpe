@@ -10,7 +10,10 @@ import type {
   PeriodFilter,
   StatusFilter,
 } from '../../features/admin/data.ts'
+import type { ChallengeStatus } from '../../../shared/admin-contracts.ts'
 import type { ShareChannel } from '../../../shared/api-types.ts'
+import type { ChallengeInputIssue } from '../../../shared/challenges.ts'
+import type { ChallengeError } from '../../features/admin/challenges.ts'
 
 const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
 
@@ -53,6 +56,7 @@ export const a = {
     setlists: 'Set-lists',
     moderation: 'Modération',
     campaign: 'Campagne',
+    challenges: 'Défis',
     journal: 'Journal',
     export: 'Export',
   },
@@ -459,6 +463,84 @@ export const a = {
     deleted: (name: string) => `« ${name} » supprimé.`,
   },
 
+  challenges: {
+    title: 'Défis',
+    intro:
+      'Un jour, un défi. Les Ultras répondent avec le compositeur ; chaque set-list est rattachée au défi en cours.',
+    create: 'Nouveau défi',
+    empty:
+      'Aucun défi pour l’instant. Crée le premier : il reste en brouillon tant que tu ne le publies pas.',
+    tableLabel: 'Défis, du plus récent au plus ancien',
+    columns: ['Défi', 'Période', 'État', 'Set-lists', 'Actions'],
+    status: {
+      draft: 'Brouillon',
+      scheduled: 'À venir',
+      active: 'En cours',
+      completed: 'Terminé',
+      cancelled: 'Annulé',
+    } satisfies Record<ChallengeStatus, string>,
+    noDates: 'Pas encore daté',
+    period: (start: string, end: string) => `du ${start} au ${end}`,
+    /** « 3 valides · 1 exclue » : les exclues ne comptent pas dans les résultats. */
+    entries: (valid: string, n: number, excluded: number) =>
+      excluded > 0
+        ? `${valid}\u00a0${n > 1 ? 'valides' : 'valide'} · ${excluded}\u00a0${excluded > 1 ? 'exclues' : 'exclue'}`
+        : valid,
+    actions: {
+      results: 'Résultats',
+      edit: 'Modifier',
+      publish: 'Publier',
+      close: 'Clôturer',
+      cancel: 'Annuler le défi',
+    },
+    form: {
+      createTitle: 'Nouveau défi',
+      editTitle: 'Modifier le défi',
+      title: 'Titre',
+      titleHelp: 'Affiché sur l’accueil et sur les images partagées. 80 caractères au plus.',
+      description: 'Consigne',
+      descriptionHelp: 'Ce que les Ultras doivent faire. 400 caractères au plus.',
+      startsAt: 'Début',
+      endsAt: 'Fin',
+      timeZone: 'Heure d’Abidjan (GMT).',
+      activeLocked:
+        'Défi en cours : seuls le titre et la consigne se corrigent. Pour l’arrêter, clôture-le.',
+      draftNote: 'Le défi reste en brouillon. Publie-le depuis la liste quand il est prêt.',
+      saving: 'Enregistrement…',
+      saved: 'Défi enregistré.',
+    },
+    issues: {
+      required: 'Champ obligatoire.',
+      too_short: 'Trop court : 3 caractères au moins.',
+      too_long: 'Trop long.',
+      invalid: 'Date illisible.',
+      before_start: 'La fin doit venir après le début.',
+    } satisfies Record<ChallengeInputIssue, string>,
+    confirm: {
+      publish: {
+        title: 'Publier ce défi ?',
+        text: 'Il s’affichera sur l’accueil à l’heure de début et se fermera seul à l’heure de fin.',
+        done: 'Défi publié.',
+      },
+      close: {
+        title: 'Clôturer ce défi maintenant ?',
+        text: 'Les nouvelles set-lists ne seront plus rattachées à ce défi. Celles déjà reçues restent comptées.',
+        done: 'Défi clôturé.',
+      },
+      cancel: {
+        title: 'Annuler ce défi ?',
+        text: 'Il disparaît du site et libère son créneau. Il reste visible ici et dans le journal.',
+        done: 'Défi annulé.',
+      },
+    },
+    failure: {
+      invalid: 'Une valeur est refusée. Vérifie le titre, la consigne et les dates.',
+      overlap: 'Ce créneau chevauche un défi déjà publié. Choisis d’autres dates.',
+      locked: 'Ce défi ne peut plus être modifié dans son état actuel. Recharge la liste.',
+      has_entries: 'Ce défi a déjà reçu des set-lists : il ne peut pas être annulé. Clôture-le.',
+    } satisfies Partial<Record<ChallengeError['failure'], string>>,
+  },
+
   journal: {
     title: 'Journal',
     action: 'Action',
@@ -470,6 +552,7 @@ export const a = {
       catalog: 'Catalogue',
       guests: 'Guests',
       campaign: 'Campagne',
+      challenges: 'Défis',
     } satisfies Record<JournalGroup, string>,
     periods: {
       '24h': 'Dernières 24 h',
@@ -500,6 +583,9 @@ export const a = {
       termInsert: 'Terme ajouté',
       termUpdate: 'Terme modifié',
       termDelete: 'Terme retiré',
+      challengeInsert: 'Défi créé',
+      challengeUpdate: 'Défi modifié',
+      challengeDelete: 'Défi supprimé',
       other: (action: string) => action,
     },
     targets: {
@@ -542,6 +628,10 @@ export const a = {
       notice_version: 'notice',
       max_tracks: 'titres max.',
       max_guests: 'guests max.',
+      state: 'état',
+      starts_at: 'début',
+      ends_at: 'fin',
+      cancelled_at: 'annulation',
     } as Record<string, string>,
   },
 

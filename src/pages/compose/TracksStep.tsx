@@ -264,6 +264,15 @@ export function TracksStep() {
           />
         )}
 
+        {/* Pendant le chargement, la place des filtres (8 + 48 px) et de « Aller à » (12 + 44 px)
+            est réservée : sans elle, la liste descend de 112 px à l'arrivée du catalogue (CA-NF-01). */}
+        {loading && (
+          <div aria-hidden="true">
+            <div className="mt-2 h-12" />
+            <div className="mt-3 h-11" />
+          </div>
+        )}
+
         {canJump && (
           <label className="mt-3 flex items-center gap-3 text-[0.875rem] font-semibold">
             <span className="shrink-0 text-muted">{t.tracks.jumpLabel}</span>

@@ -29,6 +29,7 @@ function deps(patch: Partial<SendDeps> = {}) {
     draft,
     noticeVersion: '1.0',
     website: '',
+    challengeId: null,
     now: () => 1_095_400,
     getToken: vi.fn(() => {
       calls.push('token')
@@ -53,7 +54,11 @@ describe('construction de la requête', () => {
   })
 
   it('envoie le pseudo nettoyé et une copie des identifiants dans l’ordre', () => {
-    const body = buildRequest(draft, { noticeVersion: '1.0', website: '', now: 1_095_400 }, 'jeton')
+    const body = buildRequest(
+      draft,
+      { noticeVersion: '1.0', website: '', now: 1_095_400, challengeId: null },
+      'jeton',
+    )
     expect(body).toEqual({
       nickname: 'Ultra Yop',
       trackIds: [3, 1, 2],
@@ -63,7 +68,17 @@ describe('construction de la requête', () => {
       composeDurationS: 95,
       turnstileToken: 'jeton',
       website: '',
+      challengeId: null,
     })
+  })
+
+  it('transmet le défi affiché (ADR-011)', () => {
+    const body = buildRequest(
+      draft,
+      { noticeVersion: '1.0', website: '', now: 1_095_400, challengeId: 7 },
+      'jeton',
+    )
+    expect(body.challengeId).toBe(7)
   })
 })
 

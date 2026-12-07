@@ -5,12 +5,20 @@ import type { Catalog, Stats } from '../../shared/api-types.ts'
 import { rememberSetlist } from '../../src/features/share/mySetlists.ts'
 import { resetResourceCache } from '../../src/lib/useResource.ts'
 import { catalogClosed, catalogWithoutGuests, makeCatalog } from '../fixtures/catalog.ts'
+import {
+  challengesActive,
+  challengesCompleted,
+  challengesNone,
+  challengesUpcoming,
+} from '../fixtures/challenges-public.ts'
 import { FIXTURE_CODE, statsBelowThreshold, statsFull } from '../fixtures/stats.ts'
 
 const rpc = vi.fn()
+const readChallenges = vi.fn()
 vi.mock('../../src/lib/api.ts', () => ({
   rpc: (...args: unknown[]) => rpc(...args),
-  readPublic: (fn: string, options: unknown) => rpc(fn, {}, options),
+  readPublic: (fn: string, options: unknown) =>
+    fn === 'get_challenges' ? readChallenges() : rpc(fn, {}, options),
 }))
 const { HomePage } = await import('../../src/pages/home/HomePage.tsx')
 
@@ -36,9 +44,14 @@ function renderHome() {
   )
 }
 
+beforeEach(() => {
+  readChallenges.mockResolvedValue({ ok: true, value: challengesNone() })
+})
+
 afterEach(() => {
   resetResourceCache()
   rpc.mockReset()
+  readChallenges.mockReset()
   vi.unstubAllGlobals()
   localStorage.clear()
 })
@@ -184,5 +197,61 @@ describe('accueil, set-list déjà déposée depuis cet appareil', () => {
     renderHome()
     await screen.findByText('EXEMPLE')
     expect(screen.queryByRole('link', { name: 'Revoir et partager' })).toBeNull()
+  })
+})
+
+describe('DÉFI DU JOUR (ADR-010, maquette 19)', () => {
+  const block = () => screen.findByRole('region', { name: 'Cinq titres, pas un de plus' })
+
+  it('aucun défi publié : pas de bloc', async () => {
+    serve()
+    renderHome()
+    await screen.findByText('4 812 set-lists déposées par les ULTRA', {
+      normalizer: (s) => s.replace(/\s/g, ' '),
+    })
+    expect(screen.queryByText('Défi du jour')).toBeNull()
+  })
+
+  it('défi en cours : titre, consigne, période, compteur et « RELEVER LE DÉFI »', async () => {
+    serve()
+    readChallenges.mockResolvedValue({ ok: true, value: challengesActive() })
+    renderHome()
+    const section = await block()
+    expect(within(section).getByText('En cours')).toBeTruthy()
+    expect(within(section).getByText('Ta set-list idéale en cinq titres seulement.')).toBeTruthy()
+    expect(within(section).getByText(/^Jusqu'au \d{2}\/\d{2}\/\d{4} à/)).toBeTruthy()
+    expect(within(section).getByText('137 set-lists déposées pour ce défi')).toBeTruthy()
+    expect(
+      within(section).getByRole('link', { name: 'RELEVER LE DÉFI' }).getAttribute('href'),
+    ).toBe('/composer/morceaux')
+  })
+
+  it('défi à venir : date d’ouverture, pas de bouton', async () => {
+    serve()
+    readChallenges.mockResolvedValue({ ok: true, value: challengesUpcoming() })
+    renderHome()
+    const section = await screen.findByRole('region', { name: 'Le titre qui ferme le concert' })
+    expect(within(section).getByText('À venir')).toBeTruthy()
+    expect(within(section).getByText(/^Ouvre le /)).toBeTruthy()
+    expect(within(section).queryByRole('link', { name: 'RELEVER LE DÉFI' })).toBeNull()
+  })
+
+  it('défi terminé : lien vers les résultats', async () => {
+    serve()
+    readChallenges.mockResolvedValue({ ok: true, value: challengesCompleted() })
+    renderHome()
+    const section = await screen.findByRole('region', { name: 'Le titre qui ouvre le concert' })
+    expect(within(section).getByText('Terminé')).toBeTruthy()
+    expect(within(section).getByRole('link', { name: 'Voir les résultats' })).toBeTruthy()
+  })
+
+  it('campagne close : le défi reste lisible, sans bouton de participation', async () => {
+    serve({ catalog: catalogClosed() })
+    readChallenges.mockResolvedValue({ ok: true, value: challengesActive() })
+    renderHome()
+    const section = await block()
+    await waitFor(() =>
+      expect(within(section).queryByRole('link', { name: 'RELEVER LE DÉFI' })).toBeNull(),
+    )
   })
 })

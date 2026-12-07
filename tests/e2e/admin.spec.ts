@@ -297,6 +297,75 @@ test.describe('campagne (maquette A7)', () => {
   })
 })
 
+test.describe('défis quotidiens (maquettes 21 et 22, ADR-010)', () => {
+  test('création, publication refusée sur un créneau pris, puis clôture du défi en cours', async ({
+    page,
+  }, info) => {
+    desktopOnly(info)
+    const fake = await mockAdmin(page)
+    await signIn(page)
+    await page.getByRole('link', { name: 'Défis' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Défis' })).toBeVisible()
+    const table = page.getByRole('table', { name: 'Défis, du plus récent au plus ancien' })
+    await expect(table.getByRole('row')).toHaveCount(3)
+    await expect(table.getByText('En cours')).toBeVisible()
+    // Résultats d'un défi publié : la page publique, dans un nouvel onglet.
+    const results = table.getByRole('link', { name: /^Résultats : / })
+    await expect(results).toHaveCount(2)
+    await expect(results.first()).toHaveAttribute('target', '_blank')
+    await expect(results.first()).toHaveAttribute('href', /^\/defis\/\d+$/)
+    await expectNoSeriousViolations(page)
+
+    // Création : contrôle de saisie, puis brouillon.
+    await page.getByRole('button', { name: 'Nouveau défi' }).click()
+    const panel = page.getByRole('dialog', { name: 'Nouveau défi' })
+    await panel.getByRole('button', { name: 'Enregistrer' }).click()
+    await expect(panel.getByText('Champ obligatoire.').first()).toBeVisible()
+    await panel.getByLabel('Titre *').fill('Le titre de la fin')
+    await panel.getByLabel('Consigne *').fill('Celui qui doit fermer le concert.')
+    await panel.getByLabel('Début').fill('2030-01-01T00:00')
+    await panel.getByLabel('Fin').fill('2030-01-02T00:00')
+    await panel.getByRole('button', { name: 'Enregistrer' }).click()
+    await expect(page.getByText('Défi enregistré.')).toBeVisible()
+    await expect(table.getByText('Brouillon')).toBeVisible()
+
+    // Publication.
+    await table.getByRole('button', { name: 'Publier : Le titre de la fin' }).click()
+    const publish = page.getByRole('dialog', { name: 'Publier ce défi ?' })
+    await expect(publish.getByRole('button', { name: 'Annuler' })).toBeFocused()
+    await publish.getByRole('button', { name: 'Publier' }).click()
+    await expect(page.getByText('Défi publié.')).toBeVisible()
+    await expect(table.getByText('À venir')).toBeVisible()
+
+    // Un second brouillon sur le même créneau ne peut pas être publié.
+    await page.getByRole('button', { name: 'Nouveau défi' }).click()
+    await panel.getByLabel('Titre *').fill('Le doublon')
+    await panel.getByLabel('Consigne *').fill('Même créneau.')
+    await panel.getByLabel('Début').fill('2030-01-01T12:00')
+    await panel.getByLabel('Fin').fill('2030-01-01T18:00')
+    await panel.getByRole('button', { name: 'Enregistrer' }).click()
+    await table.getByRole('button', { name: 'Publier : Le doublon' }).click()
+    await publish.getByRole('button', { name: 'Publier' }).click()
+    await expect(
+      publish.getByText('Ce créneau chevauche un défi déjà publié.', { exact: false }),
+    ).toBeVisible()
+    await publish.getByRole('button', { name: 'Annuler' }).click()
+
+    // Le défi en cours a des set-lists : pas d'annulation, mais une clôture.
+    const active = fake.challenges.rows.find((c) => c.id === 2)
+    await table.getByRole('button', { name: `Clôturer : ${active?.title ?? ''}` }).click()
+    await page
+      .getByRole('dialog', { name: 'Clôturer ce défi maintenant ?' })
+      .getByRole('button', { name: 'Clôturer' })
+      .click()
+    await expect(page.getByText('Défi clôturé.')).toBeVisible()
+    await expect(table.getByText('En cours')).toHaveCount(0)
+    expect(fake.actions.some((x) => x.target_table === 'challenges' && x.target_id === '2')).toBe(
+      true,
+    )
+  })
+})
+
 test.describe('catalogue et guests (maquettes A3 et A4)', () => {
   test('import CSV : aperçu, erreurs ligne par ligne, import bloqué puis réussi (A3b)', async ({
     page,
@@ -543,6 +612,7 @@ test.describe('administration sur téléphone (règle sous 1 024 px)', () => {
       '/admin/set-lists',
       '/admin/moderation',
       '/admin/campagne',
+      '/admin/defis',
       '/admin/journal',
       '/admin/export',
     ]) {

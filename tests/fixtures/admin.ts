@@ -6,6 +6,7 @@
 // - admin@exemple.ci : administrateur, TOTP déjà enrôlé ;
 // - nouveau@exemple.ci : administrateur, première connexion (enrôlement) ;
 // - fan@exemple.ci : compte sans droit d'administration.
+import { FakeChallenges } from './challenges.ts'
 import { FAKE_SHARES, fakeDashboard } from './admin-dashboard.ts'
 import { fakeImport } from './admin-import.ts'
 import { makeCatalog } from './catalog.ts'
@@ -115,6 +116,7 @@ export class FakeSupabase {
   /** Journal en ajout seul, le plus récent en dernier (admin_actions). */
   readonly actions: Row[] = []
   campaign: Row
+  readonly challenges: FakeChallenges
   private readonly sessions = new Map<string, { userId: string; aal: 'aal1' | 'aal2' }>()
   private readonly now: () => number
   private serial = 0
@@ -174,8 +176,13 @@ export class FakeSupabase {
         excluded_comment: i === 2 ? 'Rafale de dépôts.' : null,
         excluded_at: i === 2 ? new Date(t0 - 3600 * 1000).toISOString() : null,
         created_at: new Date(t0 - (spam ? 7 : i * 37) * 60 * 1000).toISOString(),
+        // Défis du faux Supabase (fixtures/challenges.ts) : n° 2 en cours depuis 2 h, n° 1 de -30 h à -6 h.
+        challenge_id: spam || i * 37 < 120 ? 2 : i * 37 >= 360 && i * 37 < 1800 ? 1 : null,
       }
     })
+    this.challenges = new FakeChallenges(now, this.playlists, (action, table, target, details) =>
+      this.log(action, table, target, details),
+    )
     const created = new Date(t0 - 2 * 24 * 3600 * 1000).toISOString()
     this.terms = [
       ['connard', 'substring', 'injure'],
@@ -424,6 +431,8 @@ export class FakeSupabase {
       if (fn === 'is_admin') return { status: 200, body: this.isAdmin(req) }
       if (!this.isAdmin(req)) return denied
       if (fn === 'admin_set_playlist_status') return this.setStatus(req.body as Row)
+      const challenge = this.challenges.handle(fn, (req.body ?? {}) as Row)
+      if (challenge) return challenge
       if (fn === 'admin_dashboard') {
         const stats = this.stats()
         return {

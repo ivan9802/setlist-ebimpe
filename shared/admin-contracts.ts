@@ -81,3 +81,60 @@ export type AdminDashboard = {
   topTracks: { id: number; title: string; selections: number; firstPositions: number }[]
   topGuests: { id: number; name: string; selections: number }[]
 }
+
+// ---------------------------------------------------------------------------------------------
+// Défis quotidiens (ADR-010). Source : migration des défis (sprint 1). Les dates sont des
+// chaînes ISO 8601 ; l'écran les saisit et les affiche en heure d'Abidjan.
+// ---------------------------------------------------------------------------------------------
+
+/** État stocké d'un défi. */
+export const CHALLENGE_STATES = ['draft', 'scheduled', 'cancelled'] as const
+export type ChallengeState = (typeof CHALLENGE_STATES)[number]
+
+/** État affiché à l'admin : l'état stocké, précisé par l'heure (`private.challenge_status`). */
+export const CHALLENGE_STATUSES = [
+  'draft',
+  'scheduled',
+  'active',
+  'completed',
+  'cancelled',
+] as const
+export type ChallengeStatus = (typeof CHALLENGE_STATUSES)[number]
+
+/** Un défi dans `admin_list_challenges()`, du plus récent au plus ancien. */
+export type AdminChallenge = {
+  id: number
+  title: string
+  description: string
+  state: ChallengeState
+  status: ChallengeStatus
+  startsAt: string | null
+  endsAt: string | null
+  createdAt: string
+  /** Participations valides et exclues rattachées au défi (lecture directe, pas l'instantané). */
+  participations: { valid: number; excluded: number }
+}
+
+/** Corps de `admin_save_challenge(p_id, p_title, p_description, p_starts_at, p_ends_at)`. */
+export type ChallengeInput = {
+  /** null pour une création. */
+  id: number | null
+  title: string
+  description: string
+  startsAt: string | null
+  endsAt: string | null
+}
+
+/**
+ * Codes SQL des procédures de défis et leur clé de message admin. Une modification n'est permise
+ * que sur un brouillon ou un défi programmé pas encore ouvert.
+ */
+export const CHALLENGE_SQL_ERRORS = {
+  HUTE_FORBIDDEN: 'forbidden',
+  HUTE_NOT_FOUND: 'not_found',
+  HUTE_CHALLENGE_INVALID: 'invalid',
+  HUTE_CHALLENGE_OVERLAP: 'overlap',
+  HUTE_CHALLENGE_LOCKED: 'locked',
+  HUTE_CHALLENGE_HAS_ENTRIES: 'has_entries',
+} as const
+export type ChallengeFailure = (typeof CHALLENGE_SQL_ERRORS)[keyof typeof CHALLENGE_SQL_ERRORS]

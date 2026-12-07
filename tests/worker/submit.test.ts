@@ -101,10 +101,10 @@ describe('POST /api/submit : succès', () => {
     )
   })
 
-  it('appelle submit_playlist avec la clé secrète et les bons arguments', async () => {
+  it('appelle submit_playlist_v2 avec la clé secrète et les bons arguments', async () => {
     await post(validBody())
     const [call] = dbCalls()
-    expect(call?.url).toBe(`${SUPABASE}/rest/v1/rpc/submit_playlist`)
+    expect(call?.url).toBe(`${SUPABASE}/rest/v1/rpc/submit_playlist_v2`)
     const headers = new Headers(call?.init.headers)
     expect(headers.get('apikey')).toBe('sb_secret_cle_de_test')
     expect(headers.get('authorization')).toBeNull()
@@ -115,7 +115,19 @@ describe('POST /api/submit : succès', () => {
       p_notice_version: '1.0',
       p_idempotency_key: '7f4c5f0e-3b8a-4c1d-9e2f-6a7b8c9d0e1f',
       p_compose_duration_s: 62,
+      p_challenge_id: null,
     })
+  })
+
+  it('transmet le défi affiché (ADR-011)', async () => {
+    await post({ ...validBody(), challengeId: 12 })
+    expect(JSON.parse(String(dbCalls()[0]?.init.body))).toMatchObject({ p_challenge_id: 12 })
+  })
+
+  it('refuse un identifiant de défi qui n’est pas un entier positif', async () => {
+    const res = await post({ ...validBody(), challengeId: 'demain' })
+    expect(res.status).toBe(400)
+    expect(dbCalls()).toHaveLength(0)
   })
 
   it('envoie aussi la clé en Bearer quand c’est l’ancienne clé JWT service_role', async () => {
@@ -282,6 +294,7 @@ describe('POST /api/submit : refus de la base (ADR-008)', () => {
 
   it.each([
     ['HUTE_CLOSED', 409, 'closed'],
+    ['HUTE_CHALLENGE_CLOSED', 409, 'challenge_closed'],
     ['HUTE_NOTICE_OUTDATED', 409, 'notice_outdated'],
     ['HUTE_NICKNAME_BLOCKED', 400, 'nickname_blocked'],
   ])('%s → %i %s', async (sqlCode, status, code) => {

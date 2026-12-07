@@ -1,6 +1,7 @@
 // GET /t/:code (architecture §5.7.1, §5.8 et §8.3, RG-PUB-01 à 04, CA-15) : la page de la SPA,
 // enrichie des balises d'aperçu (Open Graph) pour WhatsApp et les réseaux. L'aperçu ne reprend que
-// le pseudo de l'auteur et l'image de campagne. La set-list elle-même est lue ensuite par la SPA.
+// le pseudo de l'auteur, le titre du défi s'il y en a un (contrats-defis.md §3.4) et l'image de
+// campagne. La set-list elle-même est lue ensuite par la SPA.
 // Code invalide, inconnu, set-list exclue ou base injoignable : page générique, toujours 200
 // (la SPA affiche l'écran « introuvable »). Jamais indexée (RG-PUB-03).
 import { PUBLIC_CODE_PATTERN } from '../../shared/api-types.ts'
@@ -14,7 +15,7 @@ const SITE_NAME = 'HIMRA ULTRA TRACKLIST EXPERIENCE'
 const DESCRIPTION =
   "Compose la set-list que tu rêves d'entendre au Stade d'Ebimpé. Initiative indépendante de fans."
 
-type Preview = { nickname: string | null }
+type Preview = { nickname: string | null; challengeTitle?: string | null }
 
 const ESCAPES: Record<string, string> = {
   '&': '&amp;',
@@ -35,16 +36,28 @@ export function codeFromPath(pathname: string): string | null {
 /** Balises d'aperçu, insérées avant </head> ; le <title> existant est remplacé. */
 export function injectPreview(
   html: string,
-  { origin, code, nickname }: { origin: string; code: string | null; nickname: string | null },
+  {
+    origin,
+    code,
+    nickname,
+    challengeTitle = null,
+  }: {
+    origin: string
+    code: string | null
+    nickname: string | null
+    challengeTitle?: string | null
+  },
 ): string {
   const title = nickname ? `La set-list de ${nickname}` : SITE_NAME
+  const description =
+    nickname && challengeTitle ? `Défi : ${challengeTitle}. ${DESCRIPTION}` : DESCRIPTION
   const url = code ? `${origin}/t/${code}` : origin
   const tags = [
     ['og:type', 'website'],
     ['og:site_name', SITE_NAME],
     ['og:locale', 'fr_FR'],
     ['og:title', title],
-    ['og:description', DESCRIPTION],
+    ['og:description', description],
     ['og:url', url],
     ['og:image', `${origin}${OG_IMAGE_PATH}`],
     ['og:image:width', '1200'],
@@ -58,7 +71,7 @@ export function injectPreview(
     .concat([
       '<meta name="twitter:card" content="summary_large_image" />',
       `<meta name="twitter:title" content="${escapeHtml(title)}" />`,
-      `<meta name="twitter:description" content="${escapeHtml(DESCRIPTION)}" />`,
+      `<meta name="twitter:description" content="${escapeHtml(description)}" />`,
       `<meta name="twitter:image" content="${escapeHtml(`${origin}${OG_IMAGE_PATH}`)}" />`,
     ])
     .join('\n    ')
@@ -69,7 +82,7 @@ export function injectPreview(
   return titled.replace(/<\/head>/i, `    ${tags}\n  </head>`)
 }
 
-/** Pseudo d'une set-list valide (null sinon), mis en cache 60 s au point de présence (§5.8). */
+/** Pseudo et défi d'une set-list valide (null sinon), mis en cache 60 s au point de présence (§5.8). */
 async function previewFor(code: string, env: Env, ctx?: ExecutionContext): Promise<Preview> {
   const cache = typeof caches === 'undefined' ? null : caches.default
   const key = new Request(`https://og-cache.hute.internal/${code}`)
@@ -78,10 +91,15 @@ async function previewFor(code: string, env: Env, ctx?: ExecutionContext): Promi
 
   let preview: Preview
   try {
-    const playlist = await rpc<{ nickname?: unknown } | null>(env, 'get_public_playlist', {
-      p_code: code,
-    })
-    preview = { nickname: typeof playlist?.nickname === 'string' ? playlist.nickname : null }
+    const playlist = await rpc<{
+      nickname?: unknown
+      challenge?: { title?: unknown } | null
+    } | null>(env, 'get_public_playlist', { p_code: code })
+    const title = playlist?.challenge?.title
+    preview = {
+      nickname: typeof playlist?.nickname === 'string' ? playlist.nickname : null,
+      challengeTitle: typeof title === 'string' ? title : null,
+    }
   } catch {
     // Base injoignable : page générique, rien n'est mis en cache.
     return { nickname: null }
@@ -111,11 +129,14 @@ export async function playlistOg(
   if (!shell.ok || !(shell.headers.get('content-type') ?? '').includes('text/html')) return shell
 
   const code = codeFromPath(url.pathname)
-  const { nickname } = code ? await previewFor(code, env, ctx) : { nickname: null }
+  const { nickname, challengeTitle = null } = code
+    ? await previewFor(code, env, ctx)
+    : { nickname: null }
   const html = injectPreview(await shell.text(), {
     origin: url.origin,
     code: nickname ? code : null,
     nickname,
+    challengeTitle,
   })
 
   const headers = new Headers(shell.headers)

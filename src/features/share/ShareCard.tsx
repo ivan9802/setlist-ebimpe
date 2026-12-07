@@ -32,6 +32,8 @@ export type ShareCardProps = {
   link: string
   /** Sans fond ni halo : le cadre de la story les porte, sans raccord visible. */
   bare?: boolean
+  /** Défi auquel la set-list répond (ADR-010) : une ligne sous celle de la campagne. */
+  challengeTitle?: string | null | undefined
 }
 
 const MARGIN = 72
@@ -66,7 +68,15 @@ const halo = (top: number) =>
 /** Jusqu'à 10 titres : maquette 09. De 11 à 20 : maquette 18 (2 colonnes, sans halo). */
 const hasHalo = (tracks: CardTrack[]) => tracks.length <= ONE_COLUMN_MAX
 
-export function ShareCard({ ref, nickname, tracks, guests, link, bare = false }: ShareCardProps) {
+export function ShareCard({
+  ref,
+  nickname,
+  tracks,
+  guests,
+  link,
+  bare = false,
+  challengeTitle = null,
+}: ShareCardProps) {
   const twoColumns = !hasHalo(tracks)
   const titleLine = `${t.card.title} ${nickname}`
   return (
@@ -79,12 +89,26 @@ export function ShareCard({ ref, nickname, tracks, guests, link, bare = false }:
         ...(twoColumns || bare ? {} : { backgroundImage: halo(0) }),
       }}
     >
-      <p className="absolute top-[72px] left-[72px] text-[28px] leading-none font-semibold tracking-[0.08em] text-signal uppercase">
+      <p
+        className={cx(
+          'absolute left-[72px] text-[28px] leading-none font-semibold tracking-[0.08em] text-signal uppercase',
+          challengeTitle ? 'top-[36px]' : 'top-[72px]',
+        )}
+      >
         {t.card.eyebrow}
       </p>
+      {/* Avec un défi, la ligne de campagne remonte et le titre du défi prend sa place (maquette 23). */}
+      {challengeTitle && (
+        <p className="absolute top-[76px] left-[72px] w-[936px] truncate text-[30px] leading-none font-semibold uppercase">
+          {t.card.challenge(challengeTitle)}
+        </p>
+      )}
       {twoColumns ? (
         <p
-          className="absolute top-[112px] left-[72px] font-display leading-none font-black whitespace-nowrap uppercase"
+          className={cx(
+            'absolute left-[72px] font-display leading-none font-black whitespace-nowrap uppercase',
+            challengeTitle ? 'top-[122px]' : 'top-[112px]',
+          )}
           style={{ fontSize: titleLineFontSize(titleLine) }}
         >
           {titleLine}

@@ -44,6 +44,18 @@ const ResultsPage = lazy(() =>
   import('../pages/results/ResultsPage.tsx').then((m) => ({ default: m.ResultsPage })),
 )
 
+/** Résultats par défi et liste des défis : un chunk à part, chargé à la demande. */
+const ChallengeResultsPage = lazy(() =>
+  import('../pages/challenges/ChallengeResultsPage.tsx').then((m) => ({
+    default: m.ChallengeResultsPage,
+  })),
+)
+const ChallengesIndexPage = lazy(() =>
+  import('../pages/challenges/ChallengeResultsPage.tsx').then((m) => ({
+    default: m.ChallengesIndexPage,
+  })),
+)
+
 /** Pages légales : un seul chunk pour les trois. */
 const LegalPage = lazy(() =>
   import('../pages/legal/LegalPage.tsx').then((m) => ({ default: m.LegalPage })),
@@ -62,6 +74,8 @@ export function AppRoutes() {
         <Route path="merci/:code" element={<ConfirmationPage />} />
         <Route path="t/:code" element={<PublicPlaylistPage />} />
         <Route path="resultats" element={<ResultsPage />} />
+        <Route path="defis" element={<ChallengesIndexPage />} />
+        <Route path="defis/:id" element={<ChallengeResultsPage />} />
         <Route path="mentions-legales" element={<LegalPage page="notice" />} />
         <Route path="confidentialite" element={<LegalPage page="privacy" />} />
         <Route path="conditions" element={<LegalPage page="terms" />} />

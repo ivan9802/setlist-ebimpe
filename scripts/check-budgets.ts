@@ -58,6 +58,14 @@ const BUDGETS: Budget[] = [
     maxKb: 15,
     measure: 'gzip',
   },
+  // Résultats par défi et liste des défis (ADR-010), chargés à la demande.
+  {
+    label: 'défis (JS)',
+    dir: ASSETS,
+    match: /^ChallengeResultsPage-.*\.js$/,
+    maxKb: 15,
+    measure: 'gzip',
+  },
   // Administration (architecture §4.6) : supabase-js et les écrans admin, hors budget public.
   {
     label: 'administration (JS)',
