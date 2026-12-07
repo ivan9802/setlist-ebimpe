@@ -8,7 +8,6 @@ vi.mock('../../src/lib/api.ts', () => ({
   apiPost: (...args: unknown[]) => rpc(...(args as [])),
 }))
 
-const { guestLabels } = await import('../../src/components/playlist/SetlistSheet.tsx')
 const { CastingStoryCard, ShareCard, nicknameFontSize } =
   await import('../../src/features/share/ShareCard.tsx')
 const { copyText, countShare, publicUrl, shortLink, whatsappHref } =
@@ -121,44 +120,6 @@ describe('story « Mon casting » 1 080 × 1 920 (sprint G4)', () => {
     expect(screen.getByText(/Initiative indépendante de fans/)).toBeTruthy()
     // Aucun visuel : rien qui ne soit pas typographique (UC-14).
     expect(container.querySelector('img')).toBeNull()
-  })
-
-  it('duo rêvé : le titre sous le nom du guest, rien pour un guest sans duo (ADR-012)', () => {
-    render(
-      <CastingStoryCard
-        nickname="ULTRA_225"
-        guests={six.slice(0, 2)}
-        duos={['Tribune nord', null]}
-        link="x/t/K7QM2XH9PA"
-      />,
-    )
-    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'ARArtiste Alphasur Tribune nord',
-      'ARArtiste Bêta',
-    ])
-  })
-
-  it('carte : avec un duo, un guest par ligne et son titre (ADR-012)', () => {
-    render(
-      <ShareCard
-        nickname="ULTRA_225"
-        tracks={tracks(3)}
-        guests={['Artiste Test Alpha', 'Artiste Test Bêta']}
-        duos={[null, 'Titre 2']}
-        link="x/t/K7QM2XH9PA"
-      />,
-    )
-    const casting = screen.getAllByRole('list')[1] as HTMLElement
-    expect(
-      within(casting)
-        .getAllByRole('listitem')
-        .map((li) => li.textContent),
-    ).toEqual(['Artiste Test Alpha', 'Artiste Test Bêta sur Titre 2'])
-  })
-
-  it('libellés de la carte et de la feuille : « nom sur titre » (ADR-012)', () => {
-    expect(guestLabels(['Alpha', 'Bêta'], [null, 'Éclaté'])).toEqual(['Alpha', 'Bêta sur Éclaté'])
-    expect(guestLabels(['Alpha'], undefined)).toEqual(['Alpha'])
   })
 
   it('5 guests au plus ; sans défi, pas de ligne de défi', () => {

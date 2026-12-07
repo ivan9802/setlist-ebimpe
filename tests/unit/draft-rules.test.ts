@@ -2,13 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   addTrack,
   canContinue,
-  contentChanged,
   createDraft,
-  duoTrackOf,
   moveTrack,
   purgeInactive,
   removeTrack,
-  setDuo,
   toggleGuest,
   type Draft,
 } from '../../src/features/draft/rules.ts'
@@ -105,45 +102,5 @@ describe('éléments devenus inactifs (UC-08, alternative 1a)', () => {
   it('rend le même brouillon si rien n’a changé', () => {
     const d = withTracks(1)
     expect(purgeInactive(d, { trackIds: new Set([1]), guestIds: new Set() }).draft).toBe(d)
-  })
-})
-
-describe('duos rêvés (ADR-012)', () => {
-  const base = (): Draft => ({ ...empty(), trackIds: [10, 11, 12], guestIds: [1, 2] })
-
-  it('associe un titre de la set-list à un guest choisi, un seul par guest', () => {
-    let d = setDuo(base(), 1, 11)
-    expect(duoTrackOf(d, 1)).toBe(11)
-    d = setDuo(d, 1, 12)
-    expect(d.duos).toEqual([{ guestId: 1, trackId: 12 }])
-    d = setDuo(d, 2, 12)
-    expect(d.duos).toHaveLength(2)
-    expect(duoTrackOf(setDuo(d, 1, null), 1)).toBeNull()
-  })
-
-  it('ignore un guest non choisi ou un titre hors de la set-list', () => {
-    const d = base()
-    expect(setDuo(d, 9, 10)).toBe(d)
-    expect(setDuo(d, 1, 99)).toBe(d)
-    expect(setDuo(d, 1, null)).toBe(d)
-  })
-
-  it('retirer le guest ou le titre retire le duo', () => {
-    const d = setDuo(setDuo(base(), 1, 11), 2, 12)
-    expect(removeTrack(d, 11).duos).toEqual([{ guestId: 2, trackId: 12 }])
-    const r = toggleGuest(d, 2, LIMITS.maxGuests)
-    expect(r.ok && r.draft.duos).toEqual([{ guestId: 1, trackId: 11 }])
-  })
-
-  it('la purge du catalogue retire les duos devenus impossibles', () => {
-    const d = setDuo(setDuo(base(), 1, 11), 2, 12)
-    const { draft } = purgeInactive(d, { trackIds: new Set([10, 12]), guestIds: new Set([1, 2]) })
-    expect(draft.duos).toEqual([{ guestId: 2, trackId: 12 }])
-  })
-
-  it('changer un duo change le contenu (nouvelle clé après un envoi incertain)', () => {
-    const d = base()
-    expect(contentChanged(d, setDuo(d, 1, 10))).toBe(true)
-    expect(contentChanged(d, { ...d })).toBe(false)
   })
 })

@@ -96,35 +96,6 @@ function UpdatedLine({
   )
 }
 
-/** ADR-012 : défensif, une réponse d'avant le sprint G5 n'a pas `duos`. */
-function duoItems(stats: Stats): RankItem[] {
-  const duos = Array.isArray(stats.duos) ? stats.duos : []
-  return duos.map((duo) => {
-    const count = formatNumber(duo.selections)
-    return {
-      id: `${duo.guestId}-${duo.trackId}`,
-      label: t.duo.with(duo.guestName, duo.title),
-      value: t.results.duoLine(count),
-      valueSr: t.results.duoLineSr(count),
-      amount: duo.selections,
-    }
-  })
-}
-
-function Duos({ stats }: { stats: Stats }) {
-  const items = duoItems(stats)
-  if (items.length === 0) return null
-  return (
-    <section aria-labelledby="duos" className="mt-10">
-      <h2 id="duos" className={labelCaps}>
-        {t.results.duos}
-      </h2>
-      <RankList label={t.results.duos} items={items} className="mt-3" />
-      <p className="mt-4 text-[0.8125rem] text-muted">{t.results.duosNote}</p>
-    </section>
-  )
-}
-
 function Openers({ stats }: { stats: Stats }) {
   const openers = stats.topOpeners ?? []
   if (openers.length === 0) return null
@@ -297,7 +268,6 @@ export function ResultsPage() {
                   <RankList label={t.results.guestsList} items={guestItems(stats)} />
                   <p className="mt-4 text-[0.8125rem] text-muted">{t.results.guestsNote}</p>
                   <UpdatedLine stats={stats} error={error} fetching={fetching} reload={reload} />
-                  <Duos stats={stats} />
                 </>
               )}
             </div>

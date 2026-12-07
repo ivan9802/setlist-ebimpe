@@ -15,7 +15,6 @@ import { Skeleton } from '../../components/ui/Skeleton.tsx'
 import { useToast } from '../../components/ui/Toast.tsx'
 import { activeIdsOf, useCatalog } from '../../features/catalog/useCatalog.ts'
 import { useChallenges, useChallengeView } from '../../features/challenges/useChallenges.ts'
-import { duoTrackOf } from '../../features/draft/rules.ts'
 import { useDraft, useMarkDraftStarted } from '../../features/draft/useDraft.ts'
 import { rememberSetlist } from '../../features/share/mySetlists.ts'
 import type { DraftContent } from '../../features/submit/submit.ts'
@@ -103,7 +102,6 @@ export function RecapStep() {
           nickname: normalizeNickname(sent.nickname),
           trackIds: [...sent.trackIds],
           guestIds: [...sent.guestIds],
-          ...(sent.duos && sent.duos.length > 0 ? { duos: sent.duos.map((d) => ({ ...d })) } : {}),
           ...(sentChallenge.current ? { challengeTitle: sentChallenge.current.title } : {}),
         },
       }
@@ -152,19 +150,9 @@ export function RecapStep() {
     const track = byTrack.get(id)
     return track ? [{ title: track.title, featuredArtists: track.featuredArtists }] : []
   })
-  const chosenGuests = draft.guestIds.flatMap((id) => {
+  const guests = draft.guestIds.flatMap((id) => {
     const guest = byGuest.get(id)
-    return guest ? [guest] : []
-  })
-  const guests = chosenGuests.map((guest) => guest.name)
-  // ADR-012 : titre du duo de chaque guest affiché, dans l'ordre des guests.
-  const duoTitles = chosenGuests.map((guest) => {
-    const trackId = duoTrackOf(draft, guest.id)
-    return trackId === null ? null : (byTrack.get(trackId)?.title ?? null)
-  })
-  const duoTracks = draft.trackIds.flatMap((id) => {
-    const track = byTrack.get(id)
-    return track ? [track] : []
+    return guest ? [guest.name] : []
   })
 
   const localIssue = nicknameIssue(draft.nickname)
@@ -327,13 +315,7 @@ export function RecapStep() {
               </ButtonLink>
             </div>
           ) : (
-            <SetlistSheet
-              compact
-              label={t.recap.sheetLabel}
-              tracks={tracks}
-              guests={guests}
-              duos={duoTitles}
-            />
+            <SetlistSheet compact label={t.recap.sheetLabel} tracks={tracks} guests={guests} />
           )}
         </div>
 
@@ -348,37 +330,6 @@ export function RecapStep() {
               </Link>
             )}
           </div>
-        )}
-
-        {/* ADR-012 : facultatif, un titre de la set-list par guest choisi. */}
-        {catalog && !empty && chosenGuests.length > 0 && (
-          <fieldset className="mt-7">
-            <legend className="font-display text-[1.375rem] leading-none font-black uppercase">
-              {t.duo.title}
-            </legend>
-            <p className="mt-2 text-caption text-muted">{t.duo.help}</p>
-            <div className="mt-4 flex flex-col gap-4">
-              {chosenGuests.map((guest) => (
-                <label key={guest.id} className="flex flex-col gap-2 font-semibold">
-                  {t.duo.label(guest.name)}
-                  <select
-                    value={duoTrackOf(draft, guest.id) ?? ''}
-                    onChange={(event) =>
-                      store.setDuo(guest.id, event.target.value ? Number(event.target.value) : null)
-                    }
-                    className="min-h-[3.125rem] w-full rounded-control border border-concrete bg-concrete px-4 text-body font-normal text-paper focus:border-paper"
-                  >
-                    <option value="">{t.duo.none}</option>
-                    {duoTracks.map((track) => (
-                      <option key={track.id} value={track.id}>
-                        {track.title}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-            </div>
-          </fieldset>
         )}
       </div>
 

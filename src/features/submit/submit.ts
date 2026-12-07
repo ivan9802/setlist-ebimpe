@@ -4,7 +4,6 @@
 // le brouillon n'est jamais touché par un échec (RG-VAL-07).
 import {
   PUBLIC_CODE_PATTERN,
-  type Duo,
   type SubmitRequest,
   type SubmitResponse,
 } from '../../../shared/api-types.ts'
@@ -20,8 +19,6 @@ import type { ApiError, Result } from '../../lib/api.ts'
 export type DraftContent = {
   trackIds: readonly number[]
   guestIds: readonly number[]
-  /** ADR-012 ; absent ou vide : aucun duo, la requête est celle d'avant le sprint G5. */
-  duos?: readonly Duo[] | undefined
   nickname: string
   idempotencyKey: string
   startedAt: number
@@ -63,17 +60,7 @@ export function buildRequest(
     turnstileToken,
     website,
     challengeId,
-    // Seulement les duos d'un guest encore choisi, dans l'ordre des guests.
-    ...duosOf(draft),
   }
-}
-
-function duosOf(draft: DraftContent): { duos?: Duo[] } {
-  const duos = draft.guestIds.flatMap((guestId) => {
-    const duo = draft.duos?.find((d) => d.guestId === guestId)
-    return duo && draft.trackIds.includes(duo.trackId) ? [{ guestId, trackId: duo.trackId }] : []
-  })
-  return duos.length > 0 ? { duos } : {}
 }
 
 /** Ce que le navigateur sait refuser avant l'envoi, traduit dans le vocabulaire du serveur. */
