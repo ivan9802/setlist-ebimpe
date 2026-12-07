@@ -20,6 +20,7 @@ Trois types de défis coexistent. Seuls les types implémentés, testés et docu
 4. **Cartes** : quatre modèles, `guest-duel-personal`, `guest-duel-results`, `entrance-song-personal` et `entrance-song-results`, aux formats carte (1080 × 1350) et story (1080 × 1920). Pas de format carré (DEF-13). Ils réutilisent `renderPng` et `useShare` (partage natif, téléchargement en secours).
    - Carte personnelle : identité HUTE, nom du défi, choix, mention « c'est un vote », appel au partage. Aucun pseudo.
    - Carte collective : options, pourcentages, total des participations valides, `computedAt`. Elle n'existe pas sous le seuil.
+   - Sprint 4 : `get_challenge_stats` renvoie les options dans l'ordre de l'admin (`position`) ; l'écran et la carte les classent par participations, à égalité dans l'ordre de l'admin. La carte d'une chanson d'entrée montre les 6 premières options et résume la suite (« + N autres titres »). Les pourcentages sont arrondis au dixième par la base : leur somme peut valoir 99,9 ou 100,1.
    - Guests : monogrammes seulement (DEF-9, UC-14), formulation de souhait (RG-GST-05).
 
 ## Conséquences

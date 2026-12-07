@@ -492,6 +492,41 @@ export const t = {
     castingWish: 'Des souhaits de fans, pas une annonce de programmation.',
   },
 
+  /** Cartes d'un vote (ADR-015) : personnelle (mon choix) et collective (résultats). */
+  voteCard: {
+    myChoice: 'Mon choix',
+    myEntrance: "Ma chanson d'entrée",
+    versus: (other: string) => `contre ${other}`,
+    results: 'Résultats du vote',
+    participations: (count: string, n: number) =>
+      `${count} ${n > 1 ? 'participations' : 'participation'}`,
+    computedAt: (date: string, time: string) => `Mis à jour le ${date} à ${time}`,
+    others: (n: number) => `+ ${n} ${n > 1 ? 'autres titres' : 'autre titre'}`,
+    voteToo: 'Vote aussi :',
+    seeResults: 'Tous les résultats :',
+    /** RG-GST-05, sur l'image elle-même. */
+    duelWish: 'Un vote de fans : des souhaits, pas une annonce de programmation.',
+    entranceWish: 'Un vote de fans, pas une annonce de programmation.',
+    note: 'Chaque vote compte une participation, pas une personne.',
+    image: 'Carte',
+    story: 'Story',
+    imageLabel: 'Télécharger la carte de mon vote',
+    storyLabel: 'Télécharger la carte de mon vote au format story',
+    resultsImageLabel: 'Télécharger la carte des résultats',
+    resultsStoryLabel: 'Télécharger les résultats au format story',
+    linkLabel: 'Copier le lien du vote',
+    shareTitle: (title: string) => `Vote : ${title}`,
+    shareText: (choice: string, title: string, url: string) =>
+      `J'ai voté « ${choice} » pour ${title}. Vote aussi : ${url}`,
+    resultsText: (title: string, url: string) => `Résultats du vote ${title} : ${url}`,
+    fileName: (id: number) => `mon-vote-defi-${id}.png`,
+    storyFileName: (id: number) => `mon-vote-defi-${id}-story.png`,
+    resultsFileName: (id: number) => `resultats-defi-${id}.png`,
+    resultsStoryFileName: (id: number) => `resultats-defi-${id}-story.png`,
+    shareHeading: 'Partage ton vote',
+    resultsShareHeading: 'Partage les résultats',
+  },
+
   /** RG-PSE-02, 03 et 07 : clés renvoyées par shared/nickname.ts et par le Worker. */
   nickname: {
     required: 'Choisis un pseudo pour signer ta set-list.',

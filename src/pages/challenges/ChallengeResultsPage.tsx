@@ -29,6 +29,8 @@ import { cx } from '../../lib/cx.ts'
 import { formatDate, formatNumber, formatPercent, formatTime } from '../../lib/format.ts'
 import { messageFor, t } from '../../lib/messages.fr.ts'
 import { useResource, type Fetcher } from '../../lib/useResource.ts'
+import { rankResults } from '../../features/votes/VoteCard.tsx'
+import { VoteShare } from '../../features/votes/VoteShare.tsx'
 import { challengeIdOf } from './challengeId.ts'
 
 const r = t.challengeResults
@@ -89,7 +91,8 @@ function useSummary(id: number): ChallengeSummary | null {
 export function optionItems(stats: ChallengeStats): RankItem[] {
   const options: unknown = stats.options
   if (!Array.isArray(options)) return []
-  return (options as NonNullable<ChallengeStats['options']>).map((option) => {
+  // Classement par participations (la base renvoie l'ordre de l'admin).
+  return rankResults(options as NonNullable<ChallengeStats['options']>).map((option) => {
     const count = formatNumber(option.responses)
     const percent = formatPercent(option.percent)
     return {
@@ -395,6 +398,23 @@ function VoteResults({
                 {v.resultsTitle}
               </h2>
               <RankList label={v.resultsTitle} items={items} className="mt-4" />
+              {(kind === 'guest_duel' || kind === 'entrance_song') && stats.options && (
+                <>
+                  <h3 className="mt-6 text-[0.8125rem] font-semibold tracking-[0.08em] text-muted uppercase">
+                    {t.voteCard.resultsShareHeading}
+                  </h3>
+                  <VoteShare
+                    className="mt-3"
+                    variant="results"
+                    challengeId={id}
+                    kind={kind}
+                    title={summary?.title ?? ''}
+                    results={stats.options}
+                    participations={stats.totals.participations}
+                    computedAt={stats.computedAt}
+                  />
+                </>
+              )}
             </section>
           )}
           {stats && (

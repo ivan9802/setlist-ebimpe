@@ -37,7 +37,11 @@ Branche : `feat/defis-votes`, empilée sur `feat/retrait-duo-aller-a` (DEF-11).
 
 ## Sprint 4 : statistiques, cartes PNG et partage
 
-- [ ] FRONT : résultats au seuil, quatre modèles de carte (1350 et 1920) ; E2E 4, 5
+- [x] BACK : vérification des agrégations, du seuil et des instantanés : pgTAP `200_votes_stats.test.sql` (16), sans nouvelle migration
+- [x] FRONT : résultats classés par participations (la base renvoie l'ordre de l'admin), masqués sous le seuil, relus toutes les 30 s
+- [x] FRONT : quatre modèles de carte (`VoteCard` : duel ou chanson d'entrée, personnelle ou collective) en 1 080 × 1 350 et 1 080 × 1 920 ; partage par le moteur commun `useImageShare` (partage natif du PNG sur mobile, téléchargement, WhatsApp, lien)
+- [x] Tests : `vote-card.test.tsx`, `vote-page.test.tsx` ; E2E 4 (vrais PNG, partage natif simulé) et 5 (seuil)
+- [ ] OPS : partage natif à vérifier sur de vrais téléphones (Android Chrome, iPhone Safari, navigateurs intégrés WhatsApp et Instagram) en recette, sprint 5
 
 ## Sprint 5 : intégration, performance et préproduction
 

@@ -4,6 +4,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (défis de vote, sprint 4 : cartes et partage)
+
+- **Cartes d'un vote** : carte personnelle après un vote (mon choix, l'adversaire pour un duel) et carte collective des résultats, au-dessus de 10 participations seulement. Chacune en carte 1 080 × 1 350 et story 1 080 × 1 920, typographiques (monogrammes, aucun pseudo, aucun portrait), avec la mention « souhaits de fans ».
+- **Partage** : même barre que pour une set-list (WhatsApp, « Partager l'image » sur les téléphones qui savent partager un fichier, carte, story, lien). Le moteur de partage d'image est commun (`useImageShare`).
+- **Résultats d'un vote** classés par nombre de participations.
+
 ### Ajouté (défis de vote, sprints 2 et 3 : interface publique et administration)
 
 - **Accueil** : bloc « Votes en cours » sous le défi du jour, une carte par vote ouvert (type, fin, participations). `/defis` liste aussi les votes.

@@ -24,6 +24,8 @@ type Props = {
   /** Sprint G4 : story « Mon casting », seulement si la set-list a au moins un guest. */
   onCastingStory?: (() => void) | undefined
   castingStoryBusy?: boolean
+  /** Libellés propres à l'objet partagé (carte de vote, ADR-015) ; sinon ceux de la set-list. */
+  labels?: Partial<Record<'image' | 'imageLabel' | 'story' | 'storyLabel' | 'linkLabel', string>>
   className?: string | undefined
 }
 
@@ -40,6 +42,7 @@ export function ShareBar({
   onLink,
   onCastingStory,
   castingStoryBusy = false,
+  labels = {},
   className,
 }: Props) {
   const linkShare = onShareImage ? undefined : onShare
@@ -76,22 +79,27 @@ export function ShareBar({
           onClick={onImage}
           loading={imageBusy}
           loadingLabel={t.share.imageBusy}
-          aria-label={t.share.imageLabel}
+          aria-label={labels.imageLabel ?? t.share.imageLabel}
           size="compact"
         >
-          {t.share.image}
+          {labels.image ?? t.share.image}
         </Button>
         <Button
           variant="secondary"
           onClick={onStory}
           loading={storyBusy}
           loadingLabel={t.share.imageBusy}
-          aria-label={t.share.storyLabel}
+          aria-label={labels.storyLabel ?? t.share.storyLabel}
           size="compact"
         >
-          {t.share.story}
+          {labels.story ?? t.share.story}
         </Button>
-        <Button variant="secondary" onClick={onLink} aria-label={t.share.linkLabel} size="compact">
+        <Button
+          variant="secondary"
+          onClick={onLink}
+          aria-label={labels.linkLabel ?? t.share.linkLabel}
+          size="compact"
+        >
           {t.share.link}
         </Button>
       </div>

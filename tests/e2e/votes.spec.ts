@@ -1,8 +1,10 @@
 // Défis de vote, sprint 2 (ADR-013 à ADR-016), scénarios E2E 1, 2, 3, 8, 9 et 10 du cadrage :
 // duel de guests, votes répétés, chanson d'entrée, plusieurs défis actifs, vote fermé, et le
 // compositeur de set-list inchangé. Accessibilité (axe, sérieux et critiques) et largeur de 320 px.
+import { readFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
-import type { Page } from '@playwright/test'
+import type { Download, Page } from '@playwright/test'
+import type { ChallengeStats } from '../../shared/api-types.ts'
 import {
   ACTIVE_CHALLENGE_TITLE,
   DUEL_TITLE,
@@ -172,4 +174,111 @@ test.describe('défis de vote', () => {
     // Rattaché au défi de set-list, jamais à un vote.
     expect(submit.bodies()[0]?.challengeId).toBe(2)
   })
+
+  test('4 : carte personnelle et story en vrais PNG, partage natif sur mobile', async ({
+    page,
+  }, info) => {
+    await withVotes(page)
+    await mockVote(page)
+    // Téléphone qui sait partager un fichier : on retient ce qui part dans la feuille de partage.
+    await page.addInitScript(() => {
+      const w = window as unknown as {
+        __shared?: { name: string; type: string; w: number; h: number; text?: string }
+      }
+      Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true })
+      Object.defineProperty(navigator, 'share', {
+        configurable: true,
+        value: async (data: ShareData) => {
+          const file = data.files?.[0]
+          if (!file) return
+          const view = new DataView(await file.arrayBuffer())
+          w.__shared = {
+            name: file.name,
+            type: file.type,
+            w: view.getUint32(16),
+            h: view.getUint32(20),
+            ...(data.text ? { text: data.text } : {}),
+          }
+        },
+      })
+    })
+    await page.goto('/defis/4/voter')
+    await page.getByRole('radio', { name: /Artiste Test Bêta/ }).check()
+    await page.getByRole('button', { name: 'Valider mon vote' }).click()
+    await expect(page.getByRole('heading', { name: 'Partage ton vote' })).toBeVisible()
+    expect(await seriousViolations(page)).toEqual([])
+
+    const card = await pngOf(page, 'Télécharger la carte de mon vote')
+    expect(card).toEqual({ name: 'mon-vote-defi-4.png', w: 1080, h: 1350 })
+    const story = await pngOf(page, 'Télécharger la carte de mon vote au format story')
+    expect(story).toEqual({ name: 'mon-vote-defi-4-story.png', w: 1080, h: 1920 })
+
+    await page.getByRole('button', { name: "Partager l'image" }).click()
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __shared?: unknown }).__shared))
+      .toMatchObject({ name: 'mon-vote-defi-4.png', type: 'image/png', w: 1080, h: 1350 })
+    const shared = await page.evaluate(
+      () => (window as unknown as { __shared: { text: string } }).__shared.text,
+    )
+    expect(shared).toContain('« Artiste Test Bêta »')
+    expect(shared).toContain('/defis/4/voter')
+    // Repli toujours là : WhatsApp et le lien.
+    await expect(page.getByRole('link', { name: 'Partager sur WhatsApp' })).toHaveAttribute(
+      'href',
+      /wa\.me\/\?text=.*defis%2F4%2Fvoter/,
+    )
+    if (info.project.name.startsWith('mobile')) expect(await overflow(page)).toBeLessThanOrEqual(0)
+  })
+
+  test('5 : les résultats et leur carte apparaissent au seuil de 10', async ({ page }) => {
+    const at = (n: number): ChallengeStats => ({
+      ...duelStatsFull(),
+      totals: { participations: n, trackSelections: 0 },
+      options:
+        n < 10
+          ? null
+          : [
+              { optionId: 41, label: 'Artiste Test Alpha', responses: 4, percent: 40 },
+              { optionId: 42, label: 'Artiste Test Bêta', responses: 6, percent: 60 },
+            ],
+    })
+    let current = at(9)
+    await mockApi(page, {
+      get_challenges: challengesWithVotes(),
+      get_challenge_options: options,
+      get_challenge_stats: () => current,
+    })
+    await page.goto('/defis/4')
+    await expect(page.getByText(/9 participations pour l'instant/)).toBeVisible()
+    await expect(page.getByRole('list', { name: 'Résultats du vote' })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Partage les résultats' })).toHaveCount(0)
+
+    current = at(10)
+    await page.getByRole('button', { name: 'Actualiser' }).click()
+    const list = page.getByRole('list', { name: 'Résultats du vote' })
+    // Classés par participations : Bêta (60 %) avant Alpha, même si l'admin l'a mis en second.
+    await expect(list.getByRole('listitem').first()).toContainText('Artiste Test Bêta')
+    await expect(list.getByRole('listitem').first()).toContainText('60')
+    await expect(page.getByRole('heading', { name: 'Partage les résultats' })).toBeVisible()
+    expect(await pngOf(page, 'Télécharger la carte des résultats')).toEqual({
+      name: 'resultats-defi-4.png',
+      w: 1080,
+      h: 1350,
+    })
+    expect(await pngOf(page, 'Télécharger les résultats au format story')).toEqual({
+      name: 'resultats-defi-4-story.png',
+      w: 1080,
+      h: 1920,
+    })
+  })
 })
+
+/** Télécharge une image par son bouton ; nom, signature PNG et taille lue dans l'en-tête IHDR. */
+async function pngOf(page: Page, button: string) {
+  const waiting = page.waitForEvent('download')
+  await page.getByRole('button', { name: button, exact: true }).click()
+  const download: Download = await waiting
+  const png = await readFile(await download.path())
+  expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
+  return { name: download.suggestedFilename(), w: png.readUInt32BE(16), h: png.readUInt32BE(20) }
+}

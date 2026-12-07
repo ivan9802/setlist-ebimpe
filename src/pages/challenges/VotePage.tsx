@@ -19,6 +19,7 @@ import {
   type Verifier,
 } from '../../features/submit/turnstile.ts'
 import { useVote } from '../../features/votes/useVote.ts'
+import { VoteShare } from '../../features/votes/VoteShare.tsx'
 import { readChallengeOptions, type ApiError } from '../../lib/api.ts'
 import { cx } from '../../lib/cx.ts'
 import { env } from '../../lib/env.ts'
@@ -183,6 +184,22 @@ function Vote({ id }: { id: number }) {
               {v.results}
             </ButtonLink>
           </div>
+          {data && (
+            <>
+              <h3 className="mt-6 text-[0.8125rem] font-semibold tracking-[0.08em] text-muted uppercase">
+                {t.voteCard.shareHeading}
+              </h3>
+              <VoteShare
+                className="mt-3"
+                variant="personal"
+                challengeId={id}
+                kind={data.kind}
+                title={summary?.title ?? ''}
+                choice={label(recorded)}
+                other={isDuel ? (options.find((o) => o.id !== recorded)?.label ?? null) : null}
+              />
+            </>
+          )}
         </section>
       ) : (
         <form onSubmit={onSubmit} noValidate className="mt-7">
