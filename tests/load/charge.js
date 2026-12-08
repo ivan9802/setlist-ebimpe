@@ -10,6 +10,10 @@
 //   le Worker, comme le front (copie en mémoire du Worker, worker/routes/public-read.ts), et une
 //   part de /t/:code. `lectures_base` compte celles que le Worker a dû relire en base.
 //
+// - Votes (sprint 5 des défis de vote, VOTE_RATE > 0) : submit_challenge_response sur l'API
+//   Supabase avec la clé secrète, sur le premier vote actif (duel ou chanson d'entrée). Avec
+//   READ_TARGET=votes, les lectures vont à /api/challenges et aux options et résultats de ce vote.
+//
 // Quota : chaque lecture compte dans les 100 000 requêtes/jour du Worker (offre gratuite, partagées
 // avec la production). 300 lectures/s pendant 1 min = 18 000 ; ne pas lancer 10 min à ce rythme.
 //
@@ -27,9 +31,18 @@ const SITE_URL = (__ENV.SITE_URL || '').replace(/\/$/, '')
 const DURATION = __ENV.DURATION || '10m'
 const SUBMIT_RATE = Number(__ENV.SUBMIT_RATE || 20)
 const READ_RATE = Number(__ENV.READ_RATE || 300)
-// Diagnostic : « mix » (trafic réel) ou une seule lecture pour isoler un goulot.
+const VOTE_RATE = Number(__ENV.VOTE_RATE || 0)
+// Diagnostic : « mix » (trafic réel), « votes » (pages de vote) ou une seule lecture.
 const READ_TARGET = __ENV.READ_TARGET || 'mix'
-const REQUESTS = ['submit_playlist', '/api/catalog', '/api/stats', '/t/:code']
+const VOTE_READS = ['/api/challenges', '/api/challenges/:id/options', '/api/challenges/:id/stats']
+const REQUESTS = [
+  'submit_playlist',
+  'submit_challenge_response',
+  '/api/catalog',
+  '/api/stats',
+  '/t/:code',
+  ...VOTE_READS,
+]
 
 const serverErrors = new Counter('erreurs_serveur')
 const refused = new Counter('soumissions_refusees')
@@ -44,6 +57,15 @@ export const options = {
         executor: 'constant-arrival-rate',
         exec: 'submit',
         rate: SUBMIT_RATE,
+        timeUnit: '1s',
+        duration: DURATION,
+        preAllocatedVUs: 40,
+        maxVUs: 200,
+      },
+      votes: {
+        executor: 'constant-arrival-rate',
+        exec: 'vote',
+        rate: VOTE_RATE,
         timeUnit: '1s',
         duration: DURATION,
         preAllocatedVUs: 40,
@@ -70,6 +92,10 @@ export const options = {
     // Repères de latence, révisables après le premier test.
     'http_req_duration{scenario:soumissions}': ['p(95)<1500'],
     'http_req_duration{scenario:lectures}': ['p(95)<800'],
+    // Défis de vote (cahier, sprint 5) : vote p95 < 1 s, lectures des pages de vote p95 < 500 ms.
+    'http_req_failed{scenario:votes}': ['rate==0'],
+    'http_req_duration{scenario:votes}': ['p(95)<1000'],
+    'http_req_duration{lecture:vote}': ['p(95)<500'],
     // Les cadences demandées ont été tenues (aucune itération abandonnée faute de VU).
     dropped_iterations: ['count==0'],
     // Mesure par type de requête (seuils toujours tenus, présents pour figurer dans le résumé) :
@@ -104,7 +130,25 @@ export function setup() {
   const trackIds = catalog.tracks.map((t) => t.id)
   const guestIds = catalog.guests.map((g) => g.id)
   if (trackIds.length === 0) fail('Catalogue vide : aucun titre actif.')
+  // Premier vote actif : obligatoire si l'on vote ou si l'on lit les pages de vote.
+  let vote = null
+  if (VOTE_RATE > 0 || READ_TARGET === 'votes') {
+    const list = http.post(`${SUPABASE_URL}/rest/v1/rpc/get_challenges`, '{}', {
+      headers: publicHeaders,
+    })
+    const active = (list.json('active') || []).find((c) => c.kind !== 'setlist')
+    if (!active) fail('Aucun vote en cours : publie un duel ou une chanson d’entrée de test.')
+    const opts = http.post(
+      `${SUPABASE_URL}/rest/v1/rpc/get_challenge_options`,
+      JSON.stringify({ p_id: active.id }),
+      { headers: publicHeaders },
+    )
+    const optionIds = (opts.json('options') || []).map((o) => o.id)
+    if (optionIds.length < 2) fail(`Le vote ${active.id} n’a pas d’options publiées.`)
+    vote = { id: active.id, optionIds }
+  }
   return {
+    vote,
     trackIds,
     guestIds,
     maxTracks: Math.min(catalog.campaign.maxTracks, trackIds.length),
@@ -159,7 +203,36 @@ export function submit(data) {
   check(res, { 'soumission acceptée (200, code)': (r) => r.status === 200 && !!r.json('code') })
 }
 
-export function read() {
+export function vote(data) {
+  const body = {
+    p_challenge_id: data.vote.id,
+    p_option_id: data.vote.optionIds[Math.floor(Math.random() * data.vote.optionIds.length)],
+    p_idempotency_key: uuid(),
+  }
+  const res = http.post(
+    `${SUPABASE_URL}/rest/v1/rpc/submit_challenge_response`,
+    JSON.stringify(body),
+    { headers: { ...json, apikey: SECRET_KEY }, tags: { requete: 'submit_challenge_response' } },
+  )
+  if (res.status >= 500 || res.status === 0)
+    serverErrors.add(1, { requete: 'submit_challenge_response' })
+  else if (res.status !== 200) refused.add(1, { statut: String(res.status) })
+  check(res, { 'vote accepté (200)': (r) => r.status === 200 && r.json('created') === true })
+}
+
+function readVote(data) {
+  const requete = VOTE_READS[Math.floor(Math.random() * VOTE_READS.length)]
+  const path = requete.replace(':id', String(data.vote.id))
+  const res = http.get(`${SITE_URL}${path}`, {
+    tags: { requete, lecture: 'vote', name: `${SITE_URL}${requete}` },
+  })
+  if (res.headers['X-Cache'] === 'miss') dbReads.add(1, { requete })
+  if (res.status >= 500 || res.status === 0) serverErrors.add(1, { requete })
+  check(res, { 'lecture réussie (200)': (r) => r.status === 200 })
+}
+
+export function read(data) {
+  if (READ_TARGET === 'votes') return readVote(data)
   const roll =
     READ_TARGET === '/api/catalog'
       ? 0

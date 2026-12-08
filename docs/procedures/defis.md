@@ -117,6 +117,26 @@ Même ordre : la base, puis le frontend (le Worker ne change pas). La migration 
 
 Retour arrière : redéployer le frontend précédent, qui ignore `focus` et `guests`. La base peut rester. S'il faut la ramener : recréer `admin_save_challenge` à cinq arguments depuis `20261206000200_challenges_admin.sql`, supprimer celle à six, puis `alter table public.challenges drop column focus;` et `select public.admin_refresh_stats_full();`.
 
+## Déployer les défis de vote (sprints 1 à 4 des votes)
+
+Même ordre : la base, puis le Worker (qui porte le frontend). Deux migrations, toutes deux additives :
+
+- `20261211000100_votes.sql` : extension `btree_gist` (schéma `extensions`), `challenges.kind` et `series_key`, tables `challenge_options`, `challenge_responses` et `challenge_option_stats`, `submit_challenge_response`, `get_challenge_options`, `get_challenges` étendue (`active`, `upcoming`, `kind`), `refresh_stats` et `refresh_stats_full` étendues, procédures admin ;
+- `20261212000100_votes_admin.sql` : `admin_list_responses`.
+
+1. Préproduction : fusion dans `develop`. Le workflow *Deploy* applique les migrations (`supabase db push`), puis déploie `hute-staging` et lance le smoke test. Vérifier ensuite `GET /api/challenges` (champs `active` et `upcoming`), la recette des votes ([recette-defis.md](recette-defis.md), lignes V1 à V12) et le test de charge ([test-de-charge.md](test-de-charge.md), section *Votes*).
+2. Mesurer un passage en préproduction, avec des votes en attente : `explain analyze select private.refresh_stats();`. Repère sur le banc local (PostgreSQL 17, machine chargée, 20 votes ouverts) : 3,5 ms sans rien à compter ; 0,8 s pour 1 800 votes en attente ; 2 à 3 s pour un lot plein de 5 000 (le plafond par passage) ; 1,4 s pour un recalcul complet de 118 800 votes. L'essentiel du temps va à la mise à jour de `counted` (entretien des index) : un passage reste très loin de la minute de pg_cron.
+3. Production : après revue, sauvegarde vérifiée et accord écrit du porteur.
+
+Retour arrière : redéployer le Worker précédent (`npx wrangler rollback --env staging`, ou le workflow *Deploy* sur le commit précédent). La base reste. Rejoué sur le banc local le 08/12/2026 : la suite pgTAP de `develop`, jouée sur le schéma des votes, passe entièrement, sauf deux inventaires de droits (`010`, `080`) qui découvrent les nouvelles fonctions et tables. C'est attendu, puisque le changement ne fait qu'ajouter. `current` et `next` ne désignent toujours que des défis `setlist`, et `submit_playlist` (v1 à v3) ne change pas.
+
+Ce que voit un Ultra après un retour arrière :
+
+- un vote en cours n'apparaît plus, et `POST /api/challenges/:id/responses` répond 404 ;
+- un vote **terminé** apparaît dans l'historique de `/defis`, comme un défi de set-lists sans classement (« résultats à partir de 10 set-lists »). Un vote qui a reçu des participations ne s'annule pas (`HUTE_CHALLENGE_HAS_ENTRIES`) : l'écart reste visible jusqu'au redéploiement.
+
+Ramener la base (contracter), seulement si le retour arrière doit durer et après sauvegarde : exporter `challenge_responses`, supprimer les défis de vote (`delete from public.challenges where kind <> 'setlist'`, après les tables qui en dépendent), puis rejouer depuis les migrations précédentes les définitions de `get_challenges`, `refresh_stats`, `refresh_stats_full`, `admin_save_challenge`, `admin_publish_challenge` et `admin_cancel_challenge`. Cette opération n'a pas été rejouée : elle se prépare en revue si on en a besoin.
+
 ## Vérifier
 
 Chaque action figure dans l'écran *Journal* (filtre « Défis ») :

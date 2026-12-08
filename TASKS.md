@@ -45,7 +45,12 @@ Branche : `feat/defis-votes`, empilée sur `feat/retrait-duo-aller-a` (DEF-11).
 
 ## Sprint 5 : intégration, performance et préproduction
 
-- [ ] OPS : migrations sur `hute-staging` avant le Worker, recette, k6, durée de `refresh_stats`, rollback rejoué
+- [x] OPS : k6 étendu aux votes (`submit_challenge_response`, lectures `/api/challenges`, options et résultats ; vote p95 < 1 s, lectures p95 < 500 ms), entrée `vote_rate` et cible `votes` du workflow ; vérifié contre un faux serveur local, pas encore en préproduction
+- [x] BACK : durée de `refresh_stats` mesurée sur le banc local (0,8 s pour 1 800 votes en attente, 2 à 3 s pour un lot de 5 000, 1,4 s pour un recalcul complet de 118 800) : `docs/procedures/defis.md`
+- [x] OPS : retour arrière rejoué sur le banc local (suite pgTAP de `develop` sur le schéma des votes : tout passe sauf les inventaires de droits 010 et 080, attendus) ; procédure et effets visibles dans `docs/procedures/defis.md`
+- [x] Fiche de recette des votes V1 à V12 (`docs/procedures/recette-defis.md`), dont le partage sur de vrais téléphones
+- [ ] OPS : PR `feat/retrait-duo-aller-a` puis `feat/defis-votes` vers `develop` ; la fusion applique les migrations sur `hute-staging` et déploie le Worker (workflow *Deploy*)
+- [ ] OPS : en préproduction : recette V1 à V12, k6 votes, `explain analyze select private.refresh_stats();`, test 090 en CI
 - [ ] OPS : production **après accord écrit du porteur** et sauvegarde vérifiée
 
 ---

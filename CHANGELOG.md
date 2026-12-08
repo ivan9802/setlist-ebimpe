@@ -4,6 +4,11 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (défis de vote, sprint 5 : préproduction préparée)
+
+- **Test de charge des votes** : `tests/load/charge.js` vote sur le premier vote en cours (`VOTE_RATE`) et lit les pages de vote (`READ_TARGET=votes`) ; seuils vote p95 < 1 s et lectures p95 < 500 ms. Le workflow gagne l'entrée `vote_rate` et la cible `votes`.
+- **Procédures** : déploiement, mesure de `refresh_stats` et retour arrière des votes (`docs/procedures/defis.md`), recette V1 à V12 (`recette-defis.md`), test de charge et nettoyage des votes (`test-de-charge.md`).
+
 ### Ajouté (défis de vote, sprint 4 : cartes et partage)
 
 - **Cartes d'un vote** : carte personnelle après un vote (mon choix, l'adversaire pour un duel) et carte collective des résultats, au-dessus de 10 participations seulement. Chacune en carte 1 080 × 1 350 et story 1 080 × 1 920, typographiques (monogrammes, aucun pseudo, aucun portrait), avec la mention « souhaits de fans ».
