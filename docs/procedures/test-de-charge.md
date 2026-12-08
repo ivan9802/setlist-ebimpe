@@ -63,6 +63,38 @@ Commencer bas (par exemple 50 lectures/s, `1m`) et monter par paliers : le débi
 |---|---|---|
 | 01/12/2026 (Ivan) | 1 min, 20 soumissions/s, 300 lectures/s, trafic réel | **Échec des seuils de latence.** 0 erreur serveur, 0 soumission refusée, 100 % de réponses correctes, mais **environ 52 requêtes/s traitées** sur 320 demandées (15 127 itérations abandonnées) et p95 d'environ 40 s (lectures 40,5 s, soumissions 42,0 s). La préproduction, sur l'offre gratuite de Supabase, sature bien en dessous de l'objectif. Mesure par type de requête ajoutée ensuite pour désigner le goulot. |
 
+## Votes (défis de vote, sprint 5)
+
+Objectifs du cahier : **vote p95 < 1 s**, **lectures des pages de vote p95 < 500 ms**, 0 erreur serveur.
+
+- **Votes** : `submit_challenge_response` sur l'API Supabase avec la clé secrète, comme le Worker, sur le premier vote en cours. Turnstile et `VOTE_LIMITER` (30 par minute et par IP) ne sont pas mesurés, pour la même raison que les soumissions.
+- **Lectures** (`read_target` = `votes`) : `/api/challenges`, `/api/challenges/<id>/options` et `/api/challenges/<id>/stats` sur le Worker, à parts égales.
+
+Prérequis en plus de ceux ci-dessus : **un vote de test publié et en cours** en préproduction (*Admin › Défis*, titre « Charge … », une série à part, par exemple `charge`). Le test s'arrête dès le départ s'il n'en trouve pas.
+
+Lancer :
+
+1. Essai : `duration` = `1m`, `submit_rate` = `0`, `vote_rate` = `20`, `read_rate` = `50`, `read_target` = `votes`.
+2. S'il passe : `10m`, mêmes cadences (environ 30 000 lectures au Worker, prérequis 4), puis un passage mixte avec `submit_rate` = `20` et `read_target` = `mix` pour voir les deux écritures ensemble.
+3. Pendant le test, dans la console SQL : `explain analyze select private.refresh_stats();` donne la durée d'un passage avec des votes en attente, à noter dans le tableau des résultats.
+
+Le script a été vérifié contre un faux serveur local (k6 1.4.2, 5 s, 10 votes et 20 lectures par seconde) : seuils évalués, 100 % des contrôles réussis. Il n'a pas encore tourné en préproduction.
+
+Nettoyage des votes de test, dans la console SQL (un défi qui a des participations ne s'annule pas : `HUTE_CHALLENGE_HAS_ENTRIES`) :
+
+```sql
+-- Vérifier : combien de votes de test (remplacer <id>)
+select count(*) from public.challenge_responses where challenge_id = <id>;
+
+-- Agir : les supprimer et recalculer les résultats
+begin;
+delete from public.challenge_responses where challenge_id = <id>;
+select private.refresh_stats_full();
+commit;
+```
+
+Puis annuler le vote « Charge … » depuis *Admin › Défis* : il n'a plus de participation.
+
 ## Nettoyer (obligatoire après chaque test)
 
 Dans l'éditeur SQL de **hute-staging** (`cbuqrkrrgmjwaclowjky`) :

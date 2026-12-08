@@ -5,6 +5,8 @@ import { AppError } from './errors.ts'
 
 export const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
 export const TURNSTILE_ACTION = 'submit'
+/** ADR-016 : un jeton obtenu pour un vote ne sert pas à déposer une set-list, et inversement. */
+export const TURNSTILE_VOTE_ACTION = 'vote'
 export const TURNSTILE_TIMEOUT_MS = 3000
 
 type SiteverifyResponse = {
@@ -19,9 +21,16 @@ export type TurnstileCheck = {
   secret: string
   /** Noms d'hôte admis pour le jeton (celui du Worker et ceux de ALLOWED_ORIGINS). */
   hostnames: ReadonlySet<string>
+  /** Action attendue du widget ; `submit` par défaut (dépôt d'une set-list). */
+  action?: string
 }
 
-export async function verifyTurnstile({ token, secret, hostnames }: TurnstileCheck): Promise<void> {
+export async function verifyTurnstile({
+  token,
+  secret,
+  hostnames,
+  action = TURNSTILE_ACTION,
+}: TurnstileCheck): Promise<void> {
   const form = new FormData()
   form.set('secret', secret)
   form.set('response', token)
@@ -41,6 +50,6 @@ export async function verifyTurnstile({ token, secret, hostnames }: TurnstileChe
   }
 
   if (result.success !== true) throw new AppError('verification')
-  if (result.action !== TURNSTILE_ACTION) throw new AppError('verification')
+  if (result.action !== action) throw new AppError('verification')
   if (!result.hostname || !hostnames.has(result.hostname)) throw new AppError('verification')
 }

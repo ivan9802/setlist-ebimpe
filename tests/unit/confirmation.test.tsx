@@ -193,19 +193,6 @@ describe('confirmation après un dépôt (maquette 06)', () => {
     expect(screen.queryByRole('button', { name: 'Télécharger la story de mon casting' })).toBeNull()
   })
 
-  it('duo rêvé : la feuille écrit « guest sur titre » juste après le dépôt (ADR-012)', async () => {
-    renderAt({
-      ...fromSubmission,
-      state: {
-        submitted: { ...fromSubmission.state.submitted, duos: [{ guestId: 2, trackId: 2 }] },
-      },
-    })
-    await screen.findByText('La set-list de ULTRA_225')
-    expect(
-      screen.getAllByText('Artiste Test Alpha · Artiste Test Bêta sur Nuit de stade').length,
-    ).toBeGreaterThan(0)
-  })
-
   it('« Recommencer une set-list » ouvre un brouillon vide avec une nouvelle clé', async () => {
     draftStore.addTrack(1, 20)
     const key = draftStore.getSnapshot().idempotencyKey

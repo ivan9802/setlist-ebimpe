@@ -66,6 +66,14 @@ const BUDGETS: Budget[] = [
     maxKb: 15,
     measure: 'gzip',
   },
+  // Page de vote (ADR-014), chargée à la demande.
+  {
+    label: 'vote (JS)',
+    dir: ASSETS,
+    match: /^VotePage-.*\.js$/,
+    maxKb: 10,
+    measure: 'gzip',
+  },
   // Administration (architecture §4.6) : supabase-js et les écrans admin, hors budget public.
   {
     label: 'administration (JS)',

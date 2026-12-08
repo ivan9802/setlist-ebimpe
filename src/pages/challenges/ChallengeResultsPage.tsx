@@ -5,7 +5,8 @@
 import { useCallback } from 'react'
 import { Link, useParams } from 'react-router'
 import type { ChallengeStats, ChallengeSummary } from '../../../shared/api-types.ts'
-import { CHALLENGES_TTL_MS } from '../../../shared/constants.ts'
+import { challengeStatusAt } from '../../../shared/challenges.ts'
+import { CHALLENGES_TTL_MS, VOTE_STATS_POLL_INTERVAL_MS } from '../../../shared/constants.ts'
 import { IndependenceNote } from '../../components/layout/IndependenceNote.tsx'
 import { RankList, type RankItem } from '../../components/results/RankList.tsx'
 import { Banner } from '../../components/ui/Banner.tsx'
@@ -14,17 +15,23 @@ import { Skeleton } from '../../components/ui/Skeleton.tsx'
 import { StatTile } from '../../components/ui/StatTile.tsx'
 import { useCampaign } from '../../features/catalog/useCatalog.ts'
 import {
+  allChallenges,
   challengeEntryPath,
   isGuestsChallenge,
+  isVote,
+  type ChallengeView,
   useChallenges,
   useChallengeView,
 } from '../../features/challenges/useChallenges.ts'
 import { percentOf, usePolling } from '../../features/results/useStats.ts'
 import { readChallengeStats } from '../../lib/api.ts'
 import { cx } from '../../lib/cx.ts'
-import { formatDate, formatNumber, formatTime } from '../../lib/format.ts'
+import { formatDate, formatNumber, formatPercent, formatTime } from '../../lib/format.ts'
 import { messageFor, t } from '../../lib/messages.fr.ts'
 import { useResource, type Fetcher } from '../../lib/useResource.ts'
+import { rankResults } from '../../features/votes/VoteCard.tsx'
+import { VoteShare } from '../../features/votes/VoteShare.tsx'
+import { challengeIdOf } from './challengeId.ts'
 
 const r = t.challengeResults
 const PAGE = 'gutter-x min-h-[calc(100dvh-4rem)] pt-1 pb-10 lg:mx-auto lg:max-w-3xl lg:pt-6'
@@ -32,12 +39,7 @@ const labelCaps = 'text-[0.8125rem] font-semibold tracking-[0.08em] text-muted u
 const eyebrowClass =
   'text-[0.8125rem] leading-none font-semibold tracking-[0.08em] text-signal uppercase'
 
-/** Identifiant de défi lu dans l'adresse : entier de 1 à 32 767, sinon null. */
-export function challengeIdOf(param: string | undefined): number | null {
-  if (!param || !/^[1-9][0-9]{0,4}$/.test(param)) return null
-  const id = Number(param)
-  return id <= 32_767 ? id : null
-}
+export { challengeIdOf }
 
 function useChallengeStats(id: number) {
   const fetcher = useCallback<Fetcher<ChallengeStats | null>>(
@@ -82,9 +84,25 @@ function guestItems(stats: ChallengeStats): RankItem[] {
 /** Le défi décrit par get_challenges (titre, consigne, dates), cherché parmi les défis publics. */
 function useSummary(id: number): ChallengeSummary | null {
   const { data } = useChallenges()
-  if (!data) return null
-  const all = [data.current, data.next, ...(Array.isArray(data.history) ? data.history : [])]
-  return all.find((c): c is ChallengeSummary => c?.id === id) ?? null
+  return allChallenges(data).find((c) => c.id === id) ?? null
+}
+
+/** ADR-015 : répartition d'un vote, au format de RankList (part des participations valides). */
+export function optionItems(stats: ChallengeStats): RankItem[] {
+  const options: unknown = stats.options
+  if (!Array.isArray(options)) return []
+  // Classement par participations (la base renvoie l'ordre de l'admin).
+  return rankResults(options as NonNullable<ChallengeStats['options']>).map((option) => {
+    const count = formatNumber(option.responses)
+    const percent = formatPercent(option.percent)
+    return {
+      id: option.optionId,
+      label: option.label,
+      value: t.vote.line(percent, count),
+      valueSr: t.vote.lineSr(percent, count, option.responses),
+      amount: option.responses,
+    }
+  })
 }
 
 export function ChallengeResultsPage() {
@@ -108,13 +126,28 @@ function NotFound() {
 
 function ChallengeResults({ id }: { id: number }) {
   const { data: stats, error, fetching, reload, updatedAt } = useChallengeStats(id)
-  usePolling(reload, updatedAt)
   const summary = useSummary(id)
+  const vote = (stats?.kind ?? summary?.kind ?? 'setlist') !== 'setlist'
+  // DEF-14 : un vote se relit toutes les 30 s, onglet visible seulement.
+  usePolling(reload, updatedAt, vote ? VOTE_STATS_POLL_INTERVAL_MS : undefined)
   const { campaign } = useCampaign()
   const view = useChallengeView(
     summary ? { computedAt: '', current: summary, next: null, history: [] } : undefined,
   )
   if (stats === null) return <NotFound />
+
+  if (vote)
+    return (
+      <VoteResults
+        id={id}
+        summary={summary}
+        view={voteView(summary)}
+        stats={stats}
+        error={error}
+        fetching={fetching}
+        reload={reload}
+      />
+    )
 
   const active = view.kind === 'active' && campaign?.isOpen !== false
   const participations = stats?.totals.participations ?? null
@@ -277,6 +310,155 @@ function ChallengeResults({ id }: { id: number }) {
   )
 }
 
+/** Statut affiché d'un vote : challengeView ne montre que les défis de set-list (ADR-013). */
+function voteView(summary: ChallengeSummary | null): ChallengeView['kind'] {
+  if (!summary) return 'none'
+  const status = challengeStatusAt({ state: 'scheduled', ...summary }, new Date())
+  return status === 'scheduled' ? 'upcoming' : status === 'active' ? 'active' : 'completed'
+}
+
+/** Résultats d'un duel de guests ou d'une chanson d'entrée (ADR-015) : participations, puis la
+ * répartition par option à partir de 10 participations valides. */
+function VoteResults({
+  id,
+  summary,
+  view,
+  stats,
+  error,
+  fetching,
+  reload,
+}: {
+  id: number
+  summary: ChallengeSummary | null
+  view: ChallengeView['kind']
+  stats: ChallengeStats | undefined
+  error: ReturnType<typeof useChallengeStats>['error']
+  fetching: boolean
+  reload: () => void
+}) {
+  const v = t.vote
+  const kind = stats?.kind ?? summary?.kind
+  const participations = stats?.totals.participations ?? null
+  const items = stats ? optionItems(stats) : []
+  return (
+    <div className={PAGE}>
+      <p className={eyebrowClass}>
+        {kind === 'entrance_song' ? v.kind.entrance_song : v.kind.guest_duel}
+      </p>
+      <h1 className="mt-2 font-display text-[2.5rem] leading-[0.92] font-black uppercase lg:text-section-l">
+        {summary?.title ?? '…'}
+      </h1>
+      {summary && (
+        <>
+          <p className="mt-3 text-[0.9375rem]">{summary.description}</p>
+          <p className="mt-2 text-caption text-muted">
+            {formatDate(summary.startsAt)} {formatTime(summary.startsAt)} →{' '}
+            {formatDate(summary.endsAt)} {formatTime(summary.endsAt)}
+            {view !== 'none' && ` · ${t.challenge.status[view]}`}
+          </p>
+        </>
+      )}
+      {kind === 'guest_duel' && <p className="mt-1 text-caption text-muted">{v.guestsNote}</p>}
+
+      {!stats && error ? (
+        <Banner
+          blocking
+          className="mt-6"
+          title={r.loadError}
+          action={
+            <Button variant="secondary" onClick={reload} className="self-start">
+              {t.retry}
+            </Button>
+          }
+        >
+          {messageFor(error.code, 'load')}
+        </Banner>
+      ) : (
+        <>
+          <StatTile
+            value={participations}
+            label={v.count('', participations ?? 0).trim()}
+            className="mt-6 rounded-paper bg-stage px-3.5 pt-3 pb-3.5"
+          />
+          {!stats ? (
+            <div role="status" className="mt-7 flex flex-col gap-4">
+              <span className="sr-only">{t.loading}</span>
+              <Skeleton className="h-11" />
+              <Skeleton className="h-11" />
+            </div>
+          ) : items.length === 0 ? (
+            <p className="mt-7 text-[0.9375rem]">
+              {stats.totals.participations === 0
+                ? v.noEntries
+                : v.waiting(formatNumber(stats.totals.participations), stats.totals.participations)}
+            </p>
+          ) : (
+            <section aria-labelledby="options-vote" className="mt-7">
+              <h2 id="options-vote" className={labelCaps}>
+                {v.resultsTitle}
+              </h2>
+              <RankList label={v.resultsTitle} items={items} className="mt-4" />
+              {(kind === 'guest_duel' || kind === 'entrance_song') && stats.options && (
+                <>
+                  <h3 className="mt-6 text-[0.8125rem] font-semibold tracking-[0.08em] text-muted uppercase">
+                    {t.voteCard.resultsShareHeading}
+                  </h3>
+                  <VoteShare
+                    className="mt-3"
+                    variant="results"
+                    challengeId={id}
+                    kind={kind}
+                    title={summary?.title ?? ''}
+                    results={stats.options}
+                    participations={stats.totals.participations}
+                    computedAt={stats.computedAt}
+                  />
+                </>
+              )}
+            </section>
+          )}
+          {stats && (
+            <div className="mt-6 flex items-center justify-between gap-4" aria-live="polite">
+              <p
+                className={cx(
+                  'text-[0.8125rem]',
+                  error ? 'font-semibold text-warning' : 'text-muted',
+                )}
+              >
+                {error
+                  ? t.results.refreshFailed(formatTime(stats.computedAt))
+                  : t.results.updated(formatTime(stats.computedAt))}
+              </p>
+              <Button
+                variant="link"
+                onClick={reload}
+                loading={fetching}
+                loadingLabel={t.loading}
+                className="min-h-11 text-[0.875rem] underline"
+              >
+                {t.results.refresh}
+              </Button>
+            </div>
+          )}
+          <p className="mt-2 text-[0.8125rem] text-muted">{v.participationsNote}</p>
+        </>
+      )}
+
+      {view === 'active' && (
+        <ButtonLink to={`/defis/${id}/voter`} fullWidth className="mt-6">
+          {v.cta}
+        </ButtonLink>
+      )}
+      <p className="mt-6 flex flex-wrap gap-x-5 text-[0.875rem] font-semibold">
+        <Link to="/defis" className="min-h-11 content-center underline underline-offset-4">
+          {r.allChallenges}
+        </Link>
+      </p>
+      <IndependenceNote short className="mt-6" />
+    </div>
+  )
+}
+
 /** /defis : défi en cours, prochain, défis terminés. */
 export function ChallengesIndexPage() {
   const { data, error, reload } = useChallenges()
@@ -285,6 +467,11 @@ export function ChallengesIndexPage() {
   const current = view.kind === 'active' ? view.challenge : null
   const next = data?.next && data.next.id !== current?.id ? data.next : null
   const done = history.filter((c) => c.id !== current?.id)
+  // ADR-013 : les votes ouverts rejoignent « En cours », ceux à venir « À venir ».
+  const votes = (Array.isArray(data?.active) ? data.active : []).filter(isVote)
+  const upcomingVotes = (Array.isArray(data?.upcoming) ? data.upcoming : []).filter(isVote)
+  const running = [...(current ? [current] : []), ...votes]
+  const coming = [...(next ? [next] : []), ...upcomingVotes]
 
   return (
     <div className={PAGE}>
@@ -312,12 +499,14 @@ export function ChallengesIndexPage() {
           <span className="sr-only">{t.loading}</span>
           <Skeleton className="h-40 rounded-paper" />
         </div>
-      ) : !current && !next && done.length === 0 ? (
+      ) : running.length === 0 && coming.length === 0 && done.length === 0 ? (
         <p className="mt-7">{r.empty}</p>
       ) : (
         <>
-          {current && <ChallengeGroup title={r.current} challenges={[current]} />}
-          {next && <ChallengeGroup title={r.next} challenges={[next]} linked={false} />}
+          {running.length > 0 && <ChallengeGroup title={r.current} challenges={running} />}
+          {coming.length > 0 && (
+            <ChallengeGroup title={r.next} challenges={coming} linked={false} />
+          )}
           {done.length > 0 && <ChallengeGroup title={r.history} challenges={done} />}
         </>
       )}
@@ -355,7 +544,9 @@ function ChallengeGroup({
             <p className="text-caption text-muted">
               {formatDate(c.startsAt)} → {formatDate(c.endsAt)}
               {linked &&
-                ` · ${formatNumber(c.participations)} ${t.results.participations(c.participations)}`}
+                (isVote(c)
+                  ? ` · ${t.vote.count(formatNumber(c.participations), c.participations)}`
+                  : ` · ${formatNumber(c.participations)} ${t.results.participations(c.participations)}`)}
             </p>
           </li>
         ))}

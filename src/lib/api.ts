@@ -27,7 +27,12 @@ export type RequestOptions = { signal?: AbortSignal; timeoutMs?: number }
 /** Fonctions SQL accessibles avec la clé publishable (architecture §5.3). Le comptage des
  * partages passe par le Worker (POST /api/share). */
 export type PublicRpc =
-  'get_catalog' | 'get_stats' | 'get_challenges' | 'get_challenge_stats' | 'get_public_playlist'
+  | 'get_catalog'
+  | 'get_stats'
+  | 'get_challenges'
+  | 'get_challenge_stats'
+  | 'get_challenge_options'
+  | 'get_public_playlist'
 
 export const DEFAULT_TIMEOUT_MS = 10_000
 
@@ -150,6 +155,19 @@ export function readChallengeStats<T>(
   return readThroughWorker<T>(
     `/api/challenges/${id}/stats`,
     'get_challenge_stats',
+    { p_id: id },
+    options,
+  )
+}
+
+/** Options d'un vote (ADR-014) : GET /api/challenges/:id/options, get_challenge_options en secours. */
+export function readChallengeOptions<T>(
+  id: number,
+  options: RequestOptions = {},
+): Promise<Result<T>> {
+  return readThroughWorker<T>(
+    `/api/challenges/${id}/options`,
+    'get_challenge_options',
     { p_id: id },
     options,
   )

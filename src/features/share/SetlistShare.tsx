@@ -15,8 +15,6 @@ export type ShareableSetlist = {
   nickname: string
   tracks: CardTrack[]
   guests: string[]
-  /** ADR-012 : titre du duo de chaque guest, aligné sur `guests` (null : pas de duo). */
-  duos?: readonly (string | null)[] | undefined
   /** Titre du défi auquel la set-list répond, porté par la carte et la story (ADR-010). */
   challengeTitle?: string | null | undefined
 }
@@ -54,7 +52,6 @@ export function SetlistShare({
     nickname: setlist.nickname,
     tracks: setlist.tracks,
     guests: setlist.guests,
-    duos: setlist.duos,
     link: shortLink(code),
     challengeTitle: setlist.challengeTitle ?? null,
   }

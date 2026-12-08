@@ -10,6 +10,7 @@ import { IMPORT_COLUMNS, IMPORT_ISSUES, IMPORT_MAX_ROWS } from '../../shared/adm
 import challengesSql from '../../supabase/migrations/20261206000100_challenges.sql?raw'
 import challengesAdminSql from '../../supabase/migrations/20261206000200_challenges_admin.sql?raw'
 import imagePathsSql from '../../supabase/migrations/20261130000100_image_paths.sql?raw'
+import votesSql from '../../supabase/migrations/20261211000100_votes.sql?raw'
 import { IMAGE_URL_PATTERN, isImageUrl } from '../../shared/image-url.ts'
 import { CHALLENGE_SQL_ERRORS } from '../../shared/admin-contracts.ts'
 import {
@@ -17,14 +18,19 @@ import {
   CHALLENGE_TITLE_MAX,
   CHALLENGE_TITLE_MIN,
   COMPOSE_DURATION_MAX_S,
+  ENTRANCE_SONG_OPTIONS_MAX,
+  ENTRANCE_SONG_OPTIONS_MIN,
+  GUEST_DUEL_OPTIONS,
   MAX_GUESTS,
   MAX_TRACKS,
   NICKNAME_MAX,
   NICKNAME_MIN,
   RESULTS_BY_PROJECT_THRESHOLD,
   RESULTS_THRESHOLD,
+  SERIES_KEY_PATTERN,
 } from '../../shared/constants.ts'
 import { SQL_ERROR_MAP } from '../../shared/errors.ts'
+import { CHALLENGE_KINDS } from '../../shared/api-types.ts'
 import { NICKNAME_ISSUES } from '../../shared/nickname.ts'
 
 describe('constantes partagées et migration SQL (§5.6)', () => {
@@ -158,6 +164,62 @@ describe('défis quotidiens : SQL et contrats partagés (ADR-010)', () => {
       ),
     ]
     expect(raised.length).toBeGreaterThan(3)
+    for (const code of raised) expect(CHALLENGE_SQL_ERRORS, code).toHaveProperty(code)
+  })
+})
+
+describe('défis de vote (ADR-013 à ADR-016)', () => {
+  /** Corps d'une fonction de la migration des votes, de sa création à la fin du `$$`. */
+  const bodyOf = (name: string) => {
+    const start = votesSql.indexOf(`create or replace function ${name}(`)
+    const open = votesSql.indexOf('$$', start)
+    return votesSql.slice(start, votesSql.indexOf('$$', open + 2))
+  }
+  const raisedIn = (sql: string) => [
+    ...new Set([...sql.matchAll(/raise exception '(HUTE_[A-Z_]+)'/g)].map((m) => m[1] ?? '')),
+  ]
+
+  it('même motif de série dans la table, la procédure et le contrat', () => {
+    expect(votesSql.split(`'${SERIES_KEY_PATTERN}'`).length - 1).toBe(2)
+  })
+
+  it('mêmes types de défi', () => {
+    const list = CHALLENGE_KINDS.map((k) => `'${k}'`).join(', ')
+    expect(votesSql).toContain(`check (kind in (${list}))`)
+    expect(bodyOf('public.admin_save_challenge')).toContain(`v_kind not in (${list})`)
+  })
+
+  it("mêmes bornes d'options que OPTION_RULES", () => {
+    expect([GUEST_DUEL_OPTIONS, ENTRANCE_SONG_OPTIONS_MIN, ENTRANCE_SONG_OPTIONS_MAX]).toEqual([
+      2, 2, 20,
+    ])
+    expect(bodyOf('public.admin_publish_challenge')).toContain(
+      `when 'guest_duel' then ${GUEST_DUEL_OPTIONS} else ${ENTRANCE_SONG_OPTIONS_MAX} end`,
+    )
+    expect(votesSql).toContain(`position between 1 and ${ENTRANCE_SONG_OPTIONS_MAX}`)
+  })
+
+  it('seuil de publication des résultats identique', () => {
+    expect(bodyOf('private.vote_stats_payload')).toContain(`v_total >= ${RESULTS_THRESHOLD}`)
+  })
+
+  it('chaque code levé par submit_challenge_response a sa traduction pour le Worker', () => {
+    const raised = raisedIn(bodyOf('public.submit_challenge_response'))
+    expect(raised).toContain('HUTE_OPTION_INVALID')
+    for (const code of raised) expect(SQL_ERROR_MAP, code).toHaveProperty(code)
+  })
+
+  it('chaque code levé par les procédures admin des votes a sa clé de message admin', () => {
+    const raised = [
+      'public.admin_save_challenge',
+      'public.admin_set_challenge_options',
+      'public.admin_publish_challenge',
+      'public.admin_cancel_challenge',
+      'public.admin_exclude_response',
+      'private.challenge_options_guard',
+      'private.challenges_guard_kind',
+    ].flatMap((name) => raisedIn(bodyOf(name)))
+    expect(raised).toContain('HUTE_CHALLENGE_OPTIONS_INVALID')
     for (const code of raised) expect(CHALLENGE_SQL_ERRORS, code).toHaveProperty(code)
   })
 })

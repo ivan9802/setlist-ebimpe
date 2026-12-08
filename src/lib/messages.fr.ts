@@ -206,8 +206,6 @@ export const t = {
     all: 'Tous',
     /** Classement public (get_stats), affiché dès 10 set-lists. */
     popular: 'Les plus choisis',
-    jumpLabel: 'Aller à',
-    jumpPlaceholder: 'Choisir un album',
     clearFilters: 'Effacer les filtres',
     types: { solo: 'Solo', collaboration: 'Collaboration', freestyle: 'Freestyle', autre: 'Autre' },
     add: 'Ajouter',
@@ -286,6 +284,42 @@ export const t = {
     retryFree: 'Envoyer sans défi',
   },
 
+  /** Défis de vote (ADR-013 à ADR-016) : duel de guests et chanson d'entrée. */
+  vote: {
+    kind: { guest_duel: 'Duel de guests', entrance_song: "Chanson d'entrée" },
+    sectionTitle: 'Votes en cours',
+    sectionIntro: 'Un choix, un geste. Tu peux voter autant de fois que tu veux.',
+    cta: 'VOTER',
+    count: (count: string, n: number) => `${count} ${plural(n, 'participation', 'participations')}`,
+    until: (date: string, time: string) => `Jusqu'au ${date} à ${time}`,
+    legend: 'Ton choix',
+    versus: 'contre',
+    submit: 'Valider mon vote',
+    sending: 'Envoi…',
+    choose: 'Choisis une option avant de valider.',
+    doneTitle: 'Vote enregistré',
+    doneChoice: (label: string) => `Ton choix : ${label}`,
+    again: 'Voter encore',
+    againNote: 'Tu peux voter à nouveau : chaque participation compte.',
+    results: 'Voir les résultats',
+    participationsNote: 'Les résultats comptent des participations, pas des personnes.',
+    guestsNote: 'Ce sont des souhaits de fans, pas une annonce.',
+    closed: 'Ce vote est terminé. Merci pour ta participation.',
+    upcoming: (date: string, time: string) => `Ce vote ouvre le ${date} à ${time}.`,
+    closedError: 'Ce vote vient de se terminer : ton choix n’a pas été compté.',
+    optionError: "Cette option n'est plus proposée. Recharge la page et choisis à nouveau.",
+    loadError: 'Impossible de charger ce vote.',
+    notFound: "Ce vote n'existe pas ou n'est plus public.",
+    allChallenges: 'Tous les défis',
+    resultsTitle: 'Résultats du vote',
+    waiting: (count: string, n: number) =>
+      `${count} ${plural(n, 'participation', 'participations')} pour l'instant. La répartition s'affiche à partir de 10.`,
+    noEntries: 'Aucune participation pour le moment.',
+    line: (percent: string, count: string) => `${percent} · ${count}`,
+    lineSr: (percent: string, count: string, n: number) =>
+      `${percent}, ${count} ${plural(n, 'participation', 'participations')}`,
+  },
+
   recap: {
     title: 'Signe ta set-list',
     sheetLabel: 'Ta set-list',
@@ -313,16 +347,6 @@ export const t = {
       names.length === 1
         ? `${names[0]} n'est plus disponible. Retire-le puis valide à nouveau.`
         : `${names.join(', ')} ne sont plus disponibles. Retire-les puis valide à nouveau.`,
-  },
-
-  /** Sprint G5, ADR-012 : le titre voulu pour chaque guest. */
-  duo: {
-    title: 'Tes duos rêvés',
-    help: 'Facultatif. Sur quel titre de ta set-list veux-tu chaque guest ?',
-    label: (name: string) => `${name} sur…`,
-    none: 'Pas de titre précis',
-    with: (name: string, title: string) => `${name} sur ${title}`,
-    on: (title: string) => `sur ${title}`,
   },
 
   confirmation: {
@@ -375,11 +399,6 @@ export const t = {
     byProject: 'Par projet',
     projectSelections: (count: string, n: number) =>
       `${count} ${plural(n, 'sélection', 'sélections')}`,
-    /** Sprint G5, ADR-012. */
-    duos: 'Les duos les plus demandés',
-    duoLine: (count: string) => `${count}\u00a0×`,
-    duoLineSr: (count: string) => `demandé ${count} fois`,
-    duosNote: 'Le titre sur lequel les Ultras veulent chaque guest. Des souhaits, pas une annonce.',
     guestsNote:
       'Pourcentage des set-lists qui ont choisi ce guest. Ce sont des souhaits de fans, pas une annonce de programmation.',
     waitingTitle: 'Les premiers résultats arrivent bientôt.',
@@ -471,6 +490,41 @@ export const t = {
     castingTitle: 'Le casting de',
     /** RG-GST-05, sur l'image elle-même : elle circule sans la page qui l'explique. */
     castingWish: 'Des souhaits de fans, pas une annonce de programmation.',
+  },
+
+  /** Cartes d'un vote (ADR-015) : personnelle (mon choix) et collective (résultats). */
+  voteCard: {
+    myChoice: 'Mon choix',
+    myEntrance: "Ma chanson d'entrée",
+    versus: (other: string) => `contre ${other}`,
+    results: 'Résultats du vote',
+    participations: (count: string, n: number) =>
+      `${count} ${n > 1 ? 'participations' : 'participation'}`,
+    computedAt: (date: string, time: string) => `Mis à jour le ${date} à ${time}`,
+    others: (n: number) => `+ ${n} ${n > 1 ? 'autres titres' : 'autre titre'}`,
+    voteToo: 'Vote aussi :',
+    seeResults: 'Tous les résultats :',
+    /** RG-GST-05, sur l'image elle-même. */
+    duelWish: 'Un vote de fans : des souhaits, pas une annonce de programmation.',
+    entranceWish: 'Un vote de fans, pas une annonce de programmation.',
+    note: 'Chaque vote compte une participation, pas une personne.',
+    image: 'Carte',
+    story: 'Story',
+    imageLabel: 'Télécharger la carte de mon vote',
+    storyLabel: 'Télécharger la carte de mon vote au format story',
+    resultsImageLabel: 'Télécharger la carte des résultats',
+    resultsStoryLabel: 'Télécharger les résultats au format story',
+    linkLabel: 'Copier le lien du vote',
+    shareTitle: (title: string) => `Vote : ${title}`,
+    shareText: (choice: string, title: string, url: string) =>
+      `J'ai voté « ${choice} » pour ${title}. Vote aussi : ${url}`,
+    resultsText: (title: string, url: string) => `Résultats du vote ${title} : ${url}`,
+    fileName: (id: number) => `mon-vote-defi-${id}.png`,
+    storyFileName: (id: number) => `mon-vote-defi-${id}-story.png`,
+    resultsFileName: (id: number) => `resultats-defi-${id}.png`,
+    resultsStoryFileName: (id: number) => `resultats-defi-${id}-story.png`,
+    shareHeading: 'Partage ton vote',
+    resultsShareHeading: 'Partage les résultats',
   },
 
   /** RG-PSE-02, 03 et 07 : clés renvoyées par shared/nickname.ts et par le Worker. */

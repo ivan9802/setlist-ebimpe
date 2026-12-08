@@ -21,12 +21,13 @@ select is(
   'anon n''a aucun droit de table dans public'
 );
 
--- anon : exactement les 4 fonctions publiques.
+-- anon : exactement les lectures publiques.
 select set_eq(
   $$ select p.proname::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute') $$,
-  array['get_catalog', 'get_stats', 'get_public_playlist', 'get_challenges', 'get_challenge_stats'],
-  'anon n''exécute que les lectures publiques (catalogue, résultats, set-list, défis)'
+  array['get_catalog', 'get_stats', 'get_public_playlist', 'get_challenges', 'get_challenge_stats',
+        'get_challenge_options'],
+  'anon n''exécute que les lectures publiques (catalogue, résultats, set-list, défis, options d''un vote)'
 );
 
 select ok(

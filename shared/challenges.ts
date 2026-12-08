@@ -3,7 +3,16 @@
 // valide la saisie. Ces fonctions servent l'affichage (bascule à l'heure dite sans attendre le
 // cache) et la validation de confort du formulaire.
 import type { ChallengeInput, ChallengeState, ChallengeStatus } from './admin-contracts.ts'
-import { CHALLENGE_DESCRIPTION_MAX, CHALLENGE_TITLE_MAX, CHALLENGE_TITLE_MIN } from './constants.ts'
+import type { ChallengeKind } from './api-types.ts'
+import {
+  CHALLENGE_DESCRIPTION_MAX,
+  CHALLENGE_TITLE_MAX,
+  CHALLENGE_TITLE_MIN,
+  ENTRANCE_SONG_OPTIONS_MAX,
+  ENTRANCE_SONG_OPTIONS_MIN,
+  GUEST_DUEL_OPTIONS,
+  SERIES_KEY_PATTERN,
+} from './constants.ts'
 
 type Timed = { state: ChallengeState; startsAt: string | null; endsAt: string | null }
 
@@ -20,7 +29,8 @@ export function challengeStatusAt(challenge: Timed, now: Date = new Date()): Cha
   return 'completed'
 }
 
-export type ChallengeInputField = 'title' | 'description' | 'startsAt' | 'endsAt' | 'focus'
+export type ChallengeInputField =
+  'title' | 'description' | 'startsAt' | 'endsAt' | 'focus' | 'seriesKey'
 export type ChallengeInputIssue = 'required' | 'too_short' | 'too_long' | 'invalid' | 'before_start'
 
 /** Erreurs de saisie, champ par champ. Les dates ne sont exigées que pour publier. */
@@ -49,5 +59,47 @@ export function challengeInputIssues(
   } else if (Number.isNaN(end)) issues.endsAt = 'invalid'
   else if (start !== null && !Number.isNaN(start) && end <= start) issues.endsAt = 'before_start'
 
+  const kind = input.kind ?? 'setlist'
+  const series = input.seriesKey ?? kind
+  if (!new RegExp(SERIES_KEY_PATTERN).test(series)) issues.seriesKey = 'invalid'
+  else if (kind === 'setlist' && series !== 'setlist') issues.seriesKey = 'invalid'
+
   return issues
+}
+
+/**
+ * ADR-015 : nombre et cible des options de chaque type. La base applique les mêmes règles
+ * (`admin_publish_challenge`, déclencheur de `challenge_options`).
+ */
+export const OPTION_RULES: Record<
+  ChallengeKind,
+  { min: number; max: number; target: 'guest' | 'track' | null }
+> = {
+  setlist: { min: 0, max: 0, target: null },
+  guest_duel: { min: GUEST_DUEL_OPTIONS, max: GUEST_DUEL_OPTIONS, target: 'guest' },
+  entrance_song: {
+    min: ENTRANCE_SONG_OPTIONS_MIN,
+    max: ENTRANCE_SONG_OPTIONS_MAX,
+    target: 'track',
+  },
+}
+
+export type OptionsIssue = 'too_few' | 'too_many' | 'wrong_target' | 'duplicate'
+
+/** Erreur des options d'un défi avant publication, ou null si elles conviennent. */
+export function optionsIssue(
+  kind: ChallengeKind,
+  options: readonly { guestId: number | null; trackId: number | null }[],
+): OptionsIssue | null {
+  const rule = OPTION_RULES[kind]
+  const ok = (o: { guestId: number | null; trackId: number | null }) =>
+    rule.target === 'guest'
+      ? o.guestId !== null && o.trackId === null
+      : rule.target === 'track' && o.trackId !== null && o.guestId === null
+  if (!options.every(ok)) return 'wrong_target'
+  const ids = options.map((o) => o.guestId ?? o.trackId)
+  if (new Set(ids).size !== ids.length) return 'duplicate'
+  if (options.length < rule.min) return 'too_few'
+  if (options.length > rule.max) return 'too_many'
+  return null
 }

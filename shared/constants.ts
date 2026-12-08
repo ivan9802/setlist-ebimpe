@@ -34,3 +34,14 @@ export const CHALLENGE_TOP_SIZE = 5
 
 /** ADR-010 : durée de validité des lectures de défis dans la mémoire du Worker. */
 export const CHALLENGES_TTL_MS = 30_000
+
+/** ADR-015 : nombre d'options d'un vote, bornes incluses. */
+export const GUEST_DUEL_OPTIONS = 2
+export const ENTRANCE_SONG_OPTIONS_MIN = 2
+export const ENTRANCE_SONG_OPTIONS_MAX = 20
+
+/** ADR-013 : clé de série d'un défi. */
+export const SERIES_KEY_PATTERN = '^[a-z0-9_-]{1,40}$'
+
+/** DEF-14 : relecture des résultats d'un vote, en pause quand l'onglet est masqué. */
+export const VOTE_STATS_POLL_INTERVAL_MS = 30_000

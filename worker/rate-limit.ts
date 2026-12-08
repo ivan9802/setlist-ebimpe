@@ -5,7 +5,7 @@
 import type { Env } from './env.ts'
 import { AppError } from './errors.ts'
 
-export type LimiterName = 'SUBMIT_LIMITER' | 'SHARE_LIMITER'
+export type LimiterName = 'SUBMIT_LIMITER' | 'SHARE_LIMITER' | 'VOTE_LIMITER'
 
 export async function assertRateLimit(
   request: Request,

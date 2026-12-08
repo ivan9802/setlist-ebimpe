@@ -9,7 +9,6 @@ import { catalogClosed, makeCatalog } from '../fixtures/catalog.ts'
 import {
   FIXTURE_CODE,
   publicPlaylist,
-  publicPlaylistWithDuo,
   statsAboveThreshold,
   statsBelowThreshold,
   statsFull,
@@ -195,30 +194,6 @@ describe('résultats /resultats (maquettes 08, 08b, 11 ; UC-09)', () => {
       screen.getByText(
         "Ces classements reflètent les set-lists déposées ici, pas l'avis de tous les fans.",
       ),
-    ).toBeTruthy()
-  })
-
-  it('duos les plus demandés sous l’onglet Guests ; absents d’une réponse sans duos (ADR-012)', async () => {
-    renderAt('/resultats?onglet=guests')
-    const list = await screen.findByRole('list', { name: 'Les duos les plus demandés' })
-    expect(within(list).getAllByRole('listitem')).toHaveLength(3)
-    expect(within(list).getByText('Artiste Test Alpha sur Nuit de stade')).toBeTruthy()
-    expect(within(list).getByText('demandé 640 fois')).toBeTruthy()
-  })
-
-  it('réponse d’avant le sprint G5 : pas de bloc des duos', async () => {
-    answer({ stats: statsAboveThreshold() })
-    renderAt('/resultats?onglet=guests')
-    await screen.findByRole('list', { name: 'Guests les plus demandés' })
-    expect(screen.queryByRole('heading', { name: 'Les duos les plus demandés' })).toBeNull()
-  })
-
-  it('page publique : « guest sur titre » pour un duo (ADR-012)', async () => {
-    answer({ playlist: publicPlaylistWithDuo() })
-    renderAt(`/t/${FIXTURE_CODE}`)
-    const sheet = await screen.findByRole('figure', { name: 'La set-list de Fan_Test' })
-    expect(
-      within(sheet).getByText('Artiste Test Alpha sur Nuit de stade · Artiste Test Bêta'),
     ).toBeTruthy()
   })
 

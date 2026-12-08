@@ -50,6 +50,10 @@ const ChallengeResultsPage = lazy(() =>
     default: m.ChallengeResultsPage,
   })),
 )
+/** Page de vote (ADR-014) : un chunk à part, avec Turnstile. */
+const VotePage = lazy(() =>
+  import('../pages/challenges/VotePage.tsx').then((m) => ({ default: m.VotePage })),
+)
 const ChallengesIndexPage = lazy(() =>
   import('../pages/challenges/ChallengeResultsPage.tsx').then((m) => ({
     default: m.ChallengesIndexPage,
@@ -76,6 +80,7 @@ export function AppRoutes() {
         <Route path="resultats" element={<ResultsPage />} />
         <Route path="defis" element={<ChallengesIndexPage />} />
         <Route path="defis/:id" element={<ChallengeResultsPage />} />
+        <Route path="defis/:id/voter" element={<VotePage />} />
         <Route path="mentions-legales" element={<LegalPage page="notice" />} />
         <Route path="confidentialite" element={<LegalPage page="privacy" />} />
         <Route path="conditions" element={<LegalPage page="terms" />} />

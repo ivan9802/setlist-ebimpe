@@ -23,6 +23,9 @@ export type ChallengeView =
   | { kind: 'active'; challenge: ChallengeSummary }
   | { kind: 'completed'; challenge: ChallengeSummary }
 
+/** ADR-015 : un duel de guests ou une chanson d'entrée. Sans `kind` (réponse ancienne) : set-list. */
+export const isVote = (c: Pick<ChallengeSummary, 'kind'>) => (c.kind ?? 'setlist') !== 'setlist'
+
 const statusAt = (c: ChallengeSummary, now: number) =>
   challengeStatusAt({ state: 'scheduled', startsAt: c.startsAt, endsAt: c.endsAt }, new Date(now))
 
@@ -35,9 +38,10 @@ export function challengeView(data: Challenges | undefined, now: number): Challe
   if (!data) return { kind: 'none' }
   // Réponse du réseau : un champ manquant vaut « pas de défi », jamais une erreur d'affichage.
   const history = Array.isArray(data.history) ? data.history : []
-  const candidates = [data.current, data.next, history[0]].filter(
+  // ADR-013 : le bloc « DÉFI DU JOUR » ne montre que des défis de set-list.
+  const candidates = [data.current, data.next, history.find((c) => !isVote(c))].filter(
     (c): c is ChallengeSummary =>
-      typeof c === 'object' && c !== null && typeof c.startsAt === 'string',
+      typeof c === 'object' && c !== null && typeof c.startsAt === 'string' && !isVote(c),
   )
   const withStatus = candidates.map((c) => ({ c, status: statusAt(c, now) }))
   const active = withStatus.find((x) => x.status === 'active')
@@ -98,4 +102,27 @@ export function isGuestsChallenge(challenge: Pick<ChallengeSummary, 'focus'> | n
 
 export function challengeEntryPath(challenge: Pick<ChallengeSummary, 'focus'> | null | undefined) {
   return isGuestsChallenge(challenge) ? '/composer/guests' : '/composer/morceaux'
+}
+
+/**
+ * ADR-013 : votes ouverts à cet instant, dans l'ordre de `active`. Une lecture qui date un peu est
+ * corrigée par l'heure : un vote dont la fin est passée n'est plus proposé.
+ */
+export function activeVotes(data: Challenges | undefined, now: number): ChallengeSummary[] {
+  const active: unknown = data?.active
+  if (!Array.isArray(active)) return []
+  return (active as ChallengeSummary[])
+    .filter((c) => typeof c?.startsAt === 'string' && isVote(c) && statusAt(c, now) === 'active')
+    .map((c) => ({ ...c, status: 'active' }))
+}
+
+/** Tous les défis publics connus, pour retrouver un défi par son identifiant. */
+export function allChallenges(data: Challenges | undefined): ChallengeSummary[] {
+  if (!data) return []
+  const lists = [data.active, data.upcoming, data.history].flatMap((l) =>
+    Array.isArray(l) ? l : [],
+  )
+  return [data.current, data.next, ...lists].filter(
+    (c): c is ChallengeSummary => typeof c === 'object' && c !== null && typeof c.id === 'number',
+  )
 }

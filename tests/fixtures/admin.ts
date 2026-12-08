@@ -180,8 +180,14 @@ export class FakeSupabase {
         challenge_id: spam || i * 37 < 120 ? 2 : i * 37 >= 360 && i * 37 < 1800 ? 1 : null,
       }
     })
-    this.challenges = new FakeChallenges(now, this.playlists, (action, table, target, details) =>
-      this.log(action, table, target, details),
+    this.challenges = new FakeChallenges(
+      now,
+      this.playlists,
+      (action, table, target, details) => this.log(action, table, target, details),
+      {
+        guest: (id) => this.guests.find((g) => g.id === id && g.is_active)?.artist_name as string,
+        track: (id) => this.tracks.find((t) => t.id === id && t.is_active)?.title as string,
+      },
     )
     const created = new Date(t0 - 2 * 24 * 3600 * 1000).toISOString()
     this.terms = [

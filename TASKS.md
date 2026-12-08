@@ -1,3 +1,60 @@
+# Tâches : défis de vote (duel de guests, chanson d'entrée)
+
+Références : [audit](docs/audit/evolution-defis.md), [ADR-013](docs/adr/013-defis-simultanes-series.md) à [ADR-016](docs/adr/016-participations-repetees.md), [`DECISIONS.md`](DECISIONS.md) (DEF-10 à DEF-16).
+Branche : `feat/defis-votes`, empilée sur `feat/retrait-duo-aller-a` (DEF-11).
+
+## Sprint 0 : audit, cadrage, architecture
+
+- [x] Audit du dépôt et des branches, contrôles exécutés (`docs/audit/evolution-defis.md`)
+- [x] Décisions du porteur D1 à D8 (DEF-10 à DEF-16)
+- [x] ADR-013 (séries), ADR-014 (votes indépendants), ADR-015 (types et cartes), ADR-016 (votes répétés)
+- [x] Retrait du duo rêvé et de « Aller à » sur `feat/retrait-duo-aller-a` (poussée, PR à ouvrir)
+- [x] Contrats TypeScript (`api-types.ts`, `admin-contracts.ts`, `challenges.ts`, `schemas.ts`, `errors.ts`, `constants.ts`), tests `shared-votes.test.ts`, et `docs/api/defis-votes.md`
+- [~] E2E intermittents CA-05 et CA-NF-10 (`recette.spec.ts`) : les deux tests attendent désormais le titre de la page d'arrivée. Sur 4 répétitions : aucun échec définitif, mais 5 tests de recette ne passent qu'à la seconde tentative quand la machine est chargée. À revoir en CI
+
+## Sprint 1 : base de données et API de participation
+
+- [x] BACK : migration `20261211000100_votes.sql` : `kind`, `series_key`, `btree_gist`, exclusion par série ; `get_challenges` (`active`, `upcoming`, `kind`) ; rattachement limité à `setlist`
+- [x] BACK : `challenge_options` (verrouillage par déclencheur), `challenge_responses`, `challenge_option_stats`, `submit_challenge_response`, `get_challenge_options`, `refresh_stats` et `refresh_stats_full` étendus
+- [x] BACK : admin : `admin_save_challenge` (type, série), `admin_set_challenge_options`, publication et annulation étendues, `admin_exclude_response`
+- [x] BACK : Worker `POST /api/challenges/:id/responses` (`VOTE_LIMITER`, Turnstile action `vote`, Zod), `GET /api/challenges/:id/options` en cache
+- [x] BACK : pgTAP `180_votes.test.sql` (72 assertions) ; tests 010 et 080 mis à jour ; `tests/worker/vote.test.ts` ; `sql-contracts.test.ts`
+- [ ] BACK : test 090 (pg-safeupdate) pour `refresh_stats_full` étendu : sauté sur le banc local, à vérifier en CI
+- [ ] OPS : `btree_gist` et migration sur `hute-staging` (sprint 5), avant le Worker
+
+## Sprint 2 : interface publique et parcours de vote
+
+- [x] FRONT : maquettes basse fidélité (DEF-16, `docs/maquettes/votes-basse-fidelite.md`), écrites avec l'implémentation : **à valider par le porteur**
+- [x] FRONT : accueil à plusieurs défis (« Votes en cours ») ; `/defis` liste les votes ; page `/defis/:id/voter` (duel en monogrammes, chanson d'entrée) ; confirmation et revote ; résultats d'un vote au seuil, relus toutes les 30 s
+- [x] FRONT : API simulée (`scripts/mock-api.ts`, `tests/fixtures/challenges-public.ts`, `mockVote`)
+- [x] Tests : unitaires `votes.test.ts`, `vote-page.test.tsx` ; E2E `votes.spec.ts` (scénarios 1, 2, 3, 8, 9, 10 ; axe, 320 px)
+
+## Sprint 3 : administration multi-types
+
+- [x] BACK : migration additive `20261212000100_votes_admin.sql` (`admin_list_responses`) ; pgTAP `190_votes_admin.test.sql` (8) ; 080 mis à jour
+- [x] FRONT : type et série, options tirées du catalogue (2 guests, 2 à 20 titres), verrouillage après publication, participations d'un vote (exclusion avec motif, export CSV), journal lisible
+- [x] Tests : faux Supabase étendu (`tests/fixtures/challenges.ts`) ; `admin-challenges.test.ts` ; E2E `admin.spec.ts` (scénarios 6, 6 bis, 7)
+
+## Sprint 4 : statistiques, cartes PNG et partage
+
+- [x] BACK : vérification des agrégations, du seuil et des instantanés : pgTAP `200_votes_stats.test.sql` (16), sans nouvelle migration
+- [x] FRONT : résultats classés par participations (la base renvoie l'ordre de l'admin), masqués sous le seuil, relus toutes les 30 s
+- [x] FRONT : quatre modèles de carte (`VoteCard` : duel ou chanson d'entrée, personnelle ou collective) en 1 080 × 1 350 et 1 080 × 1 920 ; partage par le moteur commun `useImageShare` (partage natif du PNG sur mobile, téléchargement, WhatsApp, lien)
+- [x] Tests : `vote-card.test.tsx`, `vote-page.test.tsx` ; E2E 4 (vrais PNG, partage natif simulé) et 5 (seuil)
+- [ ] OPS : partage natif à vérifier sur de vrais téléphones (Android Chrome, iPhone Safari, navigateurs intégrés WhatsApp et Instagram) en recette, sprint 5
+
+## Sprint 5 : intégration, performance et préproduction
+
+- [x] OPS : k6 étendu aux votes (`submit_challenge_response`, lectures `/api/challenges`, options et résultats ; vote p95 < 1 s, lectures p95 < 500 ms), entrée `vote_rate` et cible `votes` du workflow ; vérifié contre un faux serveur local, pas encore en préproduction
+- [x] BACK : durée de `refresh_stats` mesurée sur le banc local (0,8 s pour 1 800 votes en attente, 2 à 3 s pour un lot de 5 000, 1,4 s pour un recalcul complet de 118 800) : `docs/procedures/defis.md`
+- [x] OPS : retour arrière rejoué sur le banc local (suite pgTAP de `develop` sur le schéma des votes : tout passe sauf les inventaires de droits 010 et 080, attendus) ; procédure et effets visibles dans `docs/procedures/defis.md`
+- [x] Fiche de recette des votes V1 à V12 (`docs/procedures/recette-defis.md`), dont le partage sur de vrais téléphones
+- [ ] OPS : PR `feat/retrait-duo-aller-a` puis `feat/defis-votes` vers `develop` ; la fusion applique les migrations sur `hute-staging` et déploie le Worker (workflow *Deploy*)
+- [ ] OPS : en préproduction : recette V1 à V12, k6 votes, `explain analyze select private.refresh_stats();`, test 090 en CI
+- [ ] OPS : production **après accord écrit du porteur** et sauvegarde vérifiée
+
+---
+
 # Tâches : défis quotidiens
 
 « UN JOUR, UN DÉFI. LES ULTRAS DÉCIDENT. »

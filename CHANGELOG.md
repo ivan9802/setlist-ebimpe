@@ -4,6 +4,37 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (défis de vote, sprint 5 : préproduction préparée)
+
+- **Test de charge des votes** : `tests/load/charge.js` vote sur le premier vote en cours (`VOTE_RATE`) et lit les pages de vote (`READ_TARGET=votes`) ; seuils vote p95 < 1 s et lectures p95 < 500 ms. Le workflow gagne l'entrée `vote_rate` et la cible `votes`.
+- **Procédures** : déploiement, mesure de `refresh_stats` et retour arrière des votes (`docs/procedures/defis.md`), recette V1 à V12 (`recette-defis.md`), test de charge et nettoyage des votes (`test-de-charge.md`).
+
+### Ajouté (défis de vote, sprint 4 : cartes et partage)
+
+- **Cartes d'un vote** : carte personnelle après un vote (mon choix, l'adversaire pour un duel) et carte collective des résultats, au-dessus de 10 participations seulement. Chacune en carte 1 080 × 1 350 et story 1 080 × 1 920, typographiques (monogrammes, aucun pseudo, aucun portrait), avec la mention « souhaits de fans ».
+- **Partage** : même barre que pour une set-list (WhatsApp, « Partager l'image » sur les téléphones qui savent partager un fichier, carte, story, lien). Le moteur de partage d'image est commun (`useImageShare`).
+- **Résultats d'un vote** classés par nombre de participations.
+
+### Ajouté (défis de vote, sprints 2 et 3 : interface publique et administration)
+
+- **Accueil** : bloc « Votes en cours » sous le défi du jour, une carte par vote ouvert (type, fin, participations). `/defis` liste aussi les votes.
+- **Vote** (`/defis/:id/voter`, chunk à part) : duel de guests en monogrammes (aucun portrait, souhaits de fans), chanson d'entrée en liste ; Turnstile action `vote` ; confirmation, « Voter encore » avec une clé neuve ; après une panne, le même vote repart avec la même clé.
+- **Résultats d'un vote** (`/defis/:id`) : participations, puis répartition en pourcentages à partir de 10 ; relus toutes les 30 s, onglet visible seulement.
+- **Admin** : type et série d'un défi, options choisies dans le catalogue et figées à la publication, liste des participations d'un vote avec exclusion motivée et export CSV ; migration additive `20261212000100_votes_admin.sql` (`admin_list_responses`).
+
+### Ajouté (défis de vote, sprint 1 : base et API, sans interface)
+
+- **Plusieurs défis actifs** (ADR-013) : `challenges.kind` (`setlist`, `guest_duel`, `entrance_song`) et `series_key` ; un seul défi actif par série (exclusion GiST avec `btree_gist`). Le défi `setlist` reste unique, et une set-list n'est jamais rattachée à un vote.
+- **Votes indépendants des set-lists** (ADR-014) : `challenge_options`, `challenge_responses`, `challenge_option_stats`. Compteurs tenus par `refresh_stats` sous le verrou 42 ; répartition publiée à 10 participations valides. Aucune table des set-lists n'est touchée.
+- **API** : `POST /api/challenges/:id/responses` (Turnstile action `vote`, `VOTE_LIMITER` à 30 par minute et par IP, Zod), `GET /api/challenges/:id/options` ; `GET /api/challenges` gagne `active`, `upcoming` et `kind`, sans changer `current` ni `next`.
+- **Votes répétés** (ADR-016) : idempotence par défi ; une nouvelle clé est un nouveau vote.
+- **Admin (base)** : type et série d'un défi, options d'un brouillon verrouillées à la publication, exclusion d'un vote journalisée.
+
+### Retiré (interface, décision du porteur du 07/12/2026)
+
+- **Duo rêvé** (ADR-012) : le bloc « Tes duos rêvés » du récapitulatif et tout affichage des duos (feuille, carte, story, page publique, « Les duos les plus demandés ») disparaissent. Le Worker, `submit_playlist_v3`, `duo_stats` et `get_stats.duos` restent en place : un client qui n'envoie pas de duo obtient le comportement de la v2. Un brouillon local qui contient des duos se charge toujours, sans eux.
+- **« Aller à »** : la liste déroulante des albums de l'étape Titres est retirée, avec la place qui lui était réservée pendant le chargement.
+
 ### Sécurité (audit du 02/12, durcissement)
 
 - **Partages** : `increment_share` n'est plus exécutable par `anon` ni `authenticated` (migration `20261202000100`). Le navigateur compte un partage par `POST /api/share` ; le Worker vérifie le type, l'origine et le canal, limite à 120 appels par minute et par adresse IP, puis appelle la fonction avec la clé secrète. Un script ne peut plus gonfler les compteurs sans limite.
@@ -15,7 +46,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 - **Recherche** dans le titre, le featuring et le nom de l'album (« epsilon » trouve « Lagune feat. Artiste Test Epsilon », « ep imaginaire » tout l'EP), toujours sans accents ni casse.
 - **« Les plus choisis »** : pastille de filtre qui liste les titres du classement public (`get_stats`), dans l'ordre, chacun avec la pochette de son projet ; affichée dès que le classement l'est (10 set-lists), retenue dans l'adresse (`?populaires=1`), ignorée sans classement.
-- **« Aller à »** : liste déroulante native des albums sur la liste complète (sans recherche ni filtre) ; elle amène l'album en haut de l'écran et y place le focus, sans animation si le fan les a réduites.
+- **« Aller à »** : liste déroulante native des albums sur la liste complète (sans recherche ni filtre) ; elle amène l'album en haut de l'écran et y place le focus, sans animation si le fan les a réduites. Retirée le 07/12/2026.
 
 ### Ajouté (partage : retrouver sa set-list, image et story)
 

@@ -17,8 +17,6 @@ type Props = {
   compact?: boolean
   tracks: SheetTrack[]
   guests?: string[]
-  /** ADR-012 : titre du duo de chaque guest, aligné sur `guests` (null : pas de duo). */
-  duos?: readonly (string | null)[] | undefined
   className?: string
   /** Classe d'animation des bandes de gaffer (entrée au défilement sur l'accueil). */
   tapeClassName?: string
@@ -31,24 +29,12 @@ type Props = {
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
-/** « Kadja sur Tribune Nord » pour un guest qui a un duo, son nom seul sinon (ADR-012). */
-export function guestLabels(
-  guests: readonly string[],
-  duos: readonly (string | null)[] | undefined,
-): string[] {
-  return guests.map((name, i) => {
-    const title = duos?.[i]
-    return title ? t.duo.with(name, title) : name
-  })
-}
-
 export function SetlistSheet({
   heading,
   label,
   compact = false,
   tracks,
   guests = [],
-  duos,
   className,
   tapeClassName,
   previewCount,
@@ -142,7 +128,7 @@ export function SetlistSheet({
               compact ? 'mt-2 text-[1rem]' : 'mt-1 text-[1.25rem]',
             )}
           >
-            {guestLabels(guests, duos).join(' · ')}
+            {guests.join(' · ')}
           </p>
         </div>
       )}

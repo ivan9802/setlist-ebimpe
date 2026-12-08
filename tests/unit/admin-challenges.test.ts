@@ -4,8 +4,12 @@ import { describe, expect, it } from 'vitest'
 import {
   availableActions,
   challengeErrorOf,
+  excludeResponse,
   listChallenges,
+  listResponses,
+  responsesCsvRows,
   saveChallenge,
+  setChallengeOptions,
   transitionChallenge,
 } from '../../src/features/admin/challenges.ts'
 import { describeEntry } from '../../src/pages/admin/JournalPage.tsx'
@@ -51,18 +55,43 @@ describe('traduction des erreurs de la base', () => {
 describe('actions proposées selon l’état', () => {
   const none = { valid: 0, excluded: 0 }
   it.each([
-    ['draft', none, { edit: true, publish: true, close: false, cancel: true }],
-    ['scheduled', none, { edit: true, publish: false, close: false, cancel: true }],
-    ['active', none, { edit: true, publish: false, close: true, cancel: true }],
-    ['completed', none, { edit: false, publish: false, close: false, cancel: false }],
-    ['cancelled', none, { edit: false, publish: false, close: false, cancel: false }],
+    ['draft', none, { responses: false, edit: true, publish: true, close: false, cancel: true }],
+    [
+      'scheduled',
+      none,
+      { responses: false, edit: true, publish: false, close: false, cancel: true },
+    ],
+    ['active', none, { responses: false, edit: true, publish: false, close: true, cancel: true }],
+    [
+      'completed',
+      none,
+      { responses: false, edit: false, publish: false, close: false, cancel: false },
+    ],
+    [
+      'cancelled',
+      none,
+      { responses: false, edit: false, publish: false, close: false, cancel: false },
+    ],
     [
       'scheduled',
       { valid: 0, excluded: 1 },
-      { edit: true, publish: false, close: false, cancel: false },
+      { responses: false, edit: true, publish: false, close: false, cancel: false },
     ],
   ] as const)('%s', (status, participations, expected) => {
     expect(availableActions({ status, participations })).toEqual(expected)
+  })
+
+  it('un vote publié ouvre ses participations, pas un brouillon', () => {
+    expect(
+      availableActions({ status: 'active', participations: none, kind: 'guest_duel' }).responses,
+    ).toBe(true)
+    expect(
+      availableActions({ status: 'completed', participations: none, kind: 'entrance_song' })
+        .responses,
+    ).toBe(true)
+    expect(
+      availableActions({ status: 'draft', participations: none, kind: 'guest_duel' }).responses,
+    ).toBe(false)
   })
 })
 
@@ -74,6 +103,7 @@ describe('procédures admin_*_challenge sur le faux Supabase', () => {
     if (!result.ok) return
     expect(result.value.map((c) => [c.id, c.status])).toEqual([
       [2, 'active'],
+      [3, 'active'],
       [1, 'completed'],
     ])
     expect(result.value[0]?.participations.valid).toBeGreaterThan(0)
@@ -208,5 +238,121 @@ describe('journal (RG-MOD-02)', () => {
     )
     expect(line.action).toBe('Défi modifié')
     expect(line.detail).toBe('état : Brouillon → À venir')
+  })
+})
+
+describe('défis de vote (ADR-013 à ADR-016)', () => {
+  const draft = (kind: 'guest_duel' | 'entrance_song', seriesKey?: string) => ({
+    id: null,
+    title: 'Duel du lendemain',
+    description: 'Qui avec Himra ?',
+    startsAt: iso(NOW + 30 * HOUR),
+    endsAt: iso(NOW + 40 * HOUR),
+    kind,
+    ...(seriesKey ? { seriesKey } : {}),
+  })
+
+  it('un duel se crée, reçoit 2 guests, se publie ; type et options sont alors figés', async () => {
+    const { db, fake } = await setup()
+    const created = await saveChallenge(draft('guest_duel'), db)
+    if (!created.ok) throw new Error('création refusée')
+    expect(created.value).toMatchObject({ kind: 'guest_duel', seriesKey: 'guest_duel' })
+    const id = created.value.id
+
+    const refused = await transitionChallenge(id, 'publish', db)
+    expect(refused).toEqual({ ok: false, error: { failure: 'options', field: 'options' } })
+
+    const withOptions = await setChallengeOptions(id, [{ guestId: 1 }, { guestId: 2 }], db)
+    expect(withOptions.ok && withOptions.value.options?.map((o) => o.label)).toEqual([
+      'Artiste Test Alpha',
+      'Artiste Test Bêta',
+    ])
+    expect(fake.actions.at(-1)).toMatchObject({ action: 'challenge_options' })
+    expect((await transitionChallenge(id, 'publish', db)).ok).toBe(true)
+
+    expect(await setChallengeOptions(id, [{ guestId: 3 }, { guestId: 4 }], db)).toEqual({
+      ok: false,
+      error: { failure: 'locked', field: 'options' },
+    })
+    expect(await saveChallenge({ ...draft('entrance_song'), id }, db)).toEqual({
+      ok: false,
+      error: { failure: 'locked', field: 'kind' },
+    })
+  })
+
+  it('options refusées : 3 guests, doublon, morceau pour un duel', async () => {
+    const { db } = await setup()
+    const created = await saveChallenge(draft('guest_duel'), db)
+    if (!created.ok) throw new Error('création refusée')
+    const invalid = { ok: false, error: { failure: 'options', field: 'options' } }
+    const id = created.value.id
+    expect(
+      await setChallengeOptions(id, [{ guestId: 1 }, { guestId: 2 }, { guestId: 3 }], db),
+    ).toEqual(invalid)
+    expect(await setChallengeOptions(id, [{ guestId: 1 }, { guestId: 1 }], db)).toEqual(invalid)
+    expect(await setChallengeOptions(id, [{ trackId: 1 }, { trackId: 2 }], db)).toEqual(invalid)
+  })
+
+  it('séries : deux duels de la même série ne se chevauchent pas, une autre série si', async () => {
+    const { db } = await setup()
+    const publish = async (seriesKey?: string) => {
+      const c = await saveChallenge(
+        { ...draft('guest_duel', seriesKey), startsAt: iso(NOW - HOUR), endsAt: iso(NOW + HOUR) },
+        db,
+      )
+      if (!c.ok) throw new Error('création refusée')
+      await setChallengeOptions(c.value.id, [{ guestId: 1 }, { guestId: 2 }], db)
+      return transitionChallenge(c.value.id, 'publish', db)
+    }
+    // Le duel n° 3 du faux occupe déjà la série guest_duel.
+    expect(await publish()).toEqual({ ok: false, error: { failure: 'overlap' } })
+    expect((await publish('duel-soir')).ok).toBe(true)
+  })
+
+  it('participations : liste, exclusion journalisée, export sans donnée personnelle', async () => {
+    const { db, fake } = await setup()
+    const listed = await listResponses(3, db)
+    if (!listed.ok) throw new Error('liste refusée')
+    expect(listed.value).toHaveLength(12)
+    expect(listed.value[0]?.id).toBeGreaterThan(listed.value[1]?.id ?? Infinity)
+
+    const target = listed.value.find((r) => r.status === 'valid')
+    expect((await excludeResponse(target?.id ?? 0, '  Rafale  ', db)).ok).toBe(true)
+    expect(fake.actions.at(-1)).toMatchObject({
+      action: 'response_exclude',
+      details: { challengeId: 3, comment: 'Rafale' },
+    })
+    const after = await listChallenges(db)
+    expect(after.ok && after.value.find((c) => c.id === 3)?.participations).toEqual({
+      valid: 10,
+      excluded: 2,
+    })
+    expect(await listResponses(2, db)).toEqual({ ok: false, error: { failure: 'not_found' } })
+
+    const csv = responsesCsvRows(listed.value.slice(0, 1), [
+      { id: 31, position: 1, guestId: 1, trackId: null, label: 'Artiste Test Alpha' },
+      { id: 32, position: 2, guestId: 2, trackId: null, label: 'Artiste Test Bêta' },
+    ])
+    expect(csv[0]).toEqual(['id', 'option_id', 'option', 'statut', 'date'])
+    expect(csv[1]).toHaveLength(5)
+  })
+
+  it('journal : exclusion et options lisibles', () => {
+    const line = describeEntry(
+      {
+        id: 1,
+        at: iso(NOW),
+        action: 'response_exclude',
+        table: 'challenge_responses',
+        targetId: '905',
+        details: { challengeId: 3, optionId: 31, comment: 'Rafale' },
+      },
+      null,
+    )
+    expect(line).toEqual({
+      action: 'Participation exclue',
+      target: 'Participation n° 905',
+      detail: 'Défi n° 3 · « Rafale »',
+    })
   })
 })

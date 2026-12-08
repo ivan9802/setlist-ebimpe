@@ -1,9 +1,16 @@
 // Procédures admin_*_challenge du faux Supabase (tests unitaires et E2E de l'administration).
-// Mêmes règles que supabase/migrations/20261206000200_challenges_admin.sql, sur des lignes en mémoire.
+// Mêmes règles que supabase/migrations/20261206000200_challenges_admin.sql et, pour les votes
+// (ADR-013 à ADR-016), 20261211000100_votes.sql et 20261212000100_votes_admin.sql, en mémoire.
 // Pas un test.
-import type { AdminChallenge, ChallengeState } from '../../shared/admin-contracts.ts'
-import type { ChallengeFocus } from '../../shared/api-types.ts'
-import { challengeStatusAt } from '../../shared/challenges.ts'
+import type {
+  AdminChallenge,
+  AdminChallengeOption,
+  AdminChallengeResponse,
+  ChallengeState,
+} from '../../shared/admin-contracts.ts'
+import { CHALLENGE_KINDS, type ChallengeFocus, type ChallengeKind } from '../../shared/api-types.ts'
+import { challengeStatusAt, optionsIssue } from '../../shared/challenges.ts'
+import { SERIES_KEY_PATTERN } from '../../shared/constants.ts'
 
 type Row = Record<string, unknown>
 type Reply = { status: number; body: unknown }
@@ -19,6 +26,16 @@ export type FakeChallenge = {
   ends_at: string | null
   cancelled_at: string | null
   created_at: string
+  kind: ChallengeKind
+  series_key: string
+  options: AdminChallengeOption[]
+  responses: AdminChallengeResponse[]
+}
+
+/** Nom d'un guest ou titre d'un morceau actif, undefined sinon. */
+export type CatalogLabels = {
+  guest: (id: number) => string | undefined
+  track: (id: number) => string | undefined
 }
 
 const HOUR = 3600 * 1000
@@ -32,15 +49,20 @@ export class FakeChallenges {
   private readonly now: () => number
   private readonly playlists: Row[]
   private readonly log: (action: string, table: string, target: string, details: Row) => void
+  private readonly labels: CatalogLabels
+  private nextOptionId = 100
+  private nextResponseId = 1000
 
   constructor(
     now: () => number,
     playlists: Row[],
     log: (action: string, table: string, target: string, details: Row) => void,
+    labels: CatalogLabels = { guest: () => undefined, track: () => undefined },
   ) {
     this.now = now
     this.playlists = playlists
     this.log = log
+    this.labels = labels
     const t0 = now()
     const iso = (ms: number) => new Date(ms).toISOString()
     this.rows = [
@@ -54,6 +76,10 @@ export class FakeChallenges {
         ends_at: iso(t0 - 6 * HOUR),
         cancelled_at: null,
         created_at: iso(t0 - 48 * HOUR),
+        kind: 'setlist',
+        series_key: 'setlist',
+        options: [],
+        responses: [],
       },
       {
         id: 2,
@@ -65,6 +91,34 @@ export class FakeChallenges {
         ends_at: iso(t0 + 20 * HOUR),
         cancelled_at: null,
         created_at: iso(t0 - 24 * HOUR),
+        kind: 'setlist',
+        series_key: 'setlist',
+        options: [],
+        responses: [],
+      },
+      // Duel de guests en cours, 12 votes dont 1 exclu.
+      {
+        id: 3,
+        title: 'Qui doit monter sur scène ?',
+        description: 'Deux guests, un seul choix : un souhait de fan.',
+        focus: 'tracks',
+        state: 'scheduled',
+        starts_at: iso(t0 - 3 * HOUR),
+        ends_at: iso(t0 + 21 * HOUR),
+        cancelled_at: null,
+        created_at: iso(t0 - 26 * HOUR),
+        kind: 'guest_duel',
+        series_key: 'guest_duel',
+        options: [
+          { id: 31, position: 1, guestId: 1, trackId: null, label: 'Artiste Test Alpha' },
+          { id: 32, position: 2, guestId: 2, trackId: null, label: 'Artiste Test Bêta' },
+        ],
+        responses: Array.from({ length: 12 }, (_, i) => ({
+          id: 901 + i,
+          optionId: i % 3 === 0 ? 32 : 31,
+          status: i === 11 ? ('excluded' as const) : ('valid' as const),
+          createdAt: iso(t0 - 2 * HOUR + i * 60_000),
+        })),
       },
     ]
   }
@@ -81,6 +135,12 @@ export class FakeChallenges {
         return this.close(Number(args.p_id))
       case 'admin_cancel_challenge':
         return this.cancel(Number(args.p_id))
+      case 'admin_set_challenge_options':
+        return this.setOptions(Number(args.p_id), args.p_options)
+      case 'admin_list_responses':
+        return this.listResponses(Number(args.p_id))
+      case 'admin_exclude_response':
+        return this.exclude(Number(args.p_id), args.p_comment)
       default:
         return null
     }
@@ -99,8 +159,12 @@ export class FakeChallenges {
   }
 
   private json(c: FakeChallenge): AdminChallenge {
-    const mine = this.playlists.filter((p) => p.challenge_id === c.id)
+    const mine: readonly { status?: unknown }[] =
+      c.kind === 'setlist' ? this.playlists.filter((p) => p.challenge_id === c.id) : c.responses
     return {
+      kind: c.kind,
+      seriesKey: c.series_key,
+      options: c.options.map((o) => ({ ...o })),
       id: c.id,
       title: c.title,
       description: c.description,
@@ -124,6 +188,7 @@ export class FakeChallenges {
       (o) =>
         o.id !== c.id &&
         o.state === 'scheduled' &&
+        o.series_key === c.series_key &&
         Date.parse(o.starts_at ?? '') < e &&
         s < Date.parse(o.ends_at ?? ''),
     )
@@ -160,6 +225,12 @@ export class FakeChallenges {
   }
 
   private save(args: Row): Reply {
+    const kindArg = (args.p_kind ?? null) as ChallengeKind | null
+    if (kindArg !== null && !CHALLENGE_KINDS.includes(kindArg))
+      return fail('HUTE_CHALLENGE_INVALID', { field: 'kind' })
+    const seriesArg = (args.p_series_key ?? null) as string | null
+    if (seriesArg !== null && !new RegExp(SERIES_KEY_PATTERN).test(seriesArg))
+      return fail('HUTE_CHALLENGE_INVALID', { field: 'seriesKey' })
     const start = (args.p_starts_at as string | null) ?? null
     const end = (args.p_ends_at as string | null) ?? null
     const focus = (args.p_focus ?? 'tracks') as ChallengeFocus
@@ -168,7 +239,12 @@ export class FakeChallenges {
     if (args.p_id === null || args.p_id === undefined) {
       const invalid = this.check(args.p_title, args.p_description, start, end, false)
       if (invalid) return invalid
+      const kind = kindArg ?? 'setlist'
       const row: FakeChallenge = {
+        kind,
+        series_key: kind === 'setlist' ? 'setlist' : (seriesArg ?? kind),
+        options: [],
+        responses: [],
         id: Math.max(0, ...this.rows.map((r) => r.id)) + 1,
         title: String(args.p_title).trim(),
         description: String(args.p_description).trim(),
@@ -187,6 +263,11 @@ export class FakeChallenges {
     if (!c) return fail('HUTE_NOT_FOUND')
     const status = this.status(c)
     if (status === 'completed' || status === 'cancelled') return fail('HUTE_CHALLENGE_LOCKED')
+    const kind = kindArg ?? c.kind
+    const series =
+      kind === 'setlist' ? 'setlist' : (seriesArg ?? (kind === c.kind ? c.series_key : kind))
+    if (status !== 'draft' && (kind !== c.kind || series !== c.series_key))
+      return fail('HUTE_CHALLENGE_LOCKED', { field: 'kind' })
     if (status === 'active' && (start !== c.starts_at || end !== c.ends_at))
       return fail('HUTE_CHALLENGE_LOCKED', { field: 'startsAt' })
     if (status === 'active' && focus !== c.focus)
@@ -197,7 +278,11 @@ export class FakeChallenges {
       return fail('HUTE_CHALLENGE_INVALID', { field: 'endsAt' })
     if (c.state === 'scheduled' && this.overlaps(c, start, end))
       return fail('HUTE_CHALLENGE_OVERLAP')
+    // Changer le type d'un brouillon retire ses options.
+    if (kind !== c.kind) c.options = []
     return this.update(c, {
+      kind,
+      series_key: series,
       title: String(args.p_title).trim(),
       description: String(args.p_description).trim(),
       starts_at: start,
@@ -214,6 +299,8 @@ export class FakeChallenges {
     if (invalid) return invalid
     if (Date.parse(c.ends_at ?? '') <= this.now())
       return fail('HUTE_CHALLENGE_INVALID', { field: 'endsAt' })
+    if (optionsIssue(c.kind, c.options))
+      return fail('HUTE_CHALLENGE_OPTIONS_INVALID', { field: 'options' })
     if (this.overlaps(c, c.starts_at, c.ends_at)) return fail('HUTE_CHALLENGE_OVERLAP')
     return this.update(c, { state: 'scheduled' })
   }
@@ -230,7 +317,67 @@ export class FakeChallenges {
     if (!c) return fail('HUTE_NOT_FOUND')
     const status = this.status(c)
     if (status === 'completed' || status === 'cancelled') return fail('HUTE_CHALLENGE_LOCKED')
-    if (this.playlists.some((p) => p.challenge_id === id)) return fail('HUTE_CHALLENGE_HAS_ENTRIES')
+    if (this.playlists.some((p) => p.challenge_id === id) || c.responses.length > 0)
+      return fail('HUTE_CHALLENGE_HAS_ENTRIES')
     return this.update(c, { state: 'cancelled', cancelled_at: new Date(this.now()).toISOString() })
+  }
+
+  private setOptions(id: number, raw: unknown): Reply {
+    const c = this.rows.find((r) => r.id === id)
+    if (!c) return fail('HUTE_NOT_FOUND')
+    if (c.state !== 'draft') return fail('HUTE_CHALLENGE_LOCKED', { field: 'options' })
+    const invalid = fail('HUTE_CHALLENGE_OPTIONS_INVALID', { field: 'options' })
+    if (!Array.isArray(raw)) return invalid
+    const options = (raw as Row[]).map((o) => ({
+      guestId: typeof o.guestId === 'number' ? o.guestId : null,
+      trackId: typeof o.trackId === 'number' ? o.trackId : null,
+    }))
+    const rule = optionsIssue(c.kind, options)
+    // Comme les contraintes SQL : cible du bon type, sans doublon, présente au catalogue.
+    if (rule !== null && rule !== 'too_few') return invalid
+    const labels = options.map((o) =>
+      o.guestId !== null ? this.labels.guest(o.guestId) : this.labels.track(o.trackId ?? 0),
+    )
+    if (labels.some((l) => l === undefined)) return invalid
+    c.options = options.map((o, i) => ({
+      id: this.nextOptionId++,
+      position: i + 1,
+      ...o,
+      label: labels[i] ?? '',
+    }))
+    this.log('challenge_options', 'challenges', String(id), { options: raw as Row[] })
+    return { status: 200, body: this.json(c) }
+  }
+
+  private listResponses(id: number): Reply {
+    const c = this.rows.find((r) => r.id === id && r.kind !== 'setlist')
+    if (!c) return fail('HUTE_NOT_FOUND')
+    return { status: 200, body: [...c.responses].sort((x, y) => y.id - x.id) }
+  }
+
+  private exclude(id: number, comment: unknown): Reply {
+    const c = this.rows.find((r) => r.responses.some((x) => x.id === id))
+    const response = c?.responses.find((x) => x.id === id)
+    if (!c || !response) return fail('HUTE_NOT_FOUND')
+    if (response.status !== 'excluded') {
+      response.status = 'excluded'
+      this.log('response_exclude', 'challenge_responses', String(id), {
+        challengeId: c.id,
+        optionId: response.optionId,
+        comment: typeof comment === 'string' && comment.trim() ? comment.trim() : null,
+      })
+    }
+    return { status: 200, body: { id, status: 'excluded' } }
+  }
+
+  /** Vote reçu pendant un test (le Worker n'existe pas dans le faux). */
+  addResponse(challengeId: number, optionId: number): void {
+    const c = this.rows.find((r) => r.id === challengeId)
+    c?.responses.push({
+      id: this.nextResponseId++,
+      optionId,
+      status: 'valid',
+      createdAt: new Date(this.now()).toISOString(),
+    })
   }
 }

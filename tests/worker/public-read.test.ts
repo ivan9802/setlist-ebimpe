@@ -209,6 +209,22 @@ describe('GET /api/challenges/:id/stats (contrats-defis.md §3.3)', () => {
     expect(res.status).toBe(405)
   })
 
+  it('options d’un vote (ADR-014) : get_challenge_options, copie distincte des résultats', async () => {
+    await get('/api/challenges/12/stats')
+    await get('/api/challenges/12/options')
+    const res = await get('/api/challenges/12/options')
+    expect(res.status).toBe(200)
+    expect(res.headers.get('x-cache')).toBe('hit')
+    expect(dbCalls).toEqual(['get_challenge_stats', 'get_challenge_options'])
+    expect(bodies).toEqual([{ p_id: 12 }, { p_id: 12 }])
+  })
+
+  it('options d’un défi setlist, brouillon ou inconnu (null) : 404', async () => {
+    answer = null
+    const res = await get('/api/challenges/12/options')
+    expect(res.status).toBe(404)
+  })
+
   it('mémoire bornée : au-delà de CHALLENGE_STATS_SLOTS_MAX défis, les plus anciens sont relus', async () => {
     for (let id = 1; id <= CHALLENGE_STATS_SLOTS_MAX + 1; id++)
       await get(`/api/challenges/${id}/stats`)
