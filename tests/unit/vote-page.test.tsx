@@ -126,7 +126,10 @@ describe('/defis/:id/voter', () => {
 
   it('défi inconnu ou de set-list : introuvable', async () => {
     renderAt('/defis/2/voter')
-    expect(await screen.findByText("Ce vote n'existe pas ou n'est plus public.")).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Vote introuvable' })).toBeTruthy()
+    expect(screen.getByText("Ce vote n'existe pas ou n'est plus public.")).toBeTruthy()
+    // Pas de surtitre « Défi du jour » pour un vote qui n'existe pas.
+    expect(screen.queryByText('Défi du jour')).toBeNull()
   })
 })
 

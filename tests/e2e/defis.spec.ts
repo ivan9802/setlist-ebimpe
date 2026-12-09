@@ -101,6 +101,7 @@ test.describe('résultats par défi (sprint 3)', () => {
   test('défi inconnu : message, sans erreur', async ({ page }) => {
     await mockApi(page, { get_challenges: challengesActive() })
     await page.goto('/defis/77')
+    await expect(page.getByRole('heading', { level: 1, name: 'Défi introuvable' })).toBeVisible()
     await expect(page.getByText("Ce défi n'existe pas ou n'est plus public.")).toBeVisible()
   })
 
@@ -141,6 +142,9 @@ test.describe('défis : accessibilité et petits écrans', () => {
       challenges: challengesActive(),
       stats: challengeStatsWaiting(),
     },
+    { name: 'liste des défis, aucun ouvert', path: '/defis', challenges: challengesCompleted() },
+    { name: 'défi introuvable', path: '/defis/77', challenges: challengesActive(), stats: null },
+    { name: 'vote introuvable', path: '/defis/77/voter', challenges: challengesActive() },
   ]
 
   for (const c of CASES) {
@@ -149,7 +153,7 @@ test.describe('défis : accessibilité et petits écrans', () => {
     }) => {
       await mockApi(page, {
         get_challenges: c.challenges,
-        get_challenge_stats: c.stats ?? challengeStatsFull(),
+        get_challenge_stats: c.stats === undefined ? challengeStatsFull() : c.stats,
       })
       await seedDraft(page, {
         trackIds: Array.from({ length: 20 }, (_, i) => i + 1),
