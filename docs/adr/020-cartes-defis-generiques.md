@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Statut | Accepté le 10/12/2026 par le porteur (sprint 0 du moteur, D4) ; remplace ADR-015 §4 et DEF-13. Mise en œuvre : sprint 4 du moteur |
+| Statut | Accepté le 10/12/2026 par le porteur (sprint 0 du moteur, D4) ; remplace ADR-015 §4 et DEF-13. Mis en œuvre au sprint 4 du moteur (le carré est la carte réduite à 80 %) |
 | Source | `docs/audit/evolution-moteur-defis.md` §9 |
 
 ## Décision

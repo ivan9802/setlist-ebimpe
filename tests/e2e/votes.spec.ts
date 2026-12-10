@@ -318,6 +318,35 @@ test.describe('défis de vote', () => {
     if (info.project.name.startsWith('mobile')) expect(await overflow(page)).toBeLessThanOrEqual(0)
   })
 
+  test('17 : question à plusieurs choix, carte de mes choix en carré et résultats en vrais PNG', async ({
+    page,
+  }, info) => {
+    await mockApi(page, {
+      get_challenges: challengesWithPoll(),
+      get_challenge_options: (id: number) => (id === 6 ? pollOptions() : options(id)),
+      get_challenge_stats: (id: number) => (id === 6 ? pollStatsFull() : stats(id)),
+    })
+    await mockVote(page)
+    await page.goto('/defis/6/voter')
+    await page.getByRole('checkbox', { name: /Gamma/ }).check()
+    await page.getByRole('checkbox', { name: /Alpha/ }).check()
+    await page.getByRole('button', { name: 'Valider mon vote' }).click()
+    await expect(page.getByRole('heading', { name: 'Partage ton vote' })).toBeVisible()
+    expect(await seriousViolations(page)).toEqual([])
+    if (info.project.name.startsWith('mobile')) expect(await overflow(page)).toBeLessThanOrEqual(0)
+    const square = await pngOf(page, 'Télécharger la carte de mon vote au format carré')
+    expect(square).toEqual({ name: 'mon-vote-defi-6-carre.png', w: 1080, h: 1080 })
+    await expect(page.getByRole('link', { name: 'Partager sur WhatsApp' })).toHaveAttribute(
+      'href',
+      /Artiste%20Test%20Gamma.*Artiste%20Test%20Alpha/,
+    )
+
+    await page.goto('/defis/6')
+    await expect(page.getByRole('heading', { name: 'Partage les résultats' })).toBeVisible()
+    const results = await pngOf(page, 'Télécharger les résultats au format carré')
+    expect(results).toEqual({ name: 'resultats-defi-6-carre.png', w: 1080, h: 1080 })
+  })
+
   test('5 : les résultats et leur carte apparaissent au seuil de 10', async ({ page }) => {
     const at = (n: number): ChallengeStats => ({
       ...duelStatsFull(),

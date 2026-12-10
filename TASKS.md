@@ -30,12 +30,12 @@ Branche : `feat/moteur-defis`, depuis `origin/develop` (DEF-23).
 ## Sprint 3 : parcours public
 
 - [x] MDQ-14 à MDQ-17 : cartes de défis (type et consigne), choix multiple avec compteur, confirmation de tous les choix, revote ; E2E 12 à 16 (`votes.spec.ts`), 3, 4 et 10 inchangés et verts
-- [ ] Carte personnelle et carte de résultats d'une question : reportées au sprint 4 (ADR-020), aucune carte proposée en attendant
+- [x] Carte personnelle et carte de résultats d'une question : livrées au sprint 4
 
 ## Sprint 4 : résultats rapides et cartes
 
-- [ ] MDQ-18 : relecture 10 s (`VOTE_STATS_POLL_INTERVAL_MS`, `staleTime`), `computedAt`, derniers résultats gardés en cas d'erreur
-- [ ] MDQ-19 à MDQ-21 : cartes génériques et carré (ADR-020), partage ; tests
+- [x] MDQ-18 : relecture 10 s (`VOTE_STATS_POLL_INTERVAL_MS`, `staleTime`), `computedAt`, derniers résultats gardés en cas d'erreur
+- [x] MDQ-19 à MDQ-21 : cartes génériques et carré (ADR-020), partage ; tests (`vote-card`, `vote-page`, E2E 4, 5 et 17)
 
 ## Sprint 5 : recette, sécurité, performance, préproduction
 

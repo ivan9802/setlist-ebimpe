@@ -4,6 +4,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (moteur de défis configurables, sprint 4 : résultats rapides et cartes)
+
+- **Résultats d'un vote relus toutes les 10 s** (30 s avant), onglet visible seulement ; avec le cache de 5 s du Worker, un résultat affiché a 15 s au plus. En cas d'échec, les derniers chiffres restent avec leur heure de calcul.
+- **Cartes génériques** (ADR-020) pour tous les votes, questions comprises : personnelle (mes choix, 6 au plus, puis « + N autres ») et collective (6 premiers). La question est rappelée sur la carte ; une question sur les guests porte la mention « souhaits de fans » ; les résultats à plusieurs réponses le signalent.
+- **Format carré** 1 080 × 1 080 (DEF-20), en plus de la carte et de la story : bouton « Carré » dans la barre de partage des votes.
+
 ### Ajouté (moteur de défis configurables, sprint 3 : parcours public)
 
 - **Questions des Ultras** à l'accueil (type et consigne sur la carte), sur la page de vote (cases à cocher, compteur, minimum exigé avant l'envoi, cases bloquées au maximum) et dans les résultats (note « plus de 100 % » en choix multiple). Une question sur les guests rappelle que ce sont des souhaits de fans.

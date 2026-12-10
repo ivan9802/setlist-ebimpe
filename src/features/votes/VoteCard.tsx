@@ -1,7 +1,8 @@
-// Cartes d'un vote (ADR-015, DEF-13) : quatre modèles, duel ou chanson d'entrée, personnelle (mon
-// choix) ou collective (résultats), chacun en carte 1 080 × 1 350 et en story 1 080 × 1 920. Rendues
-// hors écran à leur taille réelle puis exportées en PNG (renderPng). 100 % typographiques : guests
-// en monogrammes (UC-14), aucun pseudo. La carte collective n'existe qu'au-dessus du seuil.
+// Cartes d'un vote (ADR-015, ADR-020) : deux modèles génériques, personnelle (mes choix, 6 au plus)
+// ou collective (résultats, 6 premiers), pour un duel, une chanson d'entrée ou une question. Trois
+// formats : carte 1 080 × 1 350, story 1 080 × 1 920 et carré 1 080 × 1 080 (DEF-20). Rendues hors
+// écran à leur taille réelle puis exportées en PNG (renderPng). 100 % typographiques : guests en
+// monogrammes (UC-14), aucun pseudo. La carte collective n'existe qu'au-dessus du seuil.
 import type { Ref } from 'react'
 import type { VoteChallengeKind } from '../../../shared/api-types.ts'
 import { guestMonogram } from '../../components/guests/GuestCard.tsx'
@@ -14,10 +15,16 @@ import { t } from '../../lib/messages.fr.ts'
 const c = t.voteCard
 const MARGIN = 72
 const INNER = CARD_WIDTH - 2 * MARGIN
-/** Sur la carte collective d'une chanson d'entrée, les 6 premiers ; la suite est résumée. */
+/** Sur la carte collective, les 6 premiers ; la suite est résumée. Idem pour mes choix. */
 export const RESULTS_SHOWN = 6
+export const CHOICES_SHOWN = 6
+/** Le carré est la carte réduite à 80 % : 1 350 × 0,8 = 1 080. */
+export const SQUARE_SIZE = 1080
+const SQUARE_SCALE = SQUARE_SIZE / CARD_HEIGHT
+/** Haut de la feuille de papier ; plus bas quand la question est rappelée, pour que l'adhésif ne la cache pas. */
+const paperTop = (p: Common) => (p.kind === 'poll' && p.question ? 430 : 400)
 
-export type VoteCardFormat = 'card' | 'story'
+export type VoteCardFormat = 'card' | 'story' | 'square'
 
 export type VoteResultLine = { optionId: number; label: string; responses: number; percent: number }
 
@@ -26,13 +33,25 @@ type Common = {
   format: VoteCardFormat
   kind: VoteChallengeKind
   title: string
+  /** La question posée (consigne du défi), rappelée sous le titre d'une question des Ultras. */
+  question?: string | undefined
+  /** Réponses tirées des guests : la carte dit « souhaits de fans » (RG-GST-05). */
+  guests?: boolean | undefined
+  /** Plusieurs réponses possibles : la somme des pourcentages dépasse 100 (DEF-18). */
+  multiple?: boolean | undefined
   /** Lien court sans « https:// ». */
   link: string
 }
 
 export type VoteCardProps = Common &
   (
-    | { variant: 'personal'; choice: string; /** Duel : l'autre guest. */ other?: string | null }
+    | {
+        variant: 'personal'
+        /** Dans l'ordre du fan. */
+        choices: readonly string[]
+        /** Duel : l'autre guest. */
+        other?: string | null
+      }
     | { variant: 'results'; results: VoteResultLine[]; participations: number; computedAt: string }
   )
 
@@ -56,6 +75,7 @@ const halo = (top: number) =>
 export function VoteCard(props: VoteCardProps) {
   const { ref, format } = props
   const story = format === 'story'
+  const square = format === 'square'
   const top = story ? STORY_OFFSET : 0
   return (
     <div
@@ -64,11 +84,20 @@ export function VoteCard(props: VoteCardProps) {
       className="relative overflow-hidden bg-night font-sans text-paper"
       style={{
         width: CARD_WIDTH,
-        height: story ? STORY_HEIGHT : CARD_HEIGHT,
+        height: story ? STORY_HEIGHT : square ? SQUARE_SIZE : CARD_HEIGHT,
         backgroundImage: halo(top),
       }}
     >
-      <div className="absolute left-0" style={{ top, width: CARD_WIDTH, height: CARD_HEIGHT }}>
+      <div
+        className="absolute left-0"
+        style={{
+          top,
+          width: CARD_WIDTH,
+          height: CARD_HEIGHT,
+          // Carré : la même mise en page, réduite et centrée.
+          ...(square ? { transform: `scale(${SQUARE_SCALE})`, transformOrigin: 'top center' } : {}),
+        }}
+      >
         <Header {...props} />
         {props.variant === 'personal' ? <Personal {...props} /> : <Results {...props} />}
         <Footer {...props} />
@@ -77,7 +106,7 @@ export function VoteCard(props: VoteCardProps) {
   )
 }
 
-function Header({ kind, title }: Common) {
+function Header({ kind, title, question }: Common) {
   return (
     <>
       <p className="absolute top-[72px] left-[72px] text-[28px] leading-none font-semibold tracking-[0.08em] text-signal uppercase">
@@ -92,24 +121,37 @@ function Header({ kind, title }: Common) {
       >
         {title}
       </p>
+      {kind === 'poll' && question && (
+        <p
+          className="absolute top-[340px] left-[72px] truncate text-[26px] leading-none text-paper/80"
+          style={{ width: INNER }}
+        >
+          {question}
+        </p>
+      )}
     </>
   )
 }
 
-function Personal({
-  kind,
-  choice,
-  other,
-}: Common & { choice: string; other?: string | null | undefined }) {
+function Personal(
+  props: Common & { choices: readonly string[]; other?: string | null | undefined },
+) {
+  const { kind, choices, other } = props
+  const top = paperTop(props)
+  if (choices.length > 1) return <PersonalList choices={choices} top={top} />
+  const choice = choices[0] ?? ''
   const duel = kind === 'guest_duel'
   return (
-    <div className="paper absolute top-[400px] left-[86px] w-[896px] rotate-[1deg] px-[56px] pt-[52px] pb-[56px] text-ink">
+    <div
+      className="paper absolute left-[86px] w-[896px] rotate-[1deg] px-[56px] pt-[52px] pb-[56px] text-ink"
+      style={{ top }}
+    >
       <Tape
         variant={0}
         className="absolute -top-[22px] left-[52px] h-[54px] w-[154px] rotate-[5deg]"
       />
       <p className="text-[24px] leading-none font-semibold tracking-[0.08em] text-signal-ink uppercase">
-        {duel ? c.myChoice : c.myEntrance}
+        {kind === 'entrance_song' ? c.myEntrance : c.myChoice}
       </p>
       {duel && (
         <p
@@ -134,8 +176,47 @@ function Personal({
   )
 }
 
+/** Plusieurs choix : la liste, 6 au plus, dans l'ordre du fan. */
+function PersonalList({ choices, top }: { choices: readonly string[]; top: number }) {
+  const shown = choices.slice(0, CHOICES_SHOWN)
+  const rest = choices.length - shown.length
+  return (
+    <div
+      className="paper absolute left-[86px] w-[896px] rotate-[1deg] px-[56px] pt-[52px] pb-[56px] text-ink"
+      style={{ top }}
+    >
+      <Tape
+        variant={0}
+        className="absolute -top-[22px] left-[52px] h-[54px] w-[154px] rotate-[5deg]"
+      />
+      <p className="text-[24px] leading-none font-semibold tracking-[0.08em] text-signal-ink uppercase">
+        {c.myChoices}
+      </p>
+      <ol className="mt-[24px] flex flex-col gap-[14px]">
+        {shown.map((label, i) => (
+          <li key={label} className="flex items-baseline gap-[20px]">
+            <span className="w-[44px] shrink-0 font-display text-[40px] leading-none font-black text-signal-ink">
+              {i + 1}
+            </span>
+            <span
+              className="min-w-0 truncate font-display leading-[1.05] font-black uppercase"
+              style={{ fontSize: fitFontSize(label, 60, 720) }}
+            >
+              {label}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {rest > 0 && (
+        <p className="mt-[18px] text-[28px] leading-none font-semibold">{c.others(rest)}</p>
+      )}
+    </div>
+  )
+}
+
 function Results({
   kind,
+  multiple,
   results,
   participations,
   computedAt,
@@ -197,13 +278,14 @@ function Results({
       </p>
       <p className="mt-[12px] text-[24px] leading-none text-muted">
         {c.computedAt(formatDate(computedAt), formatTime(computedAt))}
+        {multiple && ` · ${c.multiple}`}
       </p>
     </div>
   )
 }
 
 function Footer(props: VoteCardProps) {
-  const wish = props.kind === 'guest_duel' ? c.duelWish : c.entranceWish
+  const wish = props.kind === 'guest_duel' || props.guests ? c.duelWish : c.entranceWish
   return (
     <>
       <p

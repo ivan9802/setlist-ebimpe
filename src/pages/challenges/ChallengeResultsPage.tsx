@@ -6,7 +6,7 @@ import { useCallback } from 'react'
 import { Link, useParams } from 'react-router'
 import type { ChallengeStats, ChallengeSummary } from '../../../shared/api-types.ts'
 import { challengeStatusAt } from '../../../shared/challenges.ts'
-import { CHALLENGES_TTL_MS, VOTE_STATS_POLL_INTERVAL_MS } from '../../../shared/constants.ts'
+import { CHALLENGE_STATS_TTL_MS, VOTE_STATS_POLL_INTERVAL_MS } from '../../../shared/constants.ts'
 import { IndependenceNote } from '../../components/layout/IndependenceNote.tsx'
 import { RankList, type RankItem } from '../../components/results/RankList.tsx'
 import { Banner } from '../../components/ui/Banner.tsx'
@@ -46,7 +46,8 @@ function useChallengeStats(id: number) {
     (signal) => readChallengeStats<ChallengeStats | null>(id, { signal }),
     [id],
   )
-  return useResource(`challenge-stats:${id}`, fetcher, { staleTime: CHALLENGES_TTL_MS })
+  // ADR-019 : une lecture en cache n'est pas plus vieille que le cache du Worker.
+  return useResource(`challenge-stats:${id}`, fetcher, { staleTime: CHALLENGE_STATS_TTL_MS })
 }
 
 function rankItems(stats: ChallengeStats, list: ChallengeStats['ranking']): RankItem[] {
@@ -128,7 +129,8 @@ function ChallengeResults({ id }: { id: number }) {
   const { data: stats, error, fetching, reload, updatedAt } = useChallengeStats(id)
   const summary = useSummary(id)
   const vote = (stats?.kind ?? summary?.kind ?? 'setlist') !== 'setlist'
-  // DEF-14 : un vote se relit toutes les 30 s, onglet visible seulement.
+  // DEF-14, ADR-019 : un vote se relit toutes les 10 s, onglet visible seulement ; en cas d'échec,
+  // les derniers résultats restent affichés avec l'heure de leur calcul.
   usePolling(reload, updatedAt, vote ? VOTE_STATS_POLL_INTERVAL_MS : undefined)
   const { campaign } = useCampaign()
   const view = useChallengeView(
@@ -403,7 +405,7 @@ function VoteResults({
               {(stats.maxSelections ?? 1) > 1 && (
                 <p className="mt-3 text-[0.8125rem] text-muted">{v.multipleNote}</p>
               )}
-              {(kind === 'guest_duel' || kind === 'entrance_song') && stats.options && (
+              {kind && kind !== 'setlist' && stats.options && (
                 <>
                   <h3 className="mt-6 text-[0.8125rem] font-semibold tracking-[0.08em] text-muted uppercase">
                     {t.voteCard.resultsShareHeading}
@@ -414,6 +416,9 @@ function VoteResults({
                     challengeId={id}
                     kind={kind}
                     title={summary?.title ?? ''}
+                    question={summary?.description}
+                    guests={kind === 'guest_duel' || stats.answerSource === 'guests'}
+                    multiple={(stats.maxSelections ?? 1) > 1}
                     results={stats.options}
                     participations={stats.totals.participations}
                     computedAt={stats.computedAt}

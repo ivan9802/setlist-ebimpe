@@ -521,12 +521,15 @@ export const t = {
   voteCard: {
     myChoice: 'Mon choix',
     myEntrance: "Ma chanson d'entrée",
+    myChoices: 'Mes choix',
+    /** DEF-18, sur la carte collective d'une question à plusieurs réponses. */
+    multiple: 'plusieurs réponses par participation',
     versus: (other: string) => `contre ${other}`,
     results: 'Résultats du vote',
     participations: (count: string, n: number) =>
       `${count} ${n > 1 ? 'participations' : 'participation'}`,
     computedAt: (date: string, time: string) => `Mis à jour le ${date} à ${time}`,
-    others: (n: number) => `+ ${n} ${n > 1 ? 'autres titres' : 'autre titre'}`,
+    others: (n: number) => `+ ${n} ${n > 1 ? 'autres' : 'autre'}`,
     voteToo: 'Vote aussi :',
     seeResults: 'Tous les résultats :',
     /** RG-GST-05, sur l'image elle-même. */
@@ -539,15 +542,20 @@ export const t = {
     storyLabel: 'Télécharger la carte de mon vote au format story',
     resultsImageLabel: 'Télécharger la carte des résultats',
     resultsStoryLabel: 'Télécharger les résultats au format story',
+    square: 'Carré',
+    squareLabel: 'Télécharger la carte de mon vote au format carré',
+    resultsSquareLabel: 'Télécharger les résultats au format carré',
     linkLabel: 'Copier le lien du vote',
     shareTitle: (title: string) => `Vote : ${title}`,
-    shareText: (choice: string, title: string, url: string) =>
-      `J'ai voté « ${choice} » pour ${title}. Vote aussi : ${url}`,
+    shareText: (choices: readonly string[], title: string, url: string) =>
+      `J'ai voté « ${choices.join(' », « ')} » pour ${title}. Vote aussi : ${url}`,
     resultsText: (title: string, url: string) => `Résultats du vote ${title} : ${url}`,
     fileName: (id: number) => `mon-vote-defi-${id}.png`,
     storyFileName: (id: number) => `mon-vote-defi-${id}-story.png`,
     resultsFileName: (id: number) => `resultats-defi-${id}.png`,
     resultsStoryFileName: (id: number) => `resultats-defi-${id}-story.png`,
+    squareFileName: (id: number) => `mon-vote-defi-${id}-carre.png`,
+    resultsSquareFileName: (id: number) => `resultats-defi-${id}-carre.png`,
     shareHeading: 'Partage ton vote',
     resultsShareHeading: 'Partage les résultats',
   },

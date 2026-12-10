@@ -190,9 +190,7 @@ function Vote({ id }: { id: number }) {
               {v.results}
             </ButtonLink>
           </div>
-          {/* shortcut: pas de carte pour une question tant que la carte générique (ADR-020,
-              sprint 4) n'existe pas ; la carte actuelle ne montre qu'un choix. */}
-          {data && data.kind !== 'poll' && (
+          {data && (
             <>
               <h3 className="mt-6 text-[0.8125rem] font-semibold tracking-[0.08em] text-muted uppercase">
                 {t.voteCard.shareHeading}
@@ -203,7 +201,9 @@ function Vote({ id }: { id: number }) {
                 challengeId={id}
                 kind={data.kind}
                 title={summary?.title ?? ''}
-                choice={label(recorded?.[0] ?? 0)}
+                question={summary?.description}
+                guests={aboutGuests}
+                choices={(recorded ?? []).map(label)}
                 other={isDuel ? (options.find((o) => o.id !== recorded?.[0])?.label ?? null) : null}
               />
             </>

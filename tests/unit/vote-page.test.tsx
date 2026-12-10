@@ -1,6 +1,6 @@
 // Page de vote /defis/:id/voter et résultats d'un vote /defis/:id (ADR-014 à ADR-016, DEF-9).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { ToastProvider } from '../../src/components/ui/Toast.tsx'
 import { resetResourceCache } from '../../src/lib/useResource.ts'
@@ -164,8 +164,10 @@ describe('/defis/:id/voter', () => {
         ),
       ).toBeTruthy()
       expect(post.mock.calls[0]?.[1]).toMatchObject({ optionIds: [63, 61, 64] })
-      // Pas encore de carte pour une question (ADR-020, sprint 4).
-      expect(screen.queryByRole('button', { name: /carte/i })).toBeNull()
+      // ADR-020 : carte, story et carré pour une question aussi.
+      expect(
+        screen.getByRole('button', { name: 'Télécharger la carte de mon vote au format carré' }),
+      ).toBeTruthy()
 
       // Revote : sélection vide, clé neuve.
       fireEvent.click(screen.getByRole('button', { name: 'Voter encore' }))
@@ -231,8 +233,32 @@ describe('/defis/:id pour un vote', () => {
   })
 })
 
+describe('résultats rapides (ADR-019)', () => {
+  it('un vote se relit toutes les 10 s ; un échec garde les derniers résultats', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      readStats.mockImplementation(() => ok(duelStatsFull()))
+      renderAt('/defis/4')
+      await screen.findByRole('list', { name: 'Résultats du vote' })
+      const before = readStats.mock.calls.length
+      readStats.mockImplementation(() =>
+        Promise.resolve({ ok: false, error: { code: 'network', status: null } }),
+      )
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000)
+      })
+      expect(readStats.mock.calls.length).toBe(before + 1)
+      // Les chiffres restent, avec l'heure de leur dernier calcul.
+      expect(screen.getByRole('list', { name: 'Résultats du vote' }).textContent).toContain('61,9')
+      expect(await screen.findByText(/mis à jour à/i)).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
 describe('cartes d’un vote (ADR-015)', () => {
-  it('après un vote : carte personnelle 1 080 × 1 350 et story 1 080 × 1 920 téléchargées', async () => {
+  it('après un vote : carte 1 080 × 1 350, story 1 080 × 1 920 et carré 1 080 × 1 080 téléchargés', async () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     URL.createObjectURL = vi.fn(() => 'blob:carte')
     URL.revokeObjectURL = vi.fn()
@@ -249,7 +275,16 @@ describe('cartes d’un vote (ADR-015)', () => {
     )
     await waitFor(() => expect(click).toHaveBeenCalledTimes(2))
     expect((click.mock.contexts[1] as HTMLAnchorElement).download).toBe('mon-vote-defi-4-story.png')
-    expect(renderPng.mock.calls.map(([, w, h]) => `${w}x${h}`)).toEqual(['1080x1350', '1080x1920'])
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Télécharger la carte de mon vote au format carré' }),
+    )
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(3))
+    expect((click.mock.contexts[2] as HTMLAnchorElement).download).toBe('mon-vote-defi-4-carre.png')
+    expect(renderPng.mock.calls.map(([, w, h]) => `${w}x${h}`)).toEqual([
+      '1080x1350',
+      '1080x1920',
+      '1080x1080',
+    ])
     // La carte porte le choix, l'adversaire et la mention de souhait ; aucun pseudo, aucune image.
     const card = renderPng.mock.calls[0]?.[0]
     expect(card?.textContent).toContain('Artiste Test Bêta')
