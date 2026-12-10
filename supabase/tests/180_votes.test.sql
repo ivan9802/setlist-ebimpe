@@ -217,11 +217,12 @@ reset role;
 -- ---------------------------------------------------------------------------------------------
 -- Statistiques : seuil de 10, isolation des set-lists (ADR-014)
 -- ---------------------------------------------------------------------------------------------
-insert into public.challenge_responses (challenge_id, option_id, idempotency_key)
-select 962, case when n <= 4 then (select duel_b from ids) else (select duel_a from ids) end,
-       ('dddddddd-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid
+-- DEF-18 : compteurs tenus par le vote lui-même, sans refresh_stats.
+select public.submit_challenge_response(962,
+         case when n <= 4 then (select duel_b from ids) else (select duel_a from ids) end,
+         ('dddddddd-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid)
 from generate_series(1, 7) as n;
-select private.refresh_stats();
+select private.refresh_stats(); -- pour la set-list du jour seulement
 
 select is((public.get_challenge_stats(962) -> 'totals' ->> 'participations')::integer, 9,
   '9 votes valides comptés');
@@ -232,9 +233,7 @@ select is((select coalesce(sum(selections), 0) from public.track_stats), (select
 select is((select coalesce(sum(selections), 0) from public.guest_stats), (select guest_sel from ids),
   'les votes ne touchent pas les statistiques des guests');
 
-insert into public.challenge_responses (challenge_id, option_id, idempotency_key)
-values (962, (select duel_a from ids), 'dddddddd-0000-4000-8000-000000000099');
-select private.refresh_stats();
+select public.submit_challenge_response(962, (select duel_a from ids), 'dddddddd-0000-4000-8000-000000000099');
 
 select is((public.get_challenge_stats(962) -> 'totals' ->> 'participations')::integer, 10,
   'au 10e vote, le total est à jour');
@@ -251,7 +250,7 @@ select is(
 select is(
   (select (e ->> 'participations')::integer from jsonb_array_elements(public.get_challenges() -> 'active') as e
    where (e ->> 'id')::integer = 962),
-  10, 'le résumé public lit le total dans l''instantané'
+  10, 'le résumé public lit le total dans les compteurs'
 );
 select private.refresh_stats_full();
 select is(
@@ -284,14 +283,21 @@ select is((public.get_challenge_stats(962) -> 'totals' ->> 'participations')::in
 select is((select count(*)::integer from public.admin_actions where action = 'response_exclude'), 1,
   'l''exclusion est journalisée');
 
-create temp table duel_id (id integer);
-insert into duel_id
-select (public.admin_save_challenge(null, 'Duel de demain', 'Qui avec Himra ?', now() + interval '2 days',
-                                    now() + interval '3 days', 'tracks', 'guest_duel') ->> 'id')::integer;
-select is(
-  (select c.kind || '/' || c.series_key from public.challenges c where c.id = (select id from duel_id)),
-  'guest_duel/guest_duel', 'admin_save_challenge crée un duel dans sa série'
+select throws_ok(
+  $$ select public.admin_save_challenge(null, 'Duel de demain', 'Qui avec Himra ?', now() + interval '2 days',
+                                       now() + interval '3 days', 'tracks', 'guest_duel') $$,
+  'P0001', 'HUTE_CHALLENGE_INVALID', 'DEF-19 : on ne crée plus de duel, seulement des questions (poll)'
 );
+-- Un brouillon de duel d'avant le moteur reste modifiable : créé ici en SQL direct.
+reset role;
+create temp table duel_id (id integer);
+with d as (
+  insert into public.challenges (title, description, kind, starts_at, ends_at)
+  values ('Duel de demain', 'Qui avec Himra ?', 'guest_duel', now() + interval '2 days', now() + interval '3 days')
+  returning id)
+insert into duel_id select id from d;
+grant select on duel_id to authenticated;
+set local role authenticated;
 select throws_ok(
   format('select public.admin_set_challenge_options(%s, %L)', (select id from duel_id),
          '[{"guestId": 7101}, {"guestId": 7102}, {"guestId": 7103}]'),

@@ -4,6 +4,31 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (moteur de défis configurables, sprint 4 : résultats rapides et cartes)
+
+- **Résultats d'un vote relus toutes les 10 s** (30 s avant), onglet visible seulement ; avec le cache de 5 s du Worker, un résultat affiché a 15 s au plus. En cas d'échec, les derniers chiffres restent avec leur heure de calcul.
+- **Cartes génériques** (ADR-020) pour tous les votes, questions comprises : personnelle (mes choix, 6 au plus, puis « + N autres ») et collective (6 premiers). La question est rappelée sur la carte ; une question sur les guests porte la mention « souhaits de fans » ; les résultats à plusieurs réponses le signalent.
+- **Format carré** 1 080 × 1 080 (DEF-20), en plus de la carte et de la story : bouton « Carré » dans la barre de partage des votes.
+
+### Ajouté (moteur de défis configurables, sprint 3 : parcours public)
+
+- **Questions des Ultras** à l'accueil (type et consigne sur la carte), sur la page de vote (cases à cocher, compteur, minimum exigé avant l'envoi, cases bloquées au maximum) et dans les résultats (note « plus de 100 % » en choix multiple). Une question sur les guests rappelle que ce sont des souhaits de fans.
+- **Envoi** : la page de vote envoie toujours `optionIds` ; la confirmation liste tous les choix ; un refus « nombre de choix » a son propre message.
+- **Pas encore de carte à partager** pour une question : elle arrive avec les cartes génériques (sprint 4, ADR-020).
+
+### Ajouté (moteur de défis configurables, sprint 2 : constructeur admin)
+
+- **Constructeur en étapes** (`/admin/defis`) : informations, catalogue, règle, aperçu. Catalogue : source titres ou guests, recherche, filtre par projet ou catégorie, éléments actifs seulement, ordre réglable, jusqu'à 60 options. Règle : une ou plusieurs réponses, minimum et maximum. Chaque étape est vérifiée avant d'avancer ; la publication ramène à l'étape en défaut. Un défi publié s'ouvre sur son aperçu, catalogue et règle figés. Seuls « Question des Ultras » et « Set-list » se créent (DEF-19).
+- **Aperçu** : le formulaire du fan lui-même (`VoteOptions`, partagé avec la page de vote), à 360 px, avec cases à cocher et compteur en choix multiple.
+- **Résultats détaillés** (admin) : totaux, classement sans seuil, participations par heure, export CSV des résultats.
+
+### Ajouté (moteur de défis configurables, sprint 1 : base et API, sans interface)
+
+- **Questions configurables** (ADR-017) : type `poll` avec source (titres ou guests), minimum et maximum de choix ; jusqu'à 60 options ; configuration figée à la publication. Les duels et chansons d'entrée existants restent lus, mais ne se créent plus.
+- **Participations à plusieurs choix** (ADR-018) : `challenge_response_items` ; `POST /api/challenges/:id/responses` accepte `optionIds` (l'ancien `optionId` reste accepté) ; refus d'un doublon, d'une option d'un autre défi, d'un nombre de choix hors des bornes (`fields.optionIds = "count"`).
+- **Résultats plus rapides** (ADR-019) : compteurs tenus dans la transaction de chaque vote, lus directement, cache de 5 s dans le Worker ; pourcentage = part des participations, la somme dépasse 100 en choix multiple.
+- **Admin (SQL)** : `admin_challenge_results` (participations valides et exclues, sans seuil), `admin_challenge_timeline` (participations par heure), choix de chaque participation dans la liste et l'export CSV.
+
 ### Corrigé (défis : états relevés en préproduction le 09/12)
 
 - **Défi ou vote introuvable** (`/defis/:id`, `/defis/:id/voter`) : la page a maintenant un titre de niveau 1, « Défi introuvable » ou « Vote introuvable », comme la page 404. Avant, un lecteur d'écran arrivait sur une page sans titre. Le vote introuvable ne porte plus le surtitre « Défi du jour ».

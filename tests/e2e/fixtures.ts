@@ -156,7 +156,11 @@ export async function mockVote(
         json: { error: { ...answer.error, requestId: 'e2e' } },
       })
     const body = route.request().postDataJSON() as VoteRequest
-    return route.fulfill({ status: answer.status, json: { optionId: body.optionId } })
+    const optionIds = body.optionIds ?? (body.optionId === undefined ? [] : [body.optionId])
+    return route.fulfill({
+      status: answer.status,
+      json: { optionIds, optionId: optionIds[0] },
+    })
   })
   return {
     bodies: () => requests.map((r) => r.postDataJSON() as VoteRequest),

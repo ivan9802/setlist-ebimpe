@@ -11,6 +11,7 @@ import challengesSql from '../../supabase/migrations/20261206000100_challenges.s
 import challengesAdminSql from '../../supabase/migrations/20261206000200_challenges_admin.sql?raw'
 import imagePathsSql from '../../supabase/migrations/20261130000100_image_paths.sql?raw'
 import votesSql from '../../supabase/migrations/20261211000100_votes.sql?raw'
+import engineSql from '../../supabase/migrations/20261213000100_defis_configurables.sql?raw'
 import { IMAGE_URL_PATTERN, isImageUrl } from '../../shared/image-url.ts'
 import { CHALLENGE_SQL_ERRORS } from '../../shared/admin-contracts.ts'
 import {
@@ -22,6 +23,9 @@ import {
   ENTRANCE_SONG_OPTIONS_MIN,
   GUEST_DUEL_OPTIONS,
   MAX_GUESTS,
+  MAX_SELECTIONS,
+  POLL_OPTIONS_MAX,
+  POLL_OPTIONS_MIN,
   MAX_TRACKS,
   NICKNAME_MAX,
   NICKNAME_MIN,
@@ -183,10 +187,11 @@ describe('défis de vote (ADR-013 à ADR-016)', () => {
     expect(votesSql.split(`'${SERIES_KEY_PATTERN}'`).length - 1).toBe(2)
   })
 
-  it('mêmes types de défi', () => {
-    const list = CHALLENGE_KINDS.map((k) => `'${k}'`).join(', ')
+  it('types de défi des votes : ceux du contrat, poll excepté (moteur, ADR-017)', () => {
+    const list = CHALLENGE_KINDS.filter((k) => k !== 'poll')
+      .map((k) => `'${k}'`)
+      .join(', ')
     expect(votesSql).toContain(`check (kind in (${list}))`)
-    expect(bodyOf('public.admin_save_challenge')).toContain(`v_kind not in (${list})`)
   })
 
   it("mêmes bornes d'options que OPTION_RULES", () => {
@@ -221,5 +226,70 @@ describe('défis de vote (ADR-013 à ADR-016)', () => {
     ].flatMap((name) => raisedIn(bodyOf(name)))
     expect(raised).toContain('HUTE_CHALLENGE_OPTIONS_INVALID')
     for (const code of raised) expect(CHALLENGE_SQL_ERRORS, code).toHaveProperty(code)
+  })
+})
+
+describe('moteur de défis configurables (ADR-017 à ADR-019)', () => {
+  const bodyOf = (name: string) => {
+    const start = engineSql.indexOf(`create or replace function ${name}(`)
+    expect(start, name).toBeGreaterThan(-1)
+    const open = engineSql.indexOf('$$', start)
+    return engineSql.slice(start, engineSql.indexOf('$$', open + 2))
+  }
+  const raisedIn = (sql: string) => [
+    ...new Set([...sql.matchAll(/raise exception '(HUTE_[A-Z_]+)'/g)].map((m) => m[1] ?? '')),
+  ]
+  const list = CHALLENGE_KINDS.map((k) => `'${k}'`).join(', ')
+
+  it('mêmes types de défi dans la table, la procédure et le contrat', () => {
+    expect(engineSql).toContain(`check (kind in (${list}))`)
+    expect(bodyOf('public.admin_save_challenge')).toContain(`v_kind not in (${list})`)
+  })
+
+  it("mêmes bornes d'options et de choix que les constantes", () => {
+    expect(engineSql).toContain(`position between 1 and ${POLL_OPTIONS_MAX}`)
+    expect(engineSql).toContain(`max_selections between min_selections and ${MAX_SELECTIONS}`)
+    const publish = bodyOf('public.admin_publish_challenge')
+    expect(publish).toContain(`else ${POLL_OPTIONS_MIN} end`)
+    expect(publish).toContain(
+      `when 'guest_duel' then ${GUEST_DUEL_OPTIONS} else ${POLL_OPTIONS_MAX} end`,
+    )
+  })
+
+  it('seuil de publication des résultats identique', () => {
+    expect(bodyOf('private.vote_stats_payload')).toContain(`v_total >= ${RESULTS_THRESHOLD}`)
+  })
+
+  it('chaque code levé par une participation a sa traduction pour le Worker', () => {
+    const raised = [
+      'public.submit_challenge_response_v2',
+      'private.challenge_response_items_guard',
+    ].flatMap((name) => raisedIn(bodyOf(name)))
+    expect(raised).toContain('HUTE_SELECTION_COUNT')
+    for (const code of raised.filter((c) => c !== 'HUTE_RESPONSE_IMMUTABLE'))
+      expect(SQL_ERROR_MAP, code).toHaveProperty(code)
+  })
+
+  it('chaque code levé par les procédures admin a sa clé de message admin', () => {
+    const raised = [
+      'public.admin_save_challenge',
+      'public.admin_set_challenge_options',
+      'public.admin_publish_challenge',
+      'public.admin_exclude_response',
+      'public.admin_challenge_results',
+      'public.admin_challenge_timeline',
+      'private.challenge_options_guard',
+      'private.challenges_guard_kind',
+    ].flatMap((name) => raisedIn(bodyOf(name)))
+    for (const code of raised) expect(CHALLENGE_SQL_ERRORS, code).toHaveProperty(code)
+  })
+
+  it('aucune lecture publique ne compte les participations (DEF-18)', () => {
+    for (const name of [
+      'private.vote_stats_payload',
+      'private.challenge_public_json',
+      'public.get_challenge_stats',
+    ])
+      expect(bodyOf(name), name).not.toMatch(/from public\.challenge_responses/)
   })
 })

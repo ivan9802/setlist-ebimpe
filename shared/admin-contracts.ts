@@ -2,7 +2,7 @@
 // Source : supabase/migrations/20261129000100_admin_lot4.sql. La cohérence est vérifiée par
 // tests/unit/sql-contracts.test.ts.
 
-import type { ChallengeFocus, ChallengeKind, ShareChannel } from './api-types.ts'
+import type { AnswerSource, ChallengeFocus, ChallengeKind, ShareChannel } from './api-types.ts'
 
 /** En-têtes du CSV d'import, dans l'ordre du modèle `docs/modele-import-catalogue.csv`. */
 export const IMPORT_COLUMNS = [
@@ -120,6 +120,10 @@ export type AdminChallenge = {
   seriesKey?: string
   /** ADR-014 : options d'un vote, dans l'ordre ; vide pour un défi `setlist`. */
   options?: AdminChallengeOption[]
+  /** ADR-017 : null pour `setlist` ; absents avant la migration du moteur. */
+  answerSource?: AnswerSource | null
+  minSelections?: number | null
+  maxSelections?: number | null
 }
 
 /** Une option d'un vote vue par l'admin. Exactement une cible : `guestId` ou `trackId`. */
@@ -134,7 +138,10 @@ export type AdminChallengeOption = {
 /** Une participation à un vote, pour la modération (`admin_list_responses`). Aucune donnée personnelle. */
 export type AdminChallengeResponse = {
   id: number
-  optionId: number
+  /** Choix unique seulement ; null pour une participation à plusieurs choix (lire `optionIds`). */
+  optionId: number | null
+  /** ADR-018 : les choix, dans l'ordre des options. Absent avant la migration du moteur. */
+  optionIds?: number[]
   status: 'valid' | 'excluded'
   createdAt: string
 }
@@ -151,9 +158,34 @@ export type ChallengeInput = {
   kind?: ChallengeKind
   /** Facultatif : la valeur de `kind` par défaut ; `setlist` impose 'setlist' (ADR-013). */
   seriesKey?: string
+  /** ADR-017, obligatoire pour `poll`, figé à la publication. Sans valeur : celle du défi. */
+  answerSource?: AnswerSource | null
+  /** ADR-017 : 1 par défaut ; `maxSelections` vaut `minSelections` par défaut. */
+  minSelections?: number | null
+  maxSelections?: number | null
   startsAt: string | null
   endsAt: string | null
 }
+
+/** ADR-019 : résultats d'un vote pour l'admin (`admin_challenge_results`), sans seuil. */
+export type AdminChallengeResults = {
+  challengeId: number
+  computedAt: string
+  /** Dernier vote ou dernière exclusion ; null sans participation. */
+  updatedAt: string | null
+  totals: { participations: number; excluded: number; selections: number }
+  /** Dans l'ordre des options ; `percent` null sans participation valide. */
+  options: {
+    optionId: number
+    position: number
+    label: string
+    responses: number
+    percent: number | null
+  }[]
+}
+
+/** ADR-019 : participations valides par heure (`admin_challenge_timeline`), heure ISO 8601. */
+export type AdminChallengeTimeline = { hour: string; participations: number }[]
 
 /**
  * Codes SQL des procédures de défis et leur clé de message admin. Une modification n'est permise

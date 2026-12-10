@@ -34,7 +34,7 @@ set local request.jwt.claims = '{"role": "authenticated", "sub": "00000000-0000-
 select is(jsonb_array_length(public.admin_list_responses(971)), 2, 'l''admin voit les 2 votes');
 select is(
   (select array_agg(k order by k) from jsonb_object_keys(public.admin_list_responses(971) -> 0) k),
-  array['createdAt', 'id', 'optionId', 'status'],
+  array['createdAt', 'id', 'optionId', 'optionIds', 'status'],
   'ni clé d''idempotence ni donnée personnelle'
 );
 select ok(

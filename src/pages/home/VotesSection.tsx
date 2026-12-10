@@ -1,4 +1,5 @@
-// Votes en cours (ADR-013) : duels de guests et chansons d'entrée ouverts, à côté du défi du jour.
+// Votes en cours (ADR-013, ADR-017) : duels, chansons d'entrée et questions des Ultras ouverts, à
+// côté du défi du jour. Une question rappelle sa consigne (« Choisis de 2 à 3 réponses. »).
 // Chaque carte dit sa catégorie, sa fin et son nombre de participations (pas de personnes,
 // ADR-016), et mène à la page de vote. Rien quand aucun vote n'est ouvert.
 import { useEffect, useState } from 'react'
@@ -37,7 +38,7 @@ export function VotesSection() {
               className="flex h-full flex-col rounded-paper border border-signal p-5"
             >
               <p className="text-[0.8125rem] leading-none font-semibold tracking-[0.08em] text-signal uppercase">
-                {vote.kind === 'entrance_song' ? v.kind.entrance_song : v.kind.guest_duel}
+                {vote.kind && vote.kind !== 'setlist' ? v.kind[vote.kind] : v.kind.guest_duel}
               </p>
               <h3
                 id={`vote-${vote.id}`}
@@ -46,6 +47,11 @@ export function VotesSection() {
                 {vote.title}
               </h3>
               <p className="mt-2 text-body">{vote.description}</p>
+              {vote.kind === 'poll' && (
+                <p className="mt-2 text-caption font-semibold">
+                  {v.rule(vote.minSelections ?? 1, vote.maxSelections ?? 1)}
+                </p>
+              )}
               <p className="mt-3 text-caption text-muted">
                 {v.until(formatDate(vote.endsAt), formatTime(vote.endsAt))} ·{' '}
                 {v.count(formatNumber(vote.participations), vote.participations)}

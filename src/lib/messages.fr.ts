@@ -286,7 +286,27 @@ export const t = {
 
   /** Défis de vote (ADR-013 à ADR-016) : duel de guests et chanson d'entrée. */
   vote: {
-    kind: { guest_duel: 'Duel de guests', entrance_song: "Chanson d'entrée" },
+    kind: {
+      guest_duel: 'Duel de guests',
+      entrance_song: "Chanson d'entrée",
+      poll: 'Question des Ultras',
+    },
+    /** ADR-017 : consigne d'une question, selon ses bornes. */
+    rule: (min: number, max: number) =>
+      max === 1
+        ? 'Choisis une réponse.'
+        : min === max
+          ? `Choisis exactement ${min} réponses.`
+          : `Choisis de ${min} à ${max} réponses.`,
+    /** Compteur visible d'un choix multiple, « 1 / 3 ». */
+    counter: (n: number, max: number) => `${n} / ${max}`,
+    /** Ce qu'il reste à faire, annoncé aux lecteurs d'écran à chaque choix. */
+    remaining: (n: number, min: number, max: number) =>
+      n < min
+        ? `Encore ${min - n} ${plural(min - n, 'choix', 'choix')}.`
+        : n < max
+          ? `C'est bon. Tu peux encore en ajouter ${max - n}.`
+          : 'Maximum atteint.',
     sectionTitle: 'Votes en cours',
     sectionIntro: 'Un choix, un geste. Tu peux voter autant de fois que tu veux.',
     cta: 'VOTER',
@@ -297,8 +317,13 @@ export const t = {
     submit: 'Valider mon vote',
     sending: 'Envoi…',
     choose: 'Choisis une option avant de valider.',
+    chooseAtLeast: (min: number) => `Choisis au moins ${min} réponses avant de valider.`,
+    countError:
+      'Le nombre de choix ne correspond plus à la consigne. Vérifie ta sélection et valide à nouveau.',
+    multipleNote: 'Plusieurs réponses possibles : le total des pourcentages dépasse 100 %.',
     doneTitle: 'Vote enregistré',
-    doneChoice: (label: string) => `Ton choix : ${label}`,
+    doneChoice: (labels: readonly string[]) =>
+      labels.length > 1 ? `Tes choix : ${labels.join(', ')}` : `Ton choix : ${labels[0] ?? ''}`,
     again: 'Voter encore',
     againNote: 'Tu peux voter à nouveau : chaque participation compte.',
     results: 'Voir les résultats',
@@ -500,12 +525,15 @@ export const t = {
   voteCard: {
     myChoice: 'Mon choix',
     myEntrance: "Ma chanson d'entrée",
+    myChoices: 'Mes choix',
+    /** DEF-18, sur la carte collective d'une question à plusieurs réponses. */
+    multiple: 'plusieurs réponses par participation',
     versus: (other: string) => `contre ${other}`,
     results: 'Résultats du vote',
     participations: (count: string, n: number) =>
       `${count} ${n > 1 ? 'participations' : 'participation'}`,
     computedAt: (date: string, time: string) => `Mis à jour le ${date} à ${time}`,
-    others: (n: number) => `+ ${n} ${n > 1 ? 'autres titres' : 'autre titre'}`,
+    others: (n: number) => `+ ${n} ${n > 1 ? 'autres' : 'autre'}`,
     voteToo: 'Vote aussi :',
     seeResults: 'Tous les résultats :',
     /** RG-GST-05, sur l'image elle-même. */
@@ -518,15 +546,20 @@ export const t = {
     storyLabel: 'Télécharger la carte de mon vote au format story',
     resultsImageLabel: 'Télécharger la carte des résultats',
     resultsStoryLabel: 'Télécharger les résultats au format story',
+    square: 'Carré',
+    squareLabel: 'Télécharger la carte de mon vote au format carré',
+    resultsSquareLabel: 'Télécharger les résultats au format carré',
     linkLabel: 'Copier le lien du vote',
     shareTitle: (title: string) => `Vote : ${title}`,
-    shareText: (choice: string, title: string, url: string) =>
-      `J'ai voté « ${choice} » pour ${title}. Vote aussi : ${url}`,
+    shareText: (choices: readonly string[], title: string, url: string) =>
+      `J'ai voté « ${choices.join(' », « ')} » pour ${title}. Vote aussi : ${url}`,
     resultsText: (title: string, url: string) => `Résultats du vote ${title} : ${url}`,
     fileName: (id: number) => `mon-vote-defi-${id}.png`,
     storyFileName: (id: number) => `mon-vote-defi-${id}-story.png`,
     resultsFileName: (id: number) => `resultats-defi-${id}.png`,
     resultsStoryFileName: (id: number) => `resultats-defi-${id}-story.png`,
+    squareFileName: (id: number) => `mon-vote-defi-${id}-carre.png`,
+    resultsSquareFileName: (id: number) => `resultats-defi-${id}-carre.png`,
     shareHeading: 'Partage ton vote',
     resultsShareHeading: 'Partage les résultats',
   },

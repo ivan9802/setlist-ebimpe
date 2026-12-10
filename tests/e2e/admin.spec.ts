@@ -320,13 +320,16 @@ test.describe('défis quotidiens (maquettes 21 et 22, ADR-010)', () => {
     // Création : contrôle de saisie, puis brouillon.
     await page.getByRole('button', { name: 'Nouveau défi' }).click()
     const panel = page.getByRole('dialog', { name: 'Nouveau défi' })
-    await panel.getByRole('button', { name: 'Enregistrer' }).click()
+    // Une question par défaut (ADR-017) ; une set-list n'a qu'une étape.
+    await panel.getByRole('radio', { name: 'Set-list' }).check()
+    await expect(panel.getByRole('navigation', { name: 'Étapes du défi' })).toHaveCount(0)
+    await panel.getByRole('button', { name: 'Enregistrer le brouillon' }).click()
     await expect(panel.getByText('Champ obligatoire.').first()).toBeVisible()
     await panel.getByLabel('Titre *').fill('Le titre de la fin')
     await panel.getByLabel('Consigne *').fill('Celui qui doit fermer le concert.')
     await panel.getByLabel('Début').fill('2030-01-01T00:00')
     await panel.getByLabel('Fin').fill('2030-01-02T00:00')
-    await panel.getByRole('button', { name: 'Enregistrer' }).click()
+    await panel.getByRole('button', { name: 'Enregistrer le brouillon' }).click()
     await expect(page.getByText('Défi enregistré.')).toBeVisible()
     await expect(table.getByText('Brouillon')).toBeVisible()
 
@@ -340,11 +343,12 @@ test.describe('défis quotidiens (maquettes 21 et 22, ADR-010)', () => {
 
     // Un second brouillon sur le même créneau ne peut pas être publié.
     await page.getByRole('button', { name: 'Nouveau défi' }).click()
+    await panel.getByRole('radio', { name: 'Set-list' }).check()
     await panel.getByLabel('Titre *').fill('Le doublon')
     await panel.getByLabel('Consigne *').fill('Même créneau.')
     await panel.getByLabel('Début').fill('2030-01-01T12:00')
     await panel.getByLabel('Fin').fill('2030-01-01T18:00')
-    await panel.getByRole('button', { name: 'Enregistrer' }).click()
+    await panel.getByRole('button', { name: 'Enregistrer le brouillon' }).click()
     await table.getByRole('button', { name: 'Publier : Le doublon' }).click()
     await publish.getByRole('button', { name: 'Publier' }).click()
     await expect(
@@ -367,8 +371,8 @@ test.describe('défis quotidiens (maquettes 21 et 22, ADR-010)', () => {
   })
 })
 
-test.describe('défis de vote (ADR-013 à ADR-016, scénarios 6 et 7)', () => {
-  test('6 : création d’un duel, options manquantes refusées, 2 guests, publication', async ({
+test.describe('défis de vote (ADR-013 à ADR-019, scénarios 1, 6, 7, 9 et 11)', () => {
+  test('1 et 9 : question sur les guests en étapes, catalogue, ordre, règle, aperçu, publication', async ({
     page,
   }, info) => {
     desktopOnly(info)
@@ -380,71 +384,140 @@ test.describe('défis de vote (ADR-013 à ADR-016, scénarios 6 et 7)', () => {
 
     await page.getByRole('button', { name: 'Nouveau défi' }).click()
     const panel = page.getByRole('dialog', { name: 'Nouveau défi' })
-    await panel.getByRole('radio', { name: 'Duel de guests' }).check()
-    await expect(panel.getByRole('radio', { name: 'Les guests' })).toHaveCount(0)
-    await panel.getByLabel('Titre *').fill('Duel du nouvel an')
-    await panel.getByLabel('Consigne *').fill('Qui doit monter sur scène avec Himra ?')
-    await panel.getByLabel('Série (facultatif)').fill('duel-nouvel-an')
+    const steps = panel.getByRole('navigation', { name: 'Étapes du défi' })
+    await expect(steps.getByRole('button')).toHaveCount(4)
+    await expect(panel.getByRole('radio', { name: 'Question des Ultras' })).toBeChecked()
+    // DEF-19 : plus de nouveau duel ni de chanson d'entrée.
+    await expect(panel.getByRole('radio', { name: 'Duel de guests' })).toHaveCount(0)
+
+    // Étape 1 : « Suivant » vérifie l'étape.
+    await panel.getByRole('button', { name: 'Suivant' }).click()
+    await expect(panel.getByText('Champ obligatoire.').first()).toBeVisible()
+    await panel.getByLabel('Titre *').fill('Trois guests pour le stade')
+    await panel.getByLabel('Question ou consigne *').fill('Qui doit monter sur scène avec Himra ?')
+    await panel.getByLabel('Série (facultatif)').fill('question-guests')
     await panel.getByLabel('Début').fill('2030-01-01T00:00')
     await panel.getByLabel('Fin').fill('2030-01-02T00:00')
-    await panel.getByLabel('Guest 1').selectOption({ label: 'Artiste Test Alpha' })
+    await panel.getByRole('button', { name: 'Suivant' }).click()
+
+    // Étape 2 : source, recherche, sélection, ordre.
+    await expect(steps.getByRole('button', { name: '2. Catalogue' })).toHaveAttribute(
+      'aria-current',
+      'step',
+    )
+    await panel.getByRole('radio', { name: 'Guests' }).check()
+    const catalog = panel.getByRole('group', { name: 'Catalogue (éléments actifs)' })
+    await panel.getByLabel('Rechercher un guest').fill('Alpha')
+    await expect(catalog.getByRole('checkbox')).toHaveCount(1)
+    await catalog.getByRole('checkbox', { name: /Artiste Test Alpha/ }).check()
+    await panel.getByLabel('Rechercher un guest').fill('')
+    await catalog.getByRole('checkbox', { name: /Artiste Test Bêta/ }).check()
+    await panel.getByRole('button', { name: 'Monter Artiste Test Bêta' }).click()
+    await expect(panel.getByRole('button', { name: 'Monter Artiste Test Bêta' })).toBeDisabled()
     await expectNoSeriousViolations(page)
-    await panel.getByRole('button', { name: 'Enregistrer' }).click()
-    await expect(page.getByText('Défi enregistré.')).toBeVisible()
+    await panel.getByRole('button', { name: 'Suivant' }).click()
 
-    // Un seul guest : le brouillon est gardé, la publication refusée avec la raison.
-    await table.getByRole('button', { name: 'Publier : Duel du nouvel an' }).click()
-    const publish = page.getByRole('dialog', { name: 'Publier ce défi ?' })
-    await publish.getByRole('button', { name: 'Publier' }).click()
-    await expect(publish.getByText('Options refusées', { exact: false })).toBeVisible()
-    await publish.getByRole('button', { name: 'Annuler' }).click()
+    // Étape 3 : plusieurs réponses, bornes vérifiées.
+    await panel.getByRole('radio', { name: 'Plusieurs réponses' }).check()
+    await panel.getByLabel('Minimum').fill('3')
+    await panel.getByRole('button', { name: 'Suivant' }).click()
+    await expect(panel.getByText('Le maximum doit être au moins égal au minimum.')).toBeVisible()
+    await panel.getByLabel('Minimum').fill('1')
+    await expect(panel.getByText('Choisis de 1 à 2 réponses.')).toBeVisible()
+    await panel.getByRole('button', { name: 'Suivant' }).click()
 
-    await table.getByRole('button', { name: 'Modifier : Duel du nouvel an' }).click()
-    const edit = page.getByRole('dialog', { name: 'Modifier le défi' })
-    await expect(edit.getByLabel('Guest 1')).toHaveValue('1')
-    await edit.getByLabel('Guest 2').selectOption({ label: 'Artiste Test Bêta' })
-    await edit.getByRole('button', { name: 'Enregistrer' }).click()
-    await expect(page.getByText('Défi enregistré.')).toBeVisible()
-
-    await table.getByRole('button', { name: 'Publier : Duel du nouvel an' }).click()
-    await publish.getByRole('button', { name: 'Publier' }).click()
+    // Étape 4 : l'aperçu est le formulaire du fan, sans envoi.
+    const preview = panel.getByRole('region', { name: 'Aperçu mobile (360 px)' })
+    await expect(preview.getByRole('checkbox')).toHaveCount(2)
+    await expect(preview.getByRole('checkbox').first()).toHaveAccessibleName(/Artiste Test Bêta/)
+    await preview.getByRole('checkbox').first().check()
+    await expect(preview.getByText("C'est bon. Tu peux encore en ajouter 1.")).toBeVisible()
+    await expectNoSeriousViolations(page)
+    // Début dans le futur : le bouton dit « Programmer ».
+    await panel.getByRole('button', { name: 'Programmer' }).click()
     await expect(page.getByText('Défi publié.')).toBeVisible()
-    const created = fake.challenges.rows.find((c) => c.title === 'Duel du nouvel an')
+
+    const created = fake.challenges.rows.find((c) => c.title === 'Trois guests pour le stade')
     expect(created).toMatchObject({
-      kind: 'guest_duel',
-      series_key: 'duel-nouvel-an',
+      kind: 'poll',
+      series_key: 'question-guests',
+      answer_source: 'guests',
+      min_selections: 1,
+      max_selections: 2,
       state: 'scheduled',
     })
-    expect(created?.options.map((o) => o.guestId)).toEqual([1, 2])
-
-    // Publié : type et options figés.
-    await table.getByRole('button', { name: 'Modifier : Duel du nouvel an' }).click()
-    await expect(edit.getByRole('radio', { name: 'Duel de guests' })).toBeDisabled()
-    await expect(edit.getByText('Options figées depuis la publication.')).toBeVisible()
-    await expect(edit.getByRole('listitem')).toHaveText(['Artiste Test Alpha', 'Artiste Test Bêta'])
+    expect(created?.options.map((o) => o.guestId)).toEqual([2, 1])
   })
 
-  test('6 bis : chanson d’entrée, 2 titres choisis dans le catalogue', async ({ page }, info) => {
+  test('11 : publication arrêtée à l’étape en défaut, brouillon gardé sans doublon', async ({
+    page,
+  }, info) => {
     desktopOnly(info)
     const fake = await mockAdmin(page)
     await signIn(page)
     await page.getByRole('link', { name: 'Défis' }).click()
     await page.getByRole('button', { name: 'Nouveau défi' }).click()
     const panel = page.getByRole('dialog', { name: 'Nouveau défi' })
-    await panel.getByRole('radio', { name: "Chanson d'entrée" }).check()
-    await panel.getByLabel('Titre *').fill("La chanson d'entrée")
-    await panel.getByLabel('Consigne *').fill('Le titre qui doit lancer le concert.')
+    await panel.getByLabel('Titre *').fill('Un seul son')
+    await panel.getByLabel('Question ou consigne *').fill('Le son qui ouvre le concert.')
     await panel.getByLabel('Début').fill('2030-02-01T00:00')
     await panel.getByLabel('Fin').fill('2030-02-02T00:00')
-    const tracks = panel.getByRole('checkbox')
-    await tracks.nth(0).check()
-    await tracks.nth(1).check()
-    await expect(panel.getByText('2 / 20 titres choisis')).toBeVisible()
-    await panel.getByRole('button', { name: 'Enregistrer' }).click()
+    await panel.getByRole('button', { name: 'Suivant' }).click()
+    const catalog = panel.getByRole('group', { name: 'Catalogue (éléments actifs)' })
+    await catalog.getByRole('checkbox').first().check()
+    // Un brouillon peut garder une seule option.
+    await panel.getByRole('button', { name: 'Enregistrer le brouillon' }).click()
     await expect(page.getByText('Défi enregistré.')).toBeVisible()
-    const created = fake.challenges.rows.find((c) => c.title === "La chanson d'entrée")
-    expect(created?.kind).toBe('entrance_song')
-    expect(created?.options).toHaveLength(2)
+    expect(fake.challenges.rows.filter((c) => c.title === 'Un seul son')).toHaveLength(1)
+
+    const table = page.getByRole('table', { name: 'Défis, du plus récent au plus ancien' })
+    await table.getByRole('button', { name: 'Modifier : Un seul son' }).click()
+    const edit = page.getByRole('dialog', { name: 'Modifier le défi' })
+    await edit.getByRole('button', { name: '4. Aperçu' }).click()
+    await edit.getByRole('button', { name: 'Programmer' }).click()
+    // Ramené au catalogue, avec la raison.
+    await expect(edit.getByRole('button', { name: '2. Catalogue' })).toHaveAttribute(
+      'aria-current',
+      'step',
+    )
+    await expect(edit.getByText('Options refusées', { exact: false })).toBeVisible()
+    await edit
+      .getByRole('group', { name: 'Catalogue (éléments actifs)' })
+      .getByRole('checkbox')
+      .nth(1)
+      .check()
+    await edit.getByRole('button', { name: '4. Aperçu' }).click()
+    await edit.getByRole('button', { name: 'Programmer' }).click()
+    await expect(page.getByText('Défi publié.')).toBeVisible()
+    const rows = fake.challenges.rows.filter((c) => c.title === 'Un seul son')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ state: 'scheduled', answer_source: 'tracks' })
+    expect(rows[0]?.options).toHaveLength(2)
+  })
+
+  test('6 : un duel publié s’ouvre sur son aperçu, catalogue et règle figés', async ({
+    page,
+  }, info) => {
+    desktopOnly(info)
+    await mockAdmin(page)
+    await signIn(page)
+    await page.getByRole('link', { name: 'Défis' }).click()
+    const table = page.getByRole('table', { name: 'Défis, du plus récent au plus ancien' })
+    await table.getByRole('button', { name: 'Modifier : Qui doit monter sur scène ?' }).click()
+    const edit = page.getByRole('dialog', { name: 'Modifier le défi' })
+    await expect(edit.getByText('Défi publié : catalogue et règle sont figés.')).toBeVisible()
+    const preview = edit.getByRole('region', { name: 'Aperçu mobile (360 px)' })
+    await expect(preview.getByRole('radio')).toHaveCount(2)
+    await expect(edit.getByRole('button', { name: /^(Publier|Programmer)$/ })).toHaveCount(0)
+
+    await edit.getByRole('button', { name: '2. Catalogue' }).click()
+    await expect(edit.getByRole('radio', { name: 'Guests' })).toBeDisabled()
+    await expect(edit.getByRole('button', { name: /^Monter / })).toHaveCount(0)
+    await expect(
+      edit.getByRole('region', { name: /Options retenues/ }).getByRole('listitem'),
+    ).toHaveText(['1.Artiste Test Alpha', '2.Artiste Test Bêta'])
+    await edit.getByRole('button', { name: '1. Informations' }).click()
+    await expect(edit.getByRole('radio', { name: 'Duel de guests' })).toBeDisabled()
   })
 
   test('7 : participations d’un vote, exclusion journalisée, export, puis clôture', async ({
@@ -479,6 +552,17 @@ test.describe('défis de vote (ADR-013 à ADR-016, scénarios 6 et 7)', () => {
       details: { comment: 'Rafale suspecte' },
     })
     await dialog.getByRole('button', { name: 'Fermer' }).last().click()
+
+    // Résultats détaillés, sans seuil, et leur export (ADR-019).
+    await row.getByRole('button', { name: `Résultats détaillés : ${duel}` }).click()
+    const results = page.getByRole('dialog', { name: `Résultats : ${duel}` })
+    await expect(results.getByRole('list', { name: 'Classement des options' })).toBeVisible()
+    await expect(results.getByText('Participations valides', { exact: true })).toBeVisible()
+    await expectNoSeriousViolations(page)
+    const csv = page.waitForEvent('download')
+    await results.getByRole('button', { name: 'Exporter les résultats' }).click()
+    expect((await csv).suggestedFilename()).toBe('resultats-defi-3.csv')
+    await results.getByRole('button', { name: 'Fermer' }).last().click()
 
     // Clôture : le vote passe « Terminé », ses participations restent lisibles.
     await row.getByRole('button', { name: `Clôturer : ${duel}` }).click()

@@ -7,6 +7,8 @@ import {
   type AdminChallenge,
   type AdminChallengeOption,
   type AdminChallengeResponse,
+  type AdminChallengeResults,
+  type AdminChallengeTimeline,
   type ChallengeFailure,
   type ChallengeInput,
 } from '../../../shared/admin-contracts.ts'
@@ -14,7 +16,14 @@ import type { ChallengeInputField } from '../../../shared/challenges.ts'
 import { adminClient } from './client.ts'
 import { failureOf, type AdminFailure, type Db } from './data.ts'
 
-export type { AdminChallenge, AdminChallengeOption, AdminChallengeResponse, ChallengeInput }
+export type {
+  AdminChallenge,
+  AdminChallengeOption,
+  AdminChallengeResponse,
+  AdminChallengeResults,
+  AdminChallengeTimeline,
+  ChallengeInput,
+}
 
 /** Échec d'une procédure de défi : échec général, ou règle propre aux défis. */
 export type ChallengeError = {
@@ -23,8 +32,9 @@ export type ChallengeError = {
   field?: ChallengeErrorField
 }
 
-/** Champs du formulaire, plus le type et les options d'un vote (ADR-015). */
-export type ChallengeErrorField = ChallengeInputField | 'kind' | 'options'
+/** Champs du formulaire, plus le type, les options et la règle d'un vote (ADR-015, ADR-017). */
+export type ChallengeErrorField =
+  ChallengeInputField | 'kind' | 'options' | 'answerSource' | 'minSelections' | 'maxSelections'
 
 export type ChallengeResult<T> = { ok: true; value: T } | { ok: false; error: ChallengeError }
 
@@ -37,6 +47,9 @@ const FIELDS: readonly ChallengeErrorField[] = [
   'seriesKey',
   'kind',
   'options',
+  'answerSource',
+  'minSelections',
+  'maxSelections',
 ]
 
 function fieldOf(details: string | null | undefined): ChallengeErrorField | undefined {
@@ -88,6 +101,9 @@ export function saveChallenge(input: ChallengeInput, db: Db = adminClient()) {
       p_focus: input.focus ?? 'tracks',
       p_kind: input.kind ?? null,
       p_series_key: input.seriesKey?.trim() || null,
+      p_answer_source: input.answerSource ?? null,
+      p_min_selections: input.minSelections ?? null,
+      p_max_selections: input.maxSelections ?? null,
     }),
   )
 }
@@ -115,7 +131,14 @@ export function excludeResponse(id: number, comment: string, db: Db = adminClien
   )
 }
 
-/** Export CSV des participations d'un vote : une ligne par vote, sans donnée personnelle. */
+/** ADR-018 : choix d'une participation, y compris celles lues avant la migration du moteur. */
+export const responseOptionIds = (r: AdminChallengeResponse): number[] =>
+  r.optionIds ?? (r.optionId === null ? [] : [r.optionId])
+
+/**
+ * Export CSV des participations d'un vote : une ligne par participation, sans donnée personnelle.
+ * Plusieurs choix : identifiants et libellés séparés par « | ».
+ */
 export function responsesCsvRows(
   responses: readonly AdminChallengeResponse[],
   options: readonly AdminChallengeOption[],
@@ -123,7 +146,40 @@ export function responsesCsvRows(
   const label = new Map(options.map((o) => [o.id, o.label]))
   return [
     ['id', 'option_id', 'option', 'statut', 'date'],
-    ...responses.map((r) => [r.id, r.optionId, label.get(r.optionId) ?? '', r.status, r.createdAt]),
+    ...responses.map((r) => {
+      const ids = responseOptionIds(r)
+      return [
+        r.id,
+        ids.join('|'),
+        ids.map((id) => label.get(id) ?? '').join(' | '),
+        r.status,
+        r.createdAt,
+      ]
+    }),
+  ]
+}
+
+/** ADR-019 : résultats d'un vote pour l'admin, sans seuil. */
+export function getChallengeResults(id: number, db: Db = adminClient()) {
+  return call<AdminChallengeResults>(db.rpc('admin_challenge_results', { p_id: id }))
+}
+
+/** ADR-019 : participations valides par heure. */
+export function getChallengeTimeline(id: number, db: Db = adminClient()) {
+  return call<AdminChallengeTimeline>(db.rpc('admin_challenge_timeline', { p_id: id }))
+}
+
+/** Export CSV des résultats d'un vote : une ligne par option, dans l'ordre des options. */
+export function resultsCsvRows(results: AdminChallengeResults): (string | number)[][] {
+  return [
+    ['position', 'option', 'participations', 'pourcentage', 'calcul'],
+    ...results.options.map((o) => [
+      o.position,
+      o.label,
+      o.responses,
+      o.percent ?? '',
+      results.computedAt,
+    ]),
   ]
 }
 
@@ -155,7 +211,8 @@ export function availableActions(
 } {
   const entries = c.participations.valid + c.participations.excluded
   return {
-    // Un vote reçu par erreur peut être exclu ; la liste reste lisible après la clôture.
+    // Un vote reçu par erreur peut être exclu ; la liste reste lisible après la clôture. Les
+    // résultats détaillés suivent la même règle.
     responses: (c.kind ?? 'setlist') !== 'setlist' && c.status !== 'draft',
     edit: c.status === 'draft' || c.status === 'scheduled' || c.status === 'active',
     publish: c.status === 'draft',

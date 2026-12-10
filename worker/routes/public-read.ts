@@ -14,7 +14,7 @@
 //
 // Ouverture et fermeture de la campagne : `isOpen` peut retarder de CATALOG_TTL_MS sur l'heure
 // réglée. La base reste seule juge à la soumission (submit_playlist vérifie la campagne).
-import { CHALLENGES_TTL_MS } from '../../shared/constants.ts'
+import { CHALLENGE_STATS_TTL_MS, CHALLENGES_TTL_MS } from '../../shared/constants.ts'
 import { rpc } from '../db.ts'
 import type { Env } from '../env.ts'
 import { AppError } from '../errors.ts'
@@ -154,7 +154,7 @@ export function challengeReadOf(pathname: string): { name: ChallengeReadName; id
 }
 
 /**
- * GET /api/challenges/:id/stats et /options : 30 s en mémoire par défi et par lecture. 404 si la
+ * GET /api/challenges/:id/stats (5 s, DEF-18) et /options (30 s) : en mémoire par défi. 404 si la
  * base renvoie null (défi inconnu, brouillon ou annulé ; pour les options, défi setlist aussi).
  */
 export async function challengeReadResponse(
@@ -169,7 +169,7 @@ export async function challengeReadResponse(
       key: `${CHALLENGE_STATS_PREFIX}${name === 'stats' ? '' : `${name}:`}${id}`,
       fn: CHALLENGE_READS[name],
       args: { p_id: id },
-      ttlMs: CHALLENGES_TTL_MS,
+      ttlMs: name === 'stats' ? CHALLENGE_STATS_TTL_MS : CHALLENGES_TTL_MS,
     },
     env,
     now,

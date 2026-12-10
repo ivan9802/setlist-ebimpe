@@ -21,11 +21,19 @@ type Props = {
   onStory: () => void
   storyBusy: boolean
   onLink: () => void
+  /** ADR-020 : carré 1 080 × 1 080, proposé pour les cartes de vote. */
+  onSquare?: (() => void) | undefined
+  squareBusy?: boolean
   /** Sprint G4 : story « Mon casting », seulement si la set-list a au moins un guest. */
   onCastingStory?: (() => void) | undefined
   castingStoryBusy?: boolean
   /** Libellés propres à l'objet partagé (carte de vote, ADR-015) ; sinon ceux de la set-list. */
-  labels?: Partial<Record<'image' | 'imageLabel' | 'story' | 'storyLabel' | 'linkLabel', string>>
+  labels?: Partial<
+    Record<
+      'image' | 'imageLabel' | 'story' | 'storyLabel' | 'square' | 'squareLabel' | 'linkLabel',
+      string
+    >
+  >
   className?: string | undefined
 }
 
@@ -40,6 +48,8 @@ export function ShareBar({
   onStory,
   storyBusy,
   onLink,
+  onSquare,
+  squareBusy = false,
   onCastingStory,
   castingStoryBusy = false,
   labels = {},
@@ -68,7 +78,10 @@ export function ShareBar({
           {t.share.shareImage}
         </Button>
       )}
-      <div className={cx('grid gap-[1.125rem]', linkShare ? 'grid-cols-2' : 'grid-cols-3')}>
+      {/* Quatre boutons ou plus : deux par ligne, pour garder 44 px de cible à 320 px. */}
+      <div
+        className={cx('grid gap-[1.125rem]', linkShare || onSquare ? 'grid-cols-2' : 'grid-cols-3')}
+      >
         {linkShare && (
           <Button variant="secondary" size="compact" onClick={linkShare}>
             {t.share.native}
@@ -94,6 +107,18 @@ export function ShareBar({
         >
           {labels.story ?? t.share.story}
         </Button>
+        {onSquare && (
+          <Button
+            variant="secondary"
+            onClick={onSquare}
+            loading={squareBusy}
+            loadingLabel={t.share.imageBusy}
+            aria-label={labels.squareLabel}
+            size="compact"
+          >
+            {labels.square}
+          </Button>
+        )}
         <Button
           variant="secondary"
           onClick={onLink}

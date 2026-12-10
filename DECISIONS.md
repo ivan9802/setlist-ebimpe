@@ -15,6 +15,10 @@ Voir [`docs/adr/README.md`](docs/adr/README.md) pour ADR-001 à ADR-009 (socle d
 | [014](docs/adr/014-votes-independants.md) | Votes indépendants des set-lists : `challenge_options`, `challenge_responses`, compteurs dans `refresh_stats`, seuil de 10 | 07/12/2026 |
 | [015](docs/adr/015-types-defis-cartes.md) | Types `setlist`, `guest_duel`, `entrance_song` ; options verrouillées à la publication ; quatre modèles de carte | 07/12/2026 |
 | [016](docs/adr/016-participations-repetees.md) | Votes répétés : idempotence par défi, aucune unicité par personne, Turnstile et `VOTE_LIMITER` | 07/12/2026 |
+| [017](docs/adr/017-moteur-defis-configurables.md) | Moteur de défis configurables : type `poll`, source (`tracks`, `guests`), minimum et maximum de choix ; remplace ADR-015 §1 et §2 | 10/12/2026 |
+| [018](docs/adr/018-participations-plusieurs-choix.md) | Participations à plusieurs choix : `challenge_response_items`, `submit_challenge_response_v2`, ancien contrat gardé | 10/12/2026 |
+| [019](docs/adr/019-resultats-rapides.md) | Résultats des votes : compteurs tenus dans la transaction du vote, cache de 5 s ; remplace DEF-14 | 10/12/2026 |
+| [020](docs/adr/020-cartes-defis-generiques.md) | Cartes génériques des défis, format carré ; remplace ADR-015 §4 et DEF-13 | 10/12/2026 |
 
 ## Décisions du porteur
 
@@ -36,3 +40,12 @@ Voir [`docs/adr/README.md`](docs/adr/README.md) pour ADR-001 à ADR-009 (socle d
 | DEF-14 | Résultats des votes : jusqu'à 90 s de retard affiché (calcul chaque minute, cache 30 s), `computedAt` visible | 07/12/2026 |
 | DEF-15 | Votes : Turnstile à chaque participation, `VOTE_LIMITER` à 30 par minute et par adresse IP (ADR-016) | 07/12/2026 |
 | DEF-16 | Maquettes basse fidélité des écrans de vote et du constructeur admin avant le sprint 2 des votes | 07/12/2026 |
+| DEF-17 | Moteur de défis configurables : type `poll` (ADR-017), qui remplace « pas de moteur générique » (ADR-015). Audit `docs/audit/evolution-moteur-defis.md`, décision D1 | 10/12/2026 |
+| DEF-18 | Résultats des votes (ADR-019) : 15 s de retard au plus (compteurs tenus à chaque vote, cache de 5 s, relecture de 10 s), remplace DEF-14 ; pourcentage = part des participations qui ont choisi l'option, la somme dépasse 100 en choix multiple (D2, D6) | 10/12/2026 |
+| DEF-19 | `guest_duel` et `entrance_song` restent lus mais ne se créent plus ; un duel devient une question guests à choix unique (D3) | 10/12/2026 |
+| DEF-20 | Format carré 1 080 × 1 080 ajouté aux cartes (ADR-020), remplace DEF-13 (D4) | 10/12/2026 |
+| DEF-21 | Jusqu'à 60 options par question (57 guests au catalogue) (D5) | 10/12/2026 |
+| DEF-22 | Pas de visuel propre à un défi en V1 (UC-14) (D7) | 10/12/2026 |
+| DEF-23 | Travail sur `feat/moteur-defis`, créée depuis `origin/develop` (D9) | 10/12/2026 |
+| DEF-24 | Maquettes courtes du constructeur et du choix multiple avant le sprint 2 du moteur (D10) | 10/12/2026 |
+| DEF-25 | Bornes de sélection vérifiées par la base seulement ; le Worker vérifie la forme et les doublons (ADR-018, D8) | 10/12/2026 |

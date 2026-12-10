@@ -1,9 +1,10 @@
-// POST /api/challenges/:id/responses (ADR-014, ADR-016, docs/api/defis-votes.md §2) : un vote à
-// un duel de guests ou à une chanson d'entrée. Même enchaînement que /api/submit : gardes (type,
-// origine, débit par IP, taille, champ piège) → Turnstile (action « vote ») → schéma Zod →
-// submit_challenge_response avec la clé secrète. La base vérifie le défi et l'option.
+// POST /api/challenges/:id/responses (ADR-014, ADR-016, ADR-018, docs/api/defis-votes.md §2) : une
+// participation à un vote, d'un ou plusieurs choix. Même enchaînement que /api/submit : gardes
+// (type, origine, débit par IP, taille, champ piège) → Turnstile (action « vote ») → schéma Zod →
+// submit_challenge_response_v2 avec la clé secrète. La base vérifie le défi, ses bornes et les
+// options dans une transaction (DEF-25).
 import type { VoteResponse } from '../../shared/api-types.ts'
-import { VoteSchema } from '../../shared/schemas.ts'
+import { VoteSchema, voteOptionIds } from '../../shared/schemas.ts'
 import { rpc } from '../db.ts'
 import type { Env } from '../env.ts'
 import { AppError } from '../errors.ts'
@@ -48,23 +49,34 @@ export async function vote(
 
   const parsed = VoteSchema.safeParse(body)
   if (!parsed.success) {
-    const onOption = parsed.error.issues.some((issue) => issue.path[0] === 'optionId')
-    throw new AppError('validation', onOption ? { fields: { optionId: 'invalid' } } : {})
+    const onOption = parsed.error.issues.some(
+      (issue) => issue.path[0] === 'optionIds' || issue.path[0] === 'optionId',
+    )
+    throw new AppError(
+      'validation',
+      onOption ? { fields: { optionIds: 'invalid', optionId: 'invalid' } } : {},
+    )
   }
 
-  const result = await rpc<{ optionId: number; created: boolean }>(
+  const result = await rpc<{ optionIds: number[]; created: boolean }>(
     env,
-    'submit_challenge_response',
+    'submit_challenge_response_v2',
     {
       p_challenge_id: challengeId,
-      p_option_id: parsed.data.optionId,
+      p_option_ids: voteOptionIds(parsed.data),
       p_idempotency_key: parsed.data.idempotencyKey,
     },
   )
-  if (!result || !Number.isInteger(result.optionId) || typeof result.created !== 'boolean') {
+  const optionIds = result?.optionIds
+  if (
+    !Array.isArray(optionIds) ||
+    optionIds.length === 0 ||
+    !optionIds.every(Number.isInteger) ||
+    typeof result?.created !== 'boolean'
+  ) {
     throw new AppError('internal', {}, { cause: new Error('db_unexpected_result') })
   }
-  const payload: VoteResponse = { optionId: result.optionId }
+  const payload: VoteResponse = { optionIds, optionId: optionIds[0] as number }
   // 201 pour un nouveau vote, 200 pour une répétition de la même clé (ADR-016).
   return {
     response: json(payload, result.created ? 201 : 200, { 'x-request-id': requestId }),

@@ -1,12 +1,12 @@
-// Page de vote (ADR-014 à ADR-016) : /defis/:id/voter. Un duel de guests (2 monogrammes, jamais de
-// portrait, UC-14) ou une chanson d'entrée (2 à 20 titres). Un choix, Turnstile (action « vote »),
-// puis la confirmation : on peut revoter, chaque vote est une participation de plus.
+// Page de vote (ADR-014 à ADR-018) : /defis/:id/voter. Un duel de guests (2 monogrammes, jamais de
+// portrait, UC-14), une chanson d'entrée ou une question des Ultras (titres ou guests, un ou
+// plusieurs choix entre un minimum et un maximum). Turnstile (action « vote »), puis la
+// confirmation : on peut revoter, chaque vote est une participation de plus.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import type { ChallengeOptions, ChallengeSummary } from '../../../shared/api-types.ts'
 import { challengeStatusAt } from '../../../shared/challenges.ts'
 import { CHALLENGES_TTL_MS } from '../../../shared/constants.ts'
-import { guestMonogram } from '../../components/guests/GuestCard.tsx'
 import { IndependenceNote } from '../../components/layout/IndependenceNote.tsx'
 import { Banner } from '../../components/ui/Banner.tsx'
 import { Button, ButtonLink } from '../../components/ui/Button.tsx'
@@ -19,9 +19,9 @@ import {
   type Verifier,
 } from '../../features/submit/turnstile.ts'
 import { useVote } from '../../features/votes/useVote.ts'
+import { VoteOptions } from '../../features/votes/VoteOptions.tsx'
 import { VoteShare } from '../../features/votes/VoteShare.tsx'
 import { readChallengeOptions, type ApiError } from '../../lib/api.ts'
-import { cx } from '../../lib/cx.ts'
 import { env } from '../../lib/env.ts'
 import { formatDate, formatTime } from '../../lib/format.ts'
 import { messageFor, t } from '../../lib/messages.fr.ts'
@@ -62,10 +62,11 @@ function useOptions(id: number) {
   return useResource(`challenge-options:${id}`, fetcher, { staleTime: CHALLENGES_TTL_MS })
 }
 
-/** Message d'un refus : vote clos, option retirée, sinon le message commun. */
+/** Message d'un refus : vote clos, nombre de choix, option retirée, sinon le message commun. */
 export function voteErrorMessage(error: ApiError): string {
   if (error.code === 'challenge_closed') return v.closedError
-  if (error.fields?.optionId) return v.optionError
+  if (error.fields?.optionIds === 'count') return v.countError
+  if (error.fields?.optionIds || error.fields?.optionId) return v.optionError
   return messageFor(error.code)
 }
 
@@ -78,7 +79,7 @@ function Vote({ id }: { id: number }) {
   const verifierRef = useRef<Verifier | null>(null)
   const honeypotRef = useRef<HTMLInputElement>(null)
   const doneRef = useRef<HTMLHeadingElement>(null)
-  const [choice, setChoice] = useState<number | null>(null)
+  const [choice, setChoice] = useState<number[]>([])
   const [missing, setMissing] = useState(false)
 
   useEffect(() => {
@@ -108,12 +109,17 @@ function Vote({ id }: { id: number }) {
     ? challengeStatusAt({ state: 'scheduled', ...summary }, new Date())
     : 'active'
   const options = data?.options ?? []
-  const label = (optionId: number | null) => options.find((o) => o.id === optionId)?.label ?? ''
+  const label = (optionId: number) => options.find((o) => o.id === optionId)?.label ?? ''
   const isDuel = data?.kind === 'guest_duel'
+  // Un vote d'avant le moteur n'a pas de bornes : un seul choix.
+  const min = data?.minSelections ?? 1
+  const max = data?.maxSelections ?? 1
+  // RG-GST-05 : des guests sont toujours présentés comme des souhaits de fans.
+  const aboutGuests = isDuel || data?.answerSource === 'guests'
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
-    if (choice === null) {
+    if (choice.length < min) {
       setMissing(true)
       return
     }
@@ -134,7 +140,7 @@ function Vote({ id }: { id: number }) {
           </p>
         </>
       )}
-      {isDuel && <p className="mt-1 text-caption text-muted">{v.guestsNote}</p>}
+      {aboutGuests && <p className="mt-1 text-caption text-muted">{v.guestsNote}</p>}
 
       {!data && loadError ? (
         <Banner
@@ -171,12 +177,12 @@ function Vote({ id }: { id: number }) {
           >
             {v.doneTitle}
           </h2>
-          <p className="mt-2 font-semibold">{v.doneChoice(label(recorded))}</p>
+          <p className="mt-2 font-semibold">{v.doneChoice((recorded ?? []).map(label))}</p>
           <p className="mt-2 text-caption text-muted">{v.againNote}</p>
           <div className="mt-4 flex flex-col gap-3">
             <Button
               onClick={() => {
-                setChoice(null)
+                setChoice([])
                 again()
               }}
               fullWidth
@@ -198,76 +204,35 @@ function Vote({ id }: { id: number }) {
                 challengeId={id}
                 kind={data.kind}
                 title={summary?.title ?? ''}
-                choice={label(recorded)}
-                other={isDuel ? (options.find((o) => o.id !== recorded)?.label ?? null) : null}
+                question={summary?.description}
+                guests={aboutGuests}
+                choices={(recorded ?? []).map(label)}
+                other={isDuel ? (options.find((o) => o.id !== recorded?.[0])?.label ?? null) : null}
               />
             </>
           )}
         </section>
       ) : (
         <form onSubmit={onSubmit} noValidate className="mt-7">
-          <fieldset aria-describedby={missing ? 'vote-missing' : undefined}>
-            <legend className="text-[0.8125rem] font-semibold tracking-[0.08em] text-muted uppercase">
-              {v.legend}
-            </legend>
-            <ul
-              className={cx('mt-3 grid gap-3', isDuel && 'grid-cols-[1fr_auto_1fr] items-center')}
-            >
-              {options.map((option, i) => (
-                <li key={option.id} className={cx(isDuel && 'contents')}>
-                  {isDuel && i === 1 && (
-                    <span
-                      aria-hidden="true"
-                      className="font-display text-[1.125rem] font-black text-muted uppercase"
-                    >
-                      {v.versus}
-                    </span>
-                  )}
-                  <label
-                    className={cx(
-                      'flex min-h-14 cursor-pointer items-center gap-3 rounded-paper border p-3',
-                      'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-signal',
-                      choice === option.id ? 'border-signal bg-signal/10' : 'border-paper/20',
-                      isDuel && 'flex-col justify-center py-5 text-center',
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name="option"
-                      value={option.id}
-                      checked={choice === option.id}
-                      onChange={() => {
-                        setChoice(option.id)
-                        setMissing(false)
-                      }}
-                      className="size-5 shrink-0 accent-signal"
-                    />
-                    {isDuel && (
-                      <span
-                        aria-hidden="true"
-                        className="font-display text-[2.5rem] leading-none font-black text-tape"
-                      >
-                        {guestMonogram(option.label)}
-                      </span>
-                    )}
-                    <span className="min-w-0">
-                      <span className="block font-semibold uppercase">{option.label}</span>
-                      {option.detail && (
-                        <span className="block text-caption text-muted">{option.detail}</span>
-                      )}
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </fieldset>
+          <VoteOptions
+            options={options}
+            selected={choice}
+            onChange={(ids) => {
+              setChoice(ids)
+              setMissing(false)
+            }}
+            min={min}
+            max={max}
+            duel={isDuel}
+            describedBy={missing ? 'vote-missing' : undefined}
+          />
           {missing && (
             <p
               id="vote-missing"
               role="alert"
               className="mt-3 text-[0.875rem] font-semibold text-warning"
             >
-              {v.choose}
+              {max > 1 ? v.chooseAtLeast(min) : v.choose}
             </p>
           )}
           {status === 'error' && error && (

@@ -1,4 +1,4 @@
-// POST /api/challenges/:id/responses (ADR-014, ADR-016, docs/api/defis-votes.md §2).
+// POST /api/challenges/:id/responses (ADR-014, ADR-016, ADR-018, docs/api/defis-votes.md §2).
 // Turnstile (siteverify) et PostgREST sont simulés : aucun appel réseau.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Env } from '../../worker/env.ts'
@@ -18,7 +18,7 @@ const baseEnv = {
 } as unknown as Env
 
 const validBody = () => ({
-  optionId: 12,
+  optionIds: [12, 15, 18],
   idempotencyKey: '7f4c5f0e-3b8a-4c1d-9e2f-6a7b8c9d0e1f',
   turnstileToken: 'jeton-turnstile',
   website: '',
@@ -30,7 +30,7 @@ let calls: { url: string; body: unknown }[]
 
 beforeEach(() => {
   siteverify = { success: true, action: 'vote', hostname: 'hute.test' }
-  db = { status: 200, body: { optionId: 12, created: true } }
+  db = { status: 200, body: { optionIds: [12, 15, 18], created: true } }
   calls = []
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input)
@@ -66,27 +66,42 @@ const errorOf = async (res: Response) =>
 const dbCalls = () => calls.filter((c) => c.url.startsWith(SUPABASE))
 
 describe('POST /api/challenges/:id/responses', () => {
-  it('vote enregistré : 201 et l’option, via submit_challenge_response', async () => {
+  it('participation à trois choix : 201 et les choix, via submit_challenge_response_v2', async () => {
     const res = await post(validBody())
     expect(res.status).toBe(201)
-    expect(await res.json()).toEqual({ optionId: 12 })
+    expect(await res.json()).toEqual({ optionIds: [12, 15, 18], optionId: 12 })
     expect(dbCalls()).toEqual([
       {
-        url: `${SUPABASE}/rest/v1/rpc/submit_challenge_response`,
+        url: `${SUPABASE}/rest/v1/rpc/submit_challenge_response_v2`,
         body: {
           p_challenge_id: 7,
-          p_option_id: 12,
+          p_option_ids: [12, 15, 18],
           p_idempotency_key: '7f4c5f0e-3b8a-4c1d-9e2f-6a7b8c9d0e1f',
         },
       },
     ])
   })
 
-  it('même clé répétée : 200 et l’option de la première requête', async () => {
-    db = { status: 200, body: { optionId: 9, created: false } }
+  it('corps d’avant le moteur (optionId seul) : accepté comme un choix unique', async () => {
+    db = { status: 200, body: { optionIds: [12], created: true } }
+    const rest: Partial<ReturnType<typeof validBody>> = validBody()
+    delete rest.optionIds
+    const res = await post({ ...rest, optionId: 12 })
+    expect(res.status).toBe(201)
+    expect(await res.json()).toEqual({ optionIds: [12], optionId: 12 })
+    expect(dbCalls()[0]?.body).toMatchObject({ p_option_ids: [12] })
+  })
+
+  it('même clé répétée : 200 et les choix de la première requête', async () => {
+    db = { status: 200, body: { optionIds: [9], created: false } }
     const res = await post(validBody())
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ optionId: 9 })
+    expect(await res.json()).toEqual({ optionIds: [9], optionId: 9 })
+  })
+
+  it('réponse inattendue de la base : 500', async () => {
+    db = { status: 200, body: { optionIds: [], created: true } }
+    expect((await post(validBody())).status).toBe(500)
   })
 
   it('jeton Turnstile d’un dépôt de set-list : refusé (action « vote » exigée)', async () => {
@@ -104,7 +119,23 @@ describe('POST /api/challenges/:id/responses', () => {
   })
 
   it.each([
-    ['option invalide', { optionId: 0 }, { optionId: 'invalid' }],
+    ['option invalide', { optionIds: [0] }, { optionIds: 'invalid', optionId: 'invalid' }],
+    [
+      'la même option deux fois',
+      { optionIds: [12, 12] },
+      { optionIds: 'invalid', optionId: 'invalid' },
+    ],
+    ['aucun choix', { optionIds: [] }, { optionIds: 'invalid', optionId: 'invalid' }],
+    [
+      'plus de 60 choix',
+      { optionIds: Array.from({ length: 61 }, (_, i) => i + 1) },
+      { optionIds: 'invalid', optionId: 'invalid' },
+    ],
+    [
+      'optionId et optionIds ensemble',
+      { optionId: 12 },
+      { optionIds: 'invalid', optionId: 'invalid' },
+    ],
     ['clé qui n’est pas un UUID v4', { idempotencyKey: 'abc' }, undefined],
     ['champ en trop', { nickname: 'Ultra' }, undefined],
   ])('%s : 400 validation', async (_, change, fields) => {
@@ -123,17 +154,31 @@ describe('POST /api/challenges/:id/responses', () => {
     expect((await errorOf(res)).code).toBe('challenge_closed')
   })
 
-  it('option d’un autre défi (HUTE_OPTION_INVALID) : 400, champ optionId', async () => {
+  it('option d’un autre défi (HUTE_OPTION_INVALID) : 400, champ optionIds', async () => {
     db = {
       status: 400,
-      body: { code: 'P0001', message: 'HUTE_OPTION_INVALID', details: '{"field": "optionId"}' },
+      body: { code: 'P0001', message: 'HUTE_OPTION_INVALID', details: '{"field": "optionIds"}' },
     }
     const res = await post(validBody())
     expect(res.status).toBe(400)
     expect(await errorOf(res)).toMatchObject({
       code: 'validation',
-      fields: { optionId: 'invalid' },
+      fields: { optionIds: 'invalid', optionId: 'invalid' },
     })
+  })
+
+  it('nombre de choix hors des bornes du défi (HUTE_SELECTION_COUNT) : 400, champ optionIds', async () => {
+    db = {
+      status: 400,
+      body: {
+        code: 'P0001',
+        message: 'HUTE_SELECTION_COUNT',
+        details: '{"field": "optionIds", "min": 3, "max": 3}',
+      },
+    }
+    const res = await post(validBody())
+    expect(res.status).toBe(400)
+    expect(await errorOf(res)).toMatchObject({ code: 'validation', fields: { optionIds: 'count' } })
   })
 
   it('débit dépassé : 429 avant Turnstile', async () => {

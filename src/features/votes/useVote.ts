@@ -11,19 +11,19 @@ export type VoteStatus = 'idle' | 'sending' | 'done' | 'error'
 export function useVote(challengeId: number, getToken: () => Promise<string>) {
   const [status, setStatus] = useState<VoteStatus>('idle')
   const [error, setError] = useState<ApiError | null>(null)
-  /** Option enregistrée par le serveur (celle de la première requête en cas de répétition). */
-  const [recorded, setRecorded] = useState<number | null>(null)
+  /** Choix enregistrés par le serveur (ceux de la première requête en cas de répétition). */
+  const [recorded, setRecorded] = useState<number[] | null>(null)
   const key = useRef(crypto.randomUUID())
   const busy = useRef(false)
 
   const vote = useCallback(
-    async (optionId: number, website: string) => {
+    async (optionIds: number[], website: string) => {
       if (busy.current) return
       busy.current = true
       setStatus('sending')
       setError(null)
       const result = await sendVote({
-        optionId,
+        optionIds,
         idempotencyKey: key.current,
         website,
         getToken,
@@ -35,7 +35,7 @@ export function useVote(challengeId: number, getToken: () => Promise<string>) {
       busy.current = false
       if (result.ok) {
         key.current = crypto.randomUUID()
-        setRecorded(result.value.optionId)
+        setRecorded(result.value.optionIds)
         setStatus('done')
         return
       }

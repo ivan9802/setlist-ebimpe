@@ -141,15 +141,31 @@ export type ChallengePublicStatus = 'scheduled' | 'active' | 'completed'
 export type ChallengeFocus = 'tracks' | 'guests'
 
 /**
- * Type d'un défi (ADR-015). `setlist` : le compositeur. `guest_duel` : un choix entre deux guests.
- * `entrance_song` : un titre parmi ceux retenus par l'admin. Les deux derniers sont des votes,
- * indépendants des set-lists (ADR-014).
+ * Type d'un défi (ADR-015, ADR-017). `setlist` : le compositeur. `poll` : une question configurée
+ * par l'admin (source, minimum et maximum de choix). `guest_duel` et `entrance_song` : votes d'avant
+ * le moteur, toujours lus mais plus créés (DEF-19). Les votes sont indépendants des set-lists (ADR-014).
  */
-export const CHALLENGE_KINDS = ['setlist', 'guest_duel', 'entrance_song'] as const
+export const CHALLENGE_KINDS = ['setlist', 'guest_duel', 'entrance_song', 'poll'] as const
 export type ChallengeKind = (typeof CHALLENGE_KINDS)[number]
 export type VoteChallengeKind = Exclude<ChallengeKind, 'setlist'>
 
-export type ChallengeSummary = {
+/** ADR-017 : catalogue des options d'un vote. */
+export type AnswerSource = 'tracks' | 'guests'
+/** ADR-017 : `single` si `maxSelections` vaut 1, calculé par la base (pas de colonne). */
+export type SelectionMode = 'single' | 'multiple'
+
+/**
+ * ADR-017 : règle de participation d'un vote. Null pour un défi `setlist` ; absente d'une réponse
+ * antérieure au moteur (traiter alors comme un choix unique).
+ */
+export type SelectionRule = {
+  answerSource?: AnswerSource | null
+  minSelections?: number | null
+  maxSelections?: number | null
+  selectionMode?: SelectionMode | null
+}
+
+export type ChallengeSummary = SelectionRule & {
   id: number
   title: string
   description: string
@@ -161,8 +177,9 @@ export type ChallengeSummary = {
   endsAt: string
   status: ChallengePublicStatus
   /**
-   * Participations valides comptées au dernier instantané (retard d'une minute au plus) : des
-   * set-lists pour `setlist`, des votes pour les autres types (ADR-016 : pas des personnes).
+   * Participations valides : des set-lists au dernier instantané (une minute de retard au plus)
+   * pour `setlist`, des votes comptés dès leur dépôt pour les autres types (DEF-18). Des
+   * participations, pas des personnes (ADR-016).
    */
   participations: number
 }
@@ -200,15 +217,24 @@ export type ChallengeOption = {
  * Retour de `get_challenge_options(p_id)`, servi par `GET /api/challenges/:id/options` ; null (404)
  * si le défi est inconnu, brouillon, annulé ou de type `setlist`.
  */
-export type ChallengeOptions = {
+export type ChallengeOptions = SelectionRule & {
   challengeId: number
   kind: VoteChallengeKind
+  /** ADR-017 : la page de participation n'a besoin que de cet appel. Absents avant le moteur. */
+  title?: string
+  description?: string
   options: ChallengeOption[]
 }
 
-/** Corps de `POST /api/challenges/:id/responses` (ADR-014, ADR-016). */
+/**
+ * Corps de `POST /api/challenges/:id/responses` (ADR-014, ADR-016, ADR-018). `optionIds` : les choix,
+ * sans doublon, entre `minSelections` et `maxSelections` (vérifié par la base). `optionId` : corps
+ * d'avant le moteur, gardé pour une SPA restée en cache ; il vaut `optionIds: [optionId]`.
+ * Exactement l'un des deux.
+ */
 export type VoteRequest = {
-  optionId: number
+  optionIds?: number[] | undefined
+  optionId?: number | undefined
   /** UUID v4 tiré à chaque vote ; réutilisé seulement pour renvoyer une requête sans réponse. */
   idempotencyKey: string
   turnstileToken: string
@@ -218,16 +244,20 @@ export type VoteRequest = {
 
 /**
  * Réponse au vote : 201 pour une participation créée, 200 pour une répétition de la même clé.
- * `optionId` est l'option enregistrée, celle de la première requête en cas de répétition.
+ * `optionIds` : les choix enregistrés (ceux de la première requête en cas de répétition), dans
+ * l'ordre des options. `optionId` : le premier, pour les clients d'avant le moteur.
  */
-export type VoteResponse = { optionId: number }
+export type VoteResponse = { optionIds: number[]; optionId: number }
 
 /** Résultat d'une option, dans l'ordre des options (`position`), pas du classement. */
 export type ChallengeOptionResult = {
   optionId: number
   label: string
   responses: number
-  /** Part des participations valides, arrondie au dixième. */
+  /**
+   * Part des participations valides qui ont choisi l'option, arrondie au dixième (DEF-18). En
+   * choix multiple, la somme dépasse 100.
+   */
   percent: number
 }
 
@@ -242,10 +272,12 @@ export type ChallengeRankedTrack = {
  * Retour de `get_challenge_stats(p_id)`, servi par `GET /api/challenges/:id/stats` ; null si le défi
  * est inconnu, brouillon ou annulé. Classements à null sous `RESULTS_THRESHOLD` (D-4), comme `Stats`.
  */
-export type ChallengeStats = {
+export type ChallengeStats = SelectionRule & {
   challengeId: number
+  /** Pour un vote : l'heure de lecture des compteurs, tenus à chaque participation (DEF-18). */
   computedAt: string
-  totals: { participations: number; trackSelections: number }
+  /** `selections` : choix des participations valides d'un vote ; absent pour `setlist`. */
+  totals: { participations: number; trackSelections: number; selections?: number }
   /** Les `CHALLENGE_TOP_SIZE` premiers de `ranking`. */
   top: ChallengeRankedTrack[] | null
   /** `CHALLENGE_RANKING_SIZE` morceaux au plus ; même tri que `Stats.topTracks` (RG-RES-05). */

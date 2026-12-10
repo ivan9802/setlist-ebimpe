@@ -1,15 +1,23 @@
 // Procédures admin_*_challenge du faux Supabase (tests unitaires et E2E de l'administration).
 // Mêmes règles que supabase/migrations/20261206000200_challenges_admin.sql et, pour les votes
-// (ADR-013 à ADR-016), 20261211000100_votes.sql et 20261212000100_votes_admin.sql, en mémoire.
+// (ADR-013 à ADR-016), 20261211000100_votes.sql et 20261212000100_votes_admin.sql, et pour le
+// moteur (ADR-017 à ADR-019) 20261213000100_defis_configurables.sql, en mémoire.
 // Pas un test.
 import type {
   AdminChallenge,
   AdminChallengeOption,
   AdminChallengeResponse,
+  AdminChallengeResults,
+  AdminChallengeTimeline,
   ChallengeState,
 } from '../../shared/admin-contracts.ts'
-import { CHALLENGE_KINDS, type ChallengeFocus, type ChallengeKind } from '../../shared/api-types.ts'
-import { challengeStatusAt, optionsIssue } from '../../shared/challenges.ts'
+import {
+  CHALLENGE_KINDS,
+  type AnswerSource,
+  type ChallengeFocus,
+  type ChallengeKind,
+} from '../../shared/api-types.ts'
+import { challengeStatusAt, optionsIssue, selectionIssue } from '../../shared/challenges.ts'
 import { SERIES_KEY_PATTERN } from '../../shared/constants.ts'
 
 type Row = Record<string, unknown>
@@ -28,6 +36,10 @@ export type FakeChallenge = {
   created_at: string
   kind: ChallengeKind
   series_key: string
+  /** ADR-017 : null pour une set-list. */
+  answer_source: AnswerSource | null
+  min_selections: number | null
+  max_selections: number | null
   options: AdminChallengeOption[]
   responses: AdminChallengeResponse[]
 }
@@ -78,6 +90,9 @@ export class FakeChallenges {
         created_at: iso(t0 - 48 * HOUR),
         kind: 'setlist',
         series_key: 'setlist',
+        answer_source: null,
+        min_selections: null,
+        max_selections: null,
         options: [],
         responses: [],
       },
@@ -93,6 +108,9 @@ export class FakeChallenges {
         created_at: iso(t0 - 24 * HOUR),
         kind: 'setlist',
         series_key: 'setlist',
+        answer_source: null,
+        min_selections: null,
+        max_selections: null,
         options: [],
         responses: [],
       },
@@ -109,6 +127,9 @@ export class FakeChallenges {
         created_at: iso(t0 - 26 * HOUR),
         kind: 'guest_duel',
         series_key: 'guest_duel',
+        answer_source: 'guests',
+        min_selections: 1,
+        max_selections: 1,
         options: [
           { id: 31, position: 1, guestId: 1, trackId: null, label: 'Artiste Test Alpha' },
           { id: 32, position: 2, guestId: 2, trackId: null, label: 'Artiste Test Bêta' },
@@ -141,6 +162,10 @@ export class FakeChallenges {
         return this.listResponses(Number(args.p_id))
       case 'admin_exclude_response':
         return this.exclude(Number(args.p_id), args.p_comment)
+      case 'admin_challenge_results':
+        return this.results(Number(args.p_id))
+      case 'admin_challenge_timeline':
+        return this.timeline(Number(args.p_id))
       default:
         return null
     }
@@ -164,6 +189,9 @@ export class FakeChallenges {
     return {
       kind: c.kind,
       seriesKey: c.series_key,
+      answerSource: c.answer_source,
+      minSelections: c.min_selections,
+      maxSelections: c.max_selections,
       options: c.options.map((o) => ({ ...o })),
       id: c.id,
       title: c.title,
@@ -236,13 +264,26 @@ export class FakeChallenges {
     const focus = (args.p_focus ?? 'tracks') as ChallengeFocus
     if (focus !== 'tracks' && focus !== 'guests')
       return fail('HUTE_CHALLENGE_INVALID', { field: 'focus' })
+    const existing =
+      args.p_id === null || args.p_id === undefined
+        ? null
+        : this.rows.find((r) => r.id === Number(args.p_id))
+    if (existing && existing.state !== 'draft' && kindArg !== null && kindArg !== existing.kind)
+      return fail('HUTE_CHALLENGE_LOCKED', { field: 'kind' })
+    const kind = kindArg ?? existing?.kind ?? 'setlist'
+    const same = existing?.kind === kind
+    // DEF-19 : un duel ou une chanson d'entrée ne se crée plus ; un brouillon existant se garde.
+    if ((kind === 'guest_duel' || kind === 'entrance_song') && !same)
+      return fail('HUTE_CHALLENGE_INVALID', { field: 'kind' })
+    const rule = this.rule(kind, same ? existing : null, args)
+    if ('status' in rule) return rule
     if (args.p_id === null || args.p_id === undefined) {
       const invalid = this.check(args.p_title, args.p_description, start, end, false)
       if (invalid) return invalid
-      const kind = kindArg ?? 'setlist'
       const row: FakeChallenge = {
         kind,
         series_key: kind === 'setlist' ? 'setlist' : (seriesArg ?? kind),
+        ...rule,
         options: [],
         responses: [],
         id: Math.max(0, ...this.rows.map((r) => r.id)) + 1,
@@ -259,15 +300,21 @@ export class FakeChallenges {
       this.log('insert', 'challenges', String(row.id), { new: row, origin: 'api' })
       return { status: 200, body: this.json(row) }
     }
-    const c = this.rows.find((r) => r.id === Number(args.p_id))
+    const c = existing
     if (!c) return fail('HUTE_NOT_FOUND')
     const status = this.status(c)
     if (status === 'completed' || status === 'cancelled') return fail('HUTE_CHALLENGE_LOCKED')
-    const kind = kindArg ?? c.kind
     const series =
       kind === 'setlist' ? 'setlist' : (seriesArg ?? (kind === c.kind ? c.series_key : kind))
     if (status !== 'draft' && (kind !== c.kind || series !== c.series_key))
       return fail('HUTE_CHALLENGE_LOCKED', { field: 'kind' })
+    if (
+      status !== 'draft' &&
+      (rule.answer_source !== c.answer_source ||
+        rule.min_selections !== c.min_selections ||
+        rule.max_selections !== c.max_selections)
+    )
+      return fail('HUTE_CHALLENGE_LOCKED', { field: 'answerSource' })
     if (status === 'active' && (start !== c.starts_at || end !== c.ends_at))
       return fail('HUTE_CHALLENGE_LOCKED', { field: 'startsAt' })
     if (status === 'active' && focus !== c.focus)
@@ -278,11 +325,12 @@ export class FakeChallenges {
       return fail('HUTE_CHALLENGE_INVALID', { field: 'endsAt' })
     if (c.state === 'scheduled' && this.overlaps(c, start, end))
       return fail('HUTE_CHALLENGE_OVERLAP')
-    // Changer le type d'un brouillon retire ses options.
-    if (kind !== c.kind) c.options = []
+    // Changer le type ou la source d'un brouillon retire ses options.
+    if (kind !== c.kind || rule.answer_source !== c.answer_source) c.options = []
     return this.update(c, {
       kind,
       series_key: series,
+      ...rule,
       title: String(args.p_title).trim(),
       description: String(args.p_description).trim(),
       starts_at: start,
@@ -299,8 +347,10 @@ export class FakeChallenges {
     if (invalid) return invalid
     if (Date.parse(c.ends_at ?? '') <= this.now())
       return fail('HUTE_CHALLENGE_INVALID', { field: 'endsAt' })
-    if (optionsIssue(c.kind, c.options))
+    if (optionsIssue(c.kind, c.options, c.answer_source))
       return fail('HUTE_CHALLENGE_OPTIONS_INVALID', { field: 'options' })
+    if (c.kind !== 'setlist' && (c.max_selections ?? 1) > c.options.length)
+      return fail('HUTE_CHALLENGE_OPTIONS_INVALID', { field: 'maxSelections' })
     if (this.overlaps(c, c.starts_at, c.ends_at)) return fail('HUTE_CHALLENGE_OVERLAP')
     return this.update(c, { state: 'scheduled' })
   }
@@ -332,7 +382,7 @@ export class FakeChallenges {
       guestId: typeof o.guestId === 'number' ? o.guestId : null,
       trackId: typeof o.trackId === 'number' ? o.trackId : null,
     }))
-    const rule = optionsIssue(c.kind, options)
+    const rule = optionsIssue(c.kind, options, c.answer_source)
     // Comme les contraintes SQL : cible du bon type, sans doublon, présente au catalogue.
     if (rule !== null && rule !== 'too_few') return invalid
     const labels = options.map((o) =>
@@ -368,6 +418,75 @@ export class FakeChallenges {
       })
     }
     return { status: 200, body: { id, status: 'excluded' } }
+  }
+
+  /** Source et bornes d'un vote (admin_save_challenge), ou la réponse d'erreur. */
+  private rule(
+    kind: ChallengeKind,
+    before: FakeChallenge | null,
+    args: Row,
+  ): Pick<FakeChallenge, 'answer_source' | 'min_selections' | 'max_selections'> | Reply {
+    if (kind === 'setlist')
+      return { answer_source: null, min_selections: null, max_selections: null }
+    const source = (args.p_answer_source ?? before?.answer_source ?? null) as AnswerSource | null
+    const min = Number(args.p_min_selections ?? before?.min_selections ?? 1)
+    const max = Number(args.p_max_selections ?? before?.max_selections ?? min)
+    if (
+      (source !== 'tracks' && source !== 'guests') ||
+      (kind === 'guest_duel' && source !== 'guests') ||
+      (kind === 'entrance_song' && source !== 'tracks')
+    )
+      return fail('HUTE_CHALLENGE_INVALID', { field: 'answerSource' })
+    const issue = selectionIssue(min, max)
+    if (issue === 'min_invalid') return fail('HUTE_CHALLENGE_INVALID', { field: 'minSelections' })
+    if (issue !== null || (kind !== 'poll' && max !== 1))
+      return fail('HUTE_CHALLENGE_INVALID', { field: 'maxSelections' })
+    return { answer_source: source, min_selections: min, max_selections: max }
+  }
+
+  /** admin_challenge_results : sans seuil, dans l'ordre des options. */
+  private results(id: number): Reply {
+    const c = this.rows.find((r) => r.id === id && r.kind !== 'setlist')
+    if (!c) return fail('HUTE_NOT_FOUND')
+    const valid = c.responses.filter((r) => r.status === 'valid')
+    const ids = (r: AdminChallengeResponse) =>
+      r.optionIds ?? (r.optionId === null ? [] : [r.optionId])
+    const body: AdminChallengeResults = {
+      challengeId: id,
+      computedAt: new Date(this.now()).toISOString(),
+      updatedAt: c.responses.at(-1)?.createdAt ?? null,
+      totals: {
+        participations: valid.length,
+        excluded: c.responses.length - valid.length,
+        selections: valid.reduce((n, r) => n + ids(r).length, 0),
+      },
+      options: c.options.map((o) => {
+        const responses = valid.filter((r) => ids(r).includes(o.id)).length
+        return {
+          optionId: o.id,
+          position: o.position,
+          label: o.label,
+          responses,
+          percent: valid.length ? Math.round((responses * 1000) / valid.length) / 10 : null,
+        }
+      }),
+    }
+    return { status: 200, body }
+  }
+
+  /** admin_challenge_timeline : participations valides par heure. */
+  private timeline(id: number): Reply {
+    const c = this.rows.find((r) => r.id === id && r.kind !== 'setlist')
+    if (!c) return fail('HUTE_NOT_FOUND')
+    const hours = new Map<string, number>()
+    for (const r of c.responses.filter((x) => x.status === 'valid')) {
+      const hour = new Date(Math.floor(Date.parse(r.createdAt) / HOUR) * HOUR).toISOString()
+      hours.set(hour, (hours.get(hour) ?? 0) + 1)
+    }
+    const body: AdminChallengeTimeline = [...hours]
+      .sort(([x], [y]) => x.localeCompare(y))
+      .map(([hour, participations]) => ({ hour, participations }))
+    return { status: 200, body }
   }
 
   /** Vote reçu pendant un test (le Worker n'existe pas dans le faux). */

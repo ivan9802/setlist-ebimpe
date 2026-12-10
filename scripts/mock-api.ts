@@ -148,8 +148,8 @@ export function mockApi(): Plugin {
         res.statusCode = 204
         res.end()
       })
-      // Vote (ADR-014) : accepté, l'option envoyée revient ; même clé, même réponse en 200.
-      const votes = new Map<string, number>()
+      // Vote (ADR-014, ADR-018) : accepté, les choix envoyés reviennent ; même clé, même réponse en 200.
+      const votes = new Map<string, number[]>()
       server.middlewares.use((req: IncomingMessage, res: ServerResponse, next) => {
         if (req.method !== 'POST' || !/^\/api\/challenges\/\d+\/responses$/.test(req.url ?? ''))
           return next()
@@ -157,11 +157,13 @@ export function mockApi(): Plugin {
           const body = await readBody(req)
           const key = String(body.idempotencyKey)
           const known = votes.get(key)
-          const optionId = known ?? Number(body.optionId)
-          votes.set(key, optionId)
+          const optionIds =
+            known ??
+            (Array.isArray(body.optionIds) ? body.optionIds.map(Number) : [Number(body.optionId)])
+          votes.set(key, optionIds)
           res.statusCode = known === undefined ? 201 : 200
           res.setHeader('content-type', 'application/json')
-          res.end(JSON.stringify({ optionId }))
+          res.end(JSON.stringify({ optionIds, optionId: optionIds[0] }))
         })()
       })
       server.middlewares.use('/api/submit', (req: IncomingMessage, res: ServerResponse) => {
