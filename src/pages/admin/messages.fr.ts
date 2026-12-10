@@ -478,6 +478,7 @@ export const a = {
       setlist: 'Set-list',
       guest_duel: 'Duel de guests',
       entrance_song: "Chanson d'entrée",
+      poll: 'Question',
     } satisfies Record<ChallengeKind, string>,
     series: (key: string) => `Série ${key}`,
     status: {

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Statut | Accepté le 07/12/2026 par le porteur (sprint 0 des votes) |
+| Statut | Accepté le 07/12/2026 par le porteur (sprint 0 des votes). §1 et §2 remplacés par ADR-017, §4 par ADR-020 (10/12/2026) |
 | Source | `docs/audit/evolution-defis.md` §6 et §8 (D6) ; DEF-9, UC-14, RG-GST-05 |
 
 ## Contexte

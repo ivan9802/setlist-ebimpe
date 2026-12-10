@@ -1,5 +1,5 @@
--- Défis de vote, sprint 4 : agrégations, seuil de publication (10 participations valides),
--- instantanés (refresh_stats incrémental = refresh_stats_full), votes exclus et en attente.
+-- Défis de vote : agrégations, seuil de publication (10 participations valides), compteurs tenus
+-- par le vote lui-même (DEF-18) et égaux au recalcul complet, votes exclus.
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(16);
@@ -16,9 +16,8 @@ update public.challenges set state = 'scheduled' where id = 981;
 
 create temp table opt as
 select position, id from public.challenge_options where challenge_id = 981;
-create function pg_temp.vote(p_position integer, p_count integer) returns void language sql as $$
-  insert into public.challenge_responses (challenge_id, option_id, idempotency_key)
-  select 981, (select id from opt where position = p_position), gen_random_uuid()
+create function pg_temp.vote(p_position integer, p_count integer) returns setof jsonb language sql as $$
+  select public.submit_challenge_response(981, (select id from opt where position = p_position), gen_random_uuid())
   from generate_series(1, p_count)
 $$;
 create function pg_temp.options() returns jsonb language sql as $$
@@ -27,20 +26,18 @@ $$;
 
 -- 9 votes : sous le seuil.
 select pg_temp.vote(1, 4); select pg_temp.vote(2, 3); select pg_temp.vote(3, 2);
-select is((public.get_challenge_stats(981) -> 'totals' ->> 'participations')::integer, 0,
-  'avant refresh_stats, rien n''est publié (instantané, DEF-14)');
-select private.refresh_stats();
 select is((public.get_challenge_stats(981) -> 'totals' ->> 'participations')::integer, 9,
-  '9 participations comptées après refresh_stats');
+  'DEF-18 : 9 participations comptées dès le vote, sans refresh_stats');
+select is((select count(*)::integer from public.challenge_responses where challenge_id = 981 and not counted), 0,
+  'aucun vote n''attend pg_cron');
 select is(jsonb_typeof(pg_temp.options()), 'null', 'sous 10 : aucune répartition publiée');
 select is(
   (select (c ->> 'participations')::integer
    from jsonb_array_elements(public.get_challenges() -> 'active') c where (c ->> 'id')::integer = 981),
-  9, 'get_challenges reprend le total de l''instantané');
+  9, 'get_challenges reprend le total des compteurs');
 
 -- 10e vote : seuil atteint.
 select pg_temp.vote(1, 1);
-select private.refresh_stats();
 select is(jsonb_array_length(pg_temp.options()), 3, 'à 10 : les 3 options sont publiées');
 select is(
   (select array_agg((o ->> 'responses')::integer order by (o ->> 'optionId')::integer) from jsonb_array_elements(pg_temp.options()) o),
@@ -54,7 +51,6 @@ select is(pg_temp.options() -> 0 ->> 'label', 'Titre Stat Un', 'libellé tiré d
 
 -- 11e vote : arrondi au dixième, somme à 100 ± 0,1.
 select pg_temp.vote(1, 1);
-select private.refresh_stats();
 select is(
   (select array_agg((o ->> 'percent')::numeric order by (o ->> 'optionId')::integer) from jsonb_array_elements(pg_temp.options()) o),
   array[54.5, 27.3, 18.2]::numeric[], '6/11, 3/11, 2/11 arrondis au dixième'
@@ -73,13 +69,12 @@ select is((public.get_challenge_stats(981) -> 'totals' ->> 'participations')::in
   'après exclusion et recalcul complet : 10');
 create temp table full_payload as select pg_temp.options() as o;
 select pg_temp.vote(2, 1);
-select private.refresh_stats();
 select is((public.get_challenge_stats(981) -> 'totals' ->> 'participations')::integer, 11,
-  'incrémental après recalcul complet : 11');
+  'compteurs après recalcul complet : 11');
 create temp table incr_payload as select pg_temp.options() as o;
 select private.refresh_stats_full();
 select is(pg_temp.options(), (select o from incr_payload),
-  'refresh_stats incrémental et refresh_stats_full donnent la même répartition');
+  'les compteurs du vote et refresh_stats_full donnent la même répartition');
 select isnt((select o from full_payload), (select o from incr_payload), 'le nouveau vote a bien changé la répartition');
 
 -- Option sans vote : présente à 0.

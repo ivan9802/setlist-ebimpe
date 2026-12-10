@@ -29,8 +29,8 @@ select is(
   array[
     'admin_actions:SELECT', 'admin_users:SELECT', 'blocked_terms:DELETE,INSERT,SELECT',
     'campaign_settings:SELECT,UPDATE', 'challenge_option_stats:SELECT', 'challenge_options:SELECT',
-    'challenge_responses:SELECT', 'challenge_stats_snapshot:SELECT', 'challenge_track_stats:SELECT',
-    'challenges:SELECT', 'duo_stats:SELECT', 'guest_stats:SELECT', 'guests:DELETE,INSERT,SELECT,UPDATE',
+    'challenge_response_items:SELECT', 'challenge_responses:SELECT', 'challenge_stats_snapshot:SELECT',
+    'challenge_track_stats:SELECT', 'challenge_vote_totals:SELECT', 'challenges:SELECT', 'duo_stats:SELECT', 'guest_stats:SELECT', 'guests:DELETE,INSERT,SELECT,UPDATE',
     'playlists:SELECT', 'projects:DELETE,INSERT,SELECT,UPDATE', 'share_counters:SELECT',
     'stats_snapshot:SELECT', 'track_stats:SELECT', 'tracks:DELETE,INSERT,SELECT,UPDATE'
   ],
@@ -65,7 +65,8 @@ select is(
   (select array_agg(n.nspname || '.' || p.proname order by n.nspname, p.proname)
    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname in ('public', 'private') and has_function_privilege('authenticated', p.oid, 'execute')),
-  array['public.admin_cancel_challenge', 'public.admin_close_challenge', 'public.admin_dashboard',
+  array['public.admin_cancel_challenge', 'public.admin_challenge_results', 'public.admin_challenge_timeline',
+        'public.admin_close_challenge', 'public.admin_dashboard',
         'public.admin_exclude_response', 'public.admin_export_playlists', 'public.admin_import_catalog',
         'public.admin_list_challenges', 'public.admin_list_responses', 'public.admin_publish_challenge', 'public.admin_refresh_stats_full',
         'public.admin_save_challenge', 'public.admin_set_challenge_options', 'public.admin_set_playlist_status',
@@ -79,7 +80,8 @@ select is(
    where n.nspname in ('public', 'private') and has_function_privilege('service_role', p.oid, 'execute')),
   array['public.get_catalog', 'public.get_challenge_options', 'public.get_challenge_stats', 'public.get_challenges',
         'public.get_public_playlist', 'public.get_stats', 'public.increment_share', 'public.is_admin',
-        'public.submit_challenge_response', 'public.submit_playlist', 'public.submit_playlist_v2',
+        'public.submit_challenge_response', 'public.submit_challenge_response_v2', 'public.submit_playlist',
+        'public.submit_playlist_v2',
         'public.submit_playlist_v3'],
   'service_role (Worker) : submit_playlist (v1, v2 et v3), votes et lectures publiques, aucune procédure admin'
 );

@@ -88,6 +88,9 @@ export function saveChallenge(input: ChallengeInput, db: Db = adminClient()) {
       p_focus: input.focus ?? 'tracks',
       p_kind: input.kind ?? null,
       p_series_key: input.seriesKey?.trim() || null,
+      p_answer_source: input.answerSource ?? null,
+      p_min_selections: input.minSelections ?? null,
+      p_max_selections: input.maxSelections ?? null,
     }),
   )
 }
@@ -115,7 +118,14 @@ export function excludeResponse(id: number, comment: string, db: Db = adminClien
   )
 }
 
-/** Export CSV des participations d'un vote : une ligne par vote, sans donnée personnelle. */
+/** ADR-018 : choix d'une participation, y compris celles lues avant la migration du moteur. */
+export const responseOptionIds = (r: AdminChallengeResponse): number[] =>
+  r.optionIds ?? (r.optionId === null ? [] : [r.optionId])
+
+/**
+ * Export CSV des participations d'un vote : une ligne par participation, sans donnée personnelle.
+ * Plusieurs choix : identifiants et libellés séparés par « | ».
+ */
 export function responsesCsvRows(
   responses: readonly AdminChallengeResponse[],
   options: readonly AdminChallengeOption[],
@@ -123,7 +133,16 @@ export function responsesCsvRows(
   const label = new Map(options.map((o) => [o.id, o.label]))
   return [
     ['id', 'option_id', 'option', 'statut', 'date'],
-    ...responses.map((r) => [r.id, r.optionId, label.get(r.optionId) ?? '', r.status, r.createdAt]),
+    ...responses.map((r) => {
+      const ids = responseOptionIds(r)
+      return [
+        r.id,
+        ids.join('|'),
+        ids.map((id) => label.get(id) ?? '').join(' | '),
+        r.status,
+        r.createdAt,
+      ]
+    }),
   ]
 }
 

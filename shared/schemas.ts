@@ -4,7 +4,7 @@
 // l'admin, les éléments actifs, la campagne ouverte et la version de notice (RG-VAL-01).
 import * as z from 'zod/mini'
 import type { SubmitRequest, VoteRequest } from './api-types.ts'
-import { MAX_GUESTS, MAX_TRACKS, MIN_TRACKS } from './constants.ts'
+import { MAX_GUESTS, MAX_SELECTIONS, MAX_TRACKS, MIN_TRACKS } from './constants.ts'
 import { nicknameIssue } from './nickname.ts'
 
 const unique = (ids: number[]) => new Set(ids).size === ids.length
@@ -58,13 +58,35 @@ export type Submission = z.infer<typeof SubmissionSchema>
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
 export const SCHEMA_MATCHES_CONTRACT: Same<Submission, SubmitRequest> = true
 
-/** Corps de `POST /api/challenges/:id/responses` (ADR-014). La base vérifie l'option et le défi. */
-export const VoteSchema = z.strictObject({
-  // Plafond de `integer` : un identifiant plus grand ne peut pas exister.
-  optionId: id.check(z.lte(2_147_483_647)),
-  idempotencyKey: z.uuidv4(),
-  turnstileToken: z.string().check(z.minLength(1), z.maxLength(2048)),
-  website: z.string().check(z.maxLength(0)),
-})
+// Plafond de `integer` : un identifiant plus grand ne peut pas exister.
+const optionId = id.check(z.lte(2_147_483_647))
+
+/**
+ * Corps de `POST /api/challenges/:id/responses` (ADR-014, ADR-018). Forme seulement : 1 à
+ * `MAX_SELECTIONS` choix sans doublon, ou l'ancien `optionId` seul. La base vérifie le défi, ses
+ * bornes et l'appartenance des options (DEF-25).
+ */
+export const VoteSchema = z
+  .strictObject({
+    optionIds: z.optional(
+      z
+        .array(optionId)
+        .check(z.minLength(1), z.maxLength(MAX_SELECTIONS), z.refine(unique, 'optionIds')),
+    ),
+    optionId: z.optional(optionId),
+    idempotencyKey: z.uuidv4(),
+    turnstileToken: z.string().check(z.minLength(1), z.maxLength(2048)),
+    website: z.string().check(z.maxLength(0)),
+  })
+  .check(
+    z.refine((v) => (v.optionIds === undefined) !== (v.optionId === undefined), {
+      message: 'optionIds',
+      path: ['optionIds'],
+    }),
+  )
+
+/** Choix d'un vote validé, quel que soit le corps reçu. */
+export const voteOptionIds = (v: z.infer<typeof VoteSchema>): number[] =>
+  v.optionIds ?? (v.optionId === undefined ? [] : [v.optionId])
 
 export const VOTE_SCHEMA_MATCHES_CONTRACT: Same<z.infer<typeof VoteSchema>, VoteRequest> = true

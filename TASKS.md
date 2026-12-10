@@ -1,3 +1,47 @@
+# Tâches : moteur de défis configurables
+
+Références : [audit](docs/audit/evolution-moteur-defis.md), [ADR-017](docs/adr/017-moteur-defis-configurables.md) à [ADR-020](docs/adr/020-cartes-defis-generiques.md), [`DECISIONS.md`](DECISIONS.md) (DEF-17 à DEF-25).
+Branche : `feat/moteur-defis`, depuis `origin/develop` (DEF-23).
+
+## Sprint 0 : audit et architecture
+
+- [x] Audit `docs/audit/evolution-moteur-defis.md` ; décisions D1 à D10 validées le 10/12/2026 (DEF-17 à DEF-25)
+- [ ] OPS : confirmer le job *staging* de `6f5313b` (PR #59) et `supabase migration list` sur `hute-staging` (non vérifiable par un outil)
+
+## Sprint 1 : modèle de données et Backend
+
+- [x] MDQ-1 BACK : migration `20261213000100_defis_configurables.sql` (type `poll`, source, bornes, 60 options, `challenge_response_items`, `challenge_vote_totals`, reprise des votes existants)
+- [x] MDQ-2 BACK : `submit_challenge_response_v2` ; `submit_challenge_response` devenue une enveloppe
+- [x] MDQ-3 BACK : compteurs dans la transaction du vote, exclusion, `private.recount_votes` dans `refresh_stats_full`
+- [x] MDQ-4 BACK : `get_challenges`, `get_challenge_options`, `get_challenge_stats` étendus (règle de sélection, lecture directe des compteurs)
+- [x] MDQ-5 BACK : `admin_save_challenge` (source, bornes, plus de création de duel ni de chanson d'entrée), publication, `admin_challenge_results`, `admin_challenge_timeline`, `admin_list_responses` (`optionIds`)
+- [x] MDQ-6 Worker : `optionIds` + corps historique, `HUTE_SELECTION_COUNT`, cache de 5 s des résultats ; contrats partagés, faux serveur, export CSV à plusieurs choix
+- [x] MDQ-7 QA : pgTAP `210_defis_configurables.test.sql` (71) ; 080, 180, 190, 200 mis à jour ; `vote.test.ts`, `sql-contracts.test.ts`, `shared-votes.test.ts` ; reprise des données et concurrence vérifiées sur le banc local (script hors dépôt)
+- [ ] OPS : test 090 (pg-safeupdate) en CI pour `refresh_stats_full` (sauté sur le banc local)
+
+## Sprint 2 : constructeur admin
+
+- [ ] MDQ-9 : maquettes courtes (DEF-24)
+- [ ] MDQ-10 : étapes informations, catalogue (recherche, filtre, réordonnancement), règle
+- [ ] MDQ-11 : prévisualisation (formulaire de vote du fan, 360 px)
+- [ ] MDQ-12 : résultats, évolution, export
+- [ ] MDQ-13 QA : `admin-challenges.test.ts`, E2E admin 1, 9, 11
+
+## Sprint 3 : parcours public
+
+- [ ] MDQ-14 à MDQ-17 : cartes de défis, choix multiple avec compteur, confirmation, revote ; E2E 3, 4, 10, 12 à 16
+
+## Sprint 4 : résultats rapides et cartes
+
+- [ ] MDQ-18 : relecture 10 s (`VOTE_STATS_POLL_INTERVAL_MS`, `staleTime`), `computedAt`, derniers résultats gardés en cas d'erreur
+- [ ] MDQ-19 à MDQ-21 : cartes génériques et carré (ADR-020), partage ; tests
+
+## Sprint 5 : recette, sécurité, performance, préproduction
+
+- [ ] MDQ-22 à MDQ-26 : k6 à 50 votes/s, revue de sécurité, `hute-staging` (migration puis Worker), vrais téléphones, retour arrière ; production seulement avec accord écrit
+
+---
+
 # Tâches : défis de vote (duel de guests, chanson d'entrée)
 
 Références : [audit](docs/audit/evolution-defis.md), [ADR-013](docs/adr/013-defis-simultanes-series.md) à [ADR-016](docs/adr/016-participations-repetees.md), [`DECISIONS.md`](DECISIONS.md) (DEF-10 à DEF-16).

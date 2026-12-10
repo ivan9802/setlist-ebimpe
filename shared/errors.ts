@@ -22,7 +22,7 @@ export const ERROR_CODES = [
 export type ErrorCode = (typeof ERROR_CODES)[number]
 
 /** Champs d'une soumission qui peuvent porter une erreur (clés de message, pas du texte). */
-export type ErrorField = 'nickname' | 'trackIds' | 'guestIds' | 'optionId'
+export type ErrorField = 'nickname' | 'trackIds' | 'guestIds' | 'optionId' | 'optionIds'
 
 /** Corps unique d'une réponse d'erreur de l'API (architecture §5.5.1). */
 export type ApiErrorBody = {
@@ -64,6 +64,8 @@ export const SQL_ERROR_MAP: Readonly<Record<string, ErrorCode>> = {
   HUTE_NOTICE_OUTDATED: 'notice_outdated',
   // ADR-014 : option qui n'appartient pas au défi, ou défi qui n'est pas un vote.
   HUTE_OPTION_INVALID: 'validation',
+  // ADR-018 : nombre de choix hors des bornes du défi.
+  HUTE_SELECTION_COUNT: 'validation',
   // Inatteignable en pratique : le Worker refuse déjà une clé qui n'est pas un UUID v4 (Zod).
   HUTE_IDEMPOTENCY_INVALID: 'validation',
 }

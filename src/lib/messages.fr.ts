@@ -286,7 +286,7 @@ export const t = {
 
   /** Défis de vote (ADR-013 à ADR-016) : duel de guests et chanson d'entrée. */
   vote: {
-    kind: { guest_duel: 'Duel de guests', entrance_song: "Chanson d'entrée" },
+    kind: { guest_duel: 'Duel de guests', entrance_song: "Chanson d'entrée", poll: 'Question' },
     sectionTitle: 'Votes en cours',
     sectionIntro: 'Un choix, un geste. Tu peux voter autant de fois que tu veux.',
     cta: 'VOTER',

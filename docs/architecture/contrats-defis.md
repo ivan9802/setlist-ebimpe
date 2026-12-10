@@ -6,7 +6,7 @@
 | Décisions | ADR-010 (modèle), ADR-011 (soumission v2) |
 | Types normatifs | `shared/api-types.ts` (public), `shared/admin-contracts.ts` (admin), `shared/challenges.ts` (règles partagées) |
 | Base de travail | branche `feat/defis-quotidiens`, créée depuis `origin/main` (b32c264) |
-| Évolution | Défis de vote et plusieurs défis actifs : [ADR-013](../adr/013-defis-simultanes-series.md) remplace la règle « un seul défi actif » (§2, contrainte `challenges_no_overlap`) ; contrats dans [`docs/api/defis-votes.md`](../api/defis-votes.md) |
+| Évolution | Défis de vote et plusieurs défis actifs : [ADR-013](../adr/013-defis-simultanes-series.md) remplace la règle « un seul défi actif » (§2, contrainte `challenges_no_overlap`) ; contrats dans [`docs/api/defis-votes.md`](../api/defis-votes.md). Questions configurables, plusieurs choix et résultats en 15 s au plus : [ADR-017](../adr/017-moteur-defis-configurables.md) à [ADR-019](../adr/019-resultats-rapides.md) (même document d'API, version 1.1) |
 
 « UN JOUR, UN DÉFI. LES ULTRAS DÉCIDENT. » Chaque jour, l'administrateur publie une consigne. Les Ultras y répondent avec le compositeur existant, et chaque participation est rattachée au défi du moment.
 

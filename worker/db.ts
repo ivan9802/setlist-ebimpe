@@ -32,8 +32,11 @@ function detailsFor(sqlCode: string, detail: Record<string, unknown>): AppErrorD
       return { fields: { trackIds: 'invalid' } }
     case 'HUTE_GUESTS_INVALID':
       return { fields: { guestIds: 'invalid' } }
+    // optionId reste renseigné pour une SPA d'avant le moteur, qui ne lit que lui.
     case 'HUTE_OPTION_INVALID':
-      return { fields: { optionId: 'invalid' } }
+      return { fields: { optionIds: 'invalid', optionId: 'invalid' } }
+    case 'HUTE_SELECTION_COUNT':
+      return { fields: { optionIds: 'count', optionId: 'invalid' } }
     case 'HUTE_INACTIVE_ITEMS': {
       const trackIds = ids(detail.trackIds)
       const guestIds = ids(detail.guestIds)

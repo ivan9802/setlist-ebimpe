@@ -4,6 +4,13 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (moteur de défis configurables, sprint 1 : base et API, sans interface)
+
+- **Questions configurables** (ADR-017) : type `poll` avec source (titres ou guests), minimum et maximum de choix ; jusqu'à 60 options ; configuration figée à la publication. Les duels et chansons d'entrée existants restent lus, mais ne se créent plus.
+- **Participations à plusieurs choix** (ADR-018) : `challenge_response_items` ; `POST /api/challenges/:id/responses` accepte `optionIds` (l'ancien `optionId` reste accepté) ; refus d'un doublon, d'une option d'un autre défi, d'un nombre de choix hors des bornes (`fields.optionIds = "count"`).
+- **Résultats plus rapides** (ADR-019) : compteurs tenus dans la transaction de chaque vote, lus directement, cache de 5 s dans le Worker ; pourcentage = part des participations, la somme dépasse 100 en choix multiple.
+- **Admin (SQL)** : `admin_challenge_results` (participations valides et exclues, sans seuil), `admin_challenge_timeline` (participations par heure), choix de chaque participation dans la liste et l'export CSV.
+
 ### Ajouté (défis de vote, sprint 5 : préproduction préparée)
 
 - **Test de charge des votes** : `tests/load/charge.js` vote sur le premier vote en cours (`VOTE_RATE`) et lit les pages de vote (`READ_TARGET=votes`) ; seuils vote p95 < 1 s et lectures p95 < 500 ms. Le workflow gagne l'entrée `vote_rate` et la cible `votes`.

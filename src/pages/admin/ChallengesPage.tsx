@@ -42,6 +42,7 @@ import {
   type ChallengeError,
   type ChallengeErrorField,
   type ChallengeTransition,
+  responseOptionIds,
 } from '../../features/admin/challenges.ts'
 import type { AdminFailure } from '../../features/admin/data.ts'
 import { download, toCsv } from '../../features/admin/exportCsv.ts'
@@ -966,7 +967,7 @@ function ResponsesDialog({
               {rows.map((row) => (
                 <tr key={row.id}>
                   <td className={cx(TD, 'tabular-nums')}>{row.id}</td>
-                  <td className={TD}>{label(row.optionId)}</td>
+                  <td className={TD}>{responseOptionIds(row).map(label).join(', ')}</td>
                   <td className={cx(TD, 'text-[0.875rem]')}>{dateTime(row.createdAt)}</td>
                   <td className={TD}>{r.status[row.status]}</td>
                   <td className={TD}>

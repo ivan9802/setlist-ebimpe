@@ -1,8 +1,9 @@
 // Défis de vote (ADR-013 à 016) : règles des options, clé de série, schéma du vote.
 import { describe, expect, it } from 'vitest'
 import type { ChallengeInput } from '../../shared/admin-contracts.ts'
-import { challengeInputIssues, optionsIssue } from '../../shared/challenges.ts'
-import { VoteSchema } from '../../shared/schemas.ts'
+import { challengeInputIssues, optionsIssue, selectionIssue } from '../../shared/challenges.ts'
+import { VoteSchema, voteOptionIds } from '../../shared/schemas.ts'
+import { responsesCsvRows } from '../../src/features/admin/challenges.ts'
 
 const guest = (guestId: number) => ({ guestId, trackId: null })
 const track = (trackId: number) => ({ guestId: null, trackId })
@@ -76,5 +77,66 @@ describe('VoteSchema (ADR-014)', () => {
     ['champ en trop', { nickname: 'ULTRA' }],
   ])('refuse : %s', (_, change) => {
     expect(VoteSchema.safeParse({ ...vote, ...change }).success).toBe(false)
+  })
+})
+
+describe('moteur de défis configurables (ADR-017, ADR-018)', () => {
+  const vote = { idempotencyKey: crypto.randomUUID(), turnstileToken: 'jeton', website: '' }
+
+  it("options d'une question : cible fixée par la source, de 2 à 60", () => {
+    const tracks = Array.from({ length: 60 }, (_, i) => track(i + 1))
+    expect(optionsIssue('poll', tracks.slice(0, 2), 'tracks')).toBeNull()
+    expect(optionsIssue('poll', tracks, 'tracks')).toBeNull()
+    expect(optionsIssue('poll', [...tracks, track(61)], 'tracks')).toBe('too_many')
+    expect(optionsIssue('poll', [track(1)], 'tracks')).toBe('too_few')
+    expect(optionsIssue('poll', [guest(1), guest(2)], 'tracks')).toBe('wrong_target')
+    expect(optionsIssue('poll', [guest(1), guest(2)], 'guests')).toBeNull()
+    expect(optionsIssue('poll', [guest(1), guest(2)])).toBe('wrong_target')
+  })
+
+  it('bornes : choix unique, multiple fixe, multiple borné', () => {
+    expect(selectionIssue(1, 1, 5)).toBeNull()
+    expect(selectionIssue(3, 3, 5)).toBeNull()
+    expect(selectionIssue(1, 5, 6)).toBeNull()
+    expect(selectionIssue(0, 1)).toBe('min_invalid')
+    expect(selectionIssue(1.5, 2)).toBe('min_invalid')
+    expect(selectionIssue(3, 2)).toBe('max_below_min')
+    expect(selectionIssue(1, 61)).toBe('max_too_high')
+    expect(selectionIssue(3, 3, 2)).toBe('max_over_options')
+  })
+
+  it('participation : 1 à 60 choix sans doublon, ou l’ancien optionId seul', () => {
+    const ok = (body: object) => VoteSchema.safeParse({ ...vote, ...body }).success
+    expect(ok({ optionIds: [12, 15, 18] })).toBe(true)
+    expect(ok({ optionId: 12 })).toBe(true)
+    expect(ok({ optionIds: [12, 12] })).toBe(false)
+    expect(ok({ optionIds: [] })).toBe(false)
+    expect(ok({ optionIds: Array.from({ length: 61 }, (_, i) => i + 1) })).toBe(false)
+    expect(ok({ optionIds: [12], optionId: 12 })).toBe(false)
+    expect(ok({})).toBe(false)
+  })
+
+  it('voteOptionIds : les choix quel que soit le corps reçu', () => {
+    const parse = (body: object) => VoteSchema.parse({ ...vote, ...body })
+    expect(voteOptionIds(parse({ optionIds: [3, 1] }))).toEqual([3, 1])
+    expect(voteOptionIds(parse({ optionId: 7 }))).toEqual([7])
+  })
+
+  it('export CSV : une ligne par participation, choix séparés par « | »', () => {
+    const options = [
+      { id: 1, position: 1, guestId: null, trackId: 11, label: 'Un' },
+      { id: 2, position: 2, guestId: null, trackId: 12, label: 'Deux' },
+    ]
+    const rows = responsesCsvRows(
+      [
+        { id: 9, optionId: null, optionIds: [1, 2], status: 'valid', createdAt: 'd' },
+        { id: 8, optionId: 2, status: 'excluded', createdAt: 'd' },
+      ],
+      options,
+    )
+    expect(rows.slice(1)).toEqual([
+      [9, '1|2', 'Un | Deux', 'valid', 'd'],
+      [8, '2', 'Deux', 'excluded', 'd'],
+    ])
   })
 })

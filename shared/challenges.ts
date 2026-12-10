@@ -3,7 +3,7 @@
 // valide la saisie. Ces fonctions servent l'affichage (bascule à l'heure dite sans attendre le
 // cache) et la validation de confort du formulaire.
 import type { ChallengeInput, ChallengeState, ChallengeStatus } from './admin-contracts.ts'
-import type { ChallengeKind } from './api-types.ts'
+import type { AnswerSource, ChallengeKind } from './api-types.ts'
 import {
   CHALLENGE_DESCRIPTION_MAX,
   CHALLENGE_TITLE_MAX,
@@ -11,6 +11,9 @@ import {
   ENTRANCE_SONG_OPTIONS_MAX,
   ENTRANCE_SONG_OPTIONS_MIN,
   GUEST_DUEL_OPTIONS,
+  MAX_SELECTIONS,
+  POLL_OPTIONS_MAX,
+  POLL_OPTIONS_MIN,
   SERIES_KEY_PATTERN,
 } from './constants.ts'
 
@@ -68,8 +71,9 @@ export function challengeInputIssues(
 }
 
 /**
- * ADR-015 : nombre et cible des options de chaque type. La base applique les mêmes règles
- * (`admin_publish_challenge`, déclencheur de `challenge_options`).
+ * ADR-015, ADR-017 : nombre et cible des options de chaque type. La cible d'une question (`poll`)
+ * vient de sa source. La base applique les mêmes règles (`admin_publish_challenge`, déclencheur
+ * de `challenge_options`).
  */
 export const OPTION_RULES: Record<
   ChallengeKind,
@@ -82,6 +86,7 @@ export const OPTION_RULES: Record<
     max: ENTRANCE_SONG_OPTIONS_MAX,
     target: 'track',
   },
+  poll: { min: POLL_OPTIONS_MIN, max: POLL_OPTIONS_MAX, target: null },
 }
 
 export type OptionsIssue = 'too_few' | 'too_many' | 'wrong_target' | 'duplicate'
@@ -90,16 +95,38 @@ export type OptionsIssue = 'too_few' | 'too_many' | 'wrong_target' | 'duplicate'
 export function optionsIssue(
   kind: ChallengeKind,
   options: readonly { guestId: number | null; trackId: number | null }[],
+  source: AnswerSource | null = null,
 ): OptionsIssue | null {
   const rule = OPTION_RULES[kind]
+  const target =
+    rule.target ?? (source === 'guests' ? 'guest' : source === 'tracks' ? 'track' : null)
   const ok = (o: { guestId: number | null; trackId: number | null }) =>
-    rule.target === 'guest'
+    target === 'guest'
       ? o.guestId !== null && o.trackId === null
-      : rule.target === 'track' && o.trackId !== null && o.guestId === null
+      : target === 'track' && o.trackId !== null && o.guestId === null
   if (!options.every(ok)) return 'wrong_target'
   const ids = options.map((o) => o.guestId ?? o.trackId)
   if (new Set(ids).size !== ids.length) return 'duplicate'
   if (options.length < rule.min) return 'too_few'
   if (options.length > rule.max) return 'too_many'
+  return null
+}
+
+export type SelectionIssue = 'min_invalid' | 'max_below_min' | 'max_too_high' | 'max_over_options'
+
+/**
+ * ADR-017 : bornes d'une question, mêmes règles que `admin_save_challenge` et
+ * `admin_publish_challenge`. `optionCount` : nombre d'options choisies, s'il est connu. Choix
+ * unique : `min = max = 1`.
+ */
+export function selectionIssue(
+  min: number,
+  max: number,
+  optionCount: number | null = null,
+): SelectionIssue | null {
+  if (!Number.isInteger(min) || min < 1 || min > MAX_SELECTIONS) return 'min_invalid'
+  if (!Number.isInteger(max) || max < min) return 'max_below_min'
+  if (max > MAX_SELECTIONS) return 'max_too_high'
+  if (optionCount !== null && max > optionCount) return 'max_over_options'
   return null
 }

@@ -40,6 +40,17 @@ export const GUEST_DUEL_OPTIONS = 2
 export const ENTRANCE_SONG_OPTIONS_MIN = 2
 export const ENTRANCE_SONG_OPTIONS_MAX = 20
 
+/** ADR-017 : options d'une question (poll), bornes incluses, et choix au plus par participation. */
+export const POLL_OPTIONS_MIN = 2
+export const POLL_OPTIONS_MAX = 60
+export const MAX_SELECTIONS = 60
+
+/**
+ * DEF-18 : résultats d'un vote gardés 5 s dans la mémoire du Worker. Les compteurs sont tenus à
+ * chaque vote : ce cache fait l'essentiel du retard affiché, avec la relecture du navigateur.
+ */
+export const CHALLENGE_STATS_TTL_MS = 5_000
+
 /** ADR-013 : clé de série d'un défi. */
 export const SERIES_KEY_PATTERN = '^[a-z0-9_-]{1,40}$'
 
