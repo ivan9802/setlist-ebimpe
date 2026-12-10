@@ -343,7 +343,7 @@ function VoteResults({
   return (
     <div className={PAGE}>
       <p className={eyebrowClass}>
-        {kind === 'entrance_song' ? v.kind.entrance_song : v.kind.guest_duel}
+        {kind && kind !== 'setlist' ? v.kind[kind] : v.kind.guest_duel}
       </p>
       <h1 className="mt-2 font-display text-[2.5rem] leading-[0.92] font-black uppercase lg:text-section-l">
         {summary?.title ?? '…'}
@@ -358,7 +358,9 @@ function VoteResults({
           </p>
         </>
       )}
-      {kind === 'guest_duel' && <p className="mt-1 text-caption text-muted">{v.guestsNote}</p>}
+      {(kind === 'guest_duel' || (stats ?? summary)?.answerSource === 'guests') && (
+        <p className="mt-1 text-caption text-muted">{v.guestsNote}</p>
+      )}
 
       {!stats && error ? (
         <Banner
@@ -398,6 +400,9 @@ function VoteResults({
                 {v.resultsTitle}
               </h2>
               <RankList label={v.resultsTitle} items={items} className="mt-4" />
+              {(stats.maxSelections ?? 1) > 1 && (
+                <p className="mt-3 text-[0.8125rem] text-muted">{v.multipleNote}</p>
+              )}
               {(kind === 'guest_duel' || kind === 'entrance_song') && stats.options && (
                 <>
                   <h3 className="mt-6 text-[0.8125rem] font-semibold tracking-[0.08em] text-muted uppercase">

@@ -68,7 +68,7 @@ Erreurs : minimum ≥ 1 ; maximum ≥ minimum ; maximum ≤ nombre d'options (ic
 │ [ ] TRIBUNE NORD                       │
 │ [ ] DERNIER COUPLET                    │
 │ Encore 2 choix.                        │
-│ [ Valider ma participation ] (inactif) │
+│ [ Valider mon vote ] (inactif)         │
 └────────────────────────────────────────┘
 ```
 

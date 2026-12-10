@@ -558,7 +558,6 @@ export const a = {
       previewLabel: 'Aperçu mobile (360 px)',
       previewNote:
         'C’est le formulaire des Ultras : tu peux cocher pour essayer, rien n’est envoyé.',
-      previewSubmit: 'Valider ma participation',
       summaryTitle: 'Récapitulatif',
       summarySource: (source: string, rule: string) => `${source} · ${rule}`,
       summaryOptions: (n: number) => `${n} ${n > 1 ? 'options' : 'option'}`,

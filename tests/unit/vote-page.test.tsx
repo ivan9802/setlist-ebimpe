@@ -7,11 +7,15 @@ import { resetResourceCache } from '../../src/lib/useResource.ts'
 import {
   DUEL_TITLE,
   ENTRANCE_TITLE,
+  POLL_TITLE,
+  challengesWithPoll,
   challengesWithVotes,
   duelOptions,
   duelStatsFull,
   entranceOptions,
   entranceStatsWaiting,
+  pollOptions,
+  pollStatsFull,
 } from '../fixtures/challenges-public.ts'
 
 const read = vi.fn()
@@ -64,8 +68,8 @@ beforeEach(() => {
   readOptions.mockImplementation((id: number) =>
     ok(id === 4 ? duelOptions() : id === 5 ? entranceOptions() : null),
   )
-  post.mockImplementation((_path: string, body: { optionId: number }) =>
-    ok({ optionId: body.optionId }),
+  post.mockImplementation((_path: string, body: { optionIds: number[] }) =>
+    ok({ optionIds: body.optionIds, optionId: body.optionIds[0] }),
   )
 })
 
@@ -89,7 +93,7 @@ describe('/defis/:id/voter', () => {
     expect(screen.getByText('Ton choix : Artiste Test Bêta')).toBeTruthy()
     expect(post).toHaveBeenCalledWith(
       '/api/challenges/4/responses',
-      expect.objectContaining({ optionId: 42, turnstileToken: 'jeton', website: '' }),
+      expect.objectContaining({ optionIds: [42], turnstileToken: 'jeton', website: '' }),
     )
     const firstKey = post.mock.calls[0]?.[1].idempotencyKey
     fireEvent.click(screen.getByRole('button', { name: 'Voter encore' }))
@@ -122,6 +126,80 @@ describe('/defis/:id/voter', () => {
       expect(screen.getByRole('alert').textContent).toContain('vient de se terminer'),
     )
     expect(post.mock.calls[1]?.[1].idempotencyKey).toBe(post.mock.calls[0]?.[1].idempotencyKey)
+  })
+
+  describe('question des Ultras à plusieurs choix (ADR-017, ADR-018)', () => {
+    beforeEach(() => {
+      read.mockImplementation((fn: string) =>
+        fn === 'get_challenges' ? ok(challengesWithPoll()) : ok(null),
+      )
+      readOptions.mockImplementation((id: number) => ok(id === 6 ? pollOptions() : null))
+    })
+
+    it('cases à cocher, consigne, minimum exigé, choix envoyés dans l’ordre, confirmation', async () => {
+      renderAt('/defis/6/voter')
+      expect(await screen.findByRole('heading', { level: 1, name: POLL_TITLE })).toBeTruthy()
+      expect(screen.getByText('Question des Ultras')).toBeTruthy()
+      // Guests : toujours des souhaits de fans (RG-GST-05).
+      expect(screen.getByText('Ce sont des souhaits de fans, pas une annonce.')).toBeTruthy()
+      expect(screen.getAllByRole('checkbox')).toHaveLength(4)
+      expect(screen.getByRole('group', { name: /Choisis de 2 à 3 réponses\. 0 \/ 3/ })).toBeTruthy()
+
+      fireEvent.click(screen.getByRole('checkbox', { name: /Gamma/ }))
+      fireEvent.click(screen.getByRole('button', { name: 'Valider mon vote' }))
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Choisis au moins 2 réponses avant de valider.',
+      )
+      expect(post).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByRole('checkbox', { name: /Alpha/ }))
+      fireEvent.click(screen.getByRole('checkbox', { name: /Delta/ }))
+      expect((screen.getByRole('checkbox', { name: /Bêta/ }) as HTMLInputElement).disabled).toBe(
+        true,
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Valider mon vote' }))
+      expect(
+        await screen.findByText(
+          'Tes choix : Artiste Test Gamma, Artiste Test Alpha, Artiste Test Delta',
+        ),
+      ).toBeTruthy()
+      expect(post.mock.calls[0]?.[1]).toMatchObject({ optionIds: [63, 61, 64] })
+      // Pas encore de carte pour une question (ADR-020, sprint 4).
+      expect(screen.queryByRole('button', { name: /carte/i })).toBeNull()
+
+      // Revote : sélection vide, clé neuve.
+      fireEvent.click(screen.getByRole('button', { name: 'Voter encore' }))
+      expect(
+        screen.getAllByRole('checkbox').filter((c) => (c as HTMLInputElement).checked),
+      ).toHaveLength(0)
+    })
+
+    it('nombre de choix refusé par le serveur : message dédié', async () => {
+      post.mockResolvedValueOnce({
+        ok: false,
+        error: { code: 'validation', status: 400, fields: { optionIds: 'count' } },
+      })
+      renderAt('/defis/6/voter')
+      fireEvent.click(await screen.findByRole('checkbox', { name: /Alpha/ }))
+      fireEvent.click(screen.getByRole('checkbox', { name: /Bêta/ }))
+      fireEvent.click(screen.getByRole('button', { name: 'Valider mon vote' }))
+      await waitFor(() =>
+        expect(screen.getByRole('alert').textContent).toContain(
+          'Le nombre de choix ne correspond plus à la consigne',
+        ),
+      )
+    })
+
+    it('résultats : pourcentages des participations, note « plus de 100 % »', async () => {
+      readStats.mockImplementation(() => ok(pollStatsFull()))
+      renderAt('/defis/6')
+      const list = await screen.findByRole('list', { name: 'Résultats du vote' })
+      expect(within(list).getAllByRole('listitem')).toHaveLength(4)
+      expect(list.textContent).toContain('83,3')
+      expect(
+        screen.getByText('Plusieurs réponses possibles : le total des pourcentages dépasse 100 %.'),
+      ).toBeTruthy()
+    })
   })
 
   it('défi inconnu ou de set-list : introuvable', async () => {

@@ -585,7 +585,7 @@ function Preview({
         name="apercu"
       />
       <Button className="mt-4 w-full" disabled aria-disabled="true">
-        {a.challenges.builder.previewSubmit}
+        {fan.vote.submit}
       </Button>
     </>
   )

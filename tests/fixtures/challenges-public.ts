@@ -190,3 +190,66 @@ export const entranceStatsWaiting = (now = Date.now()): ChallengeStats => ({
   guests: null,
   options: null,
 })
+
+// ---- Questions des Ultras (ADR-017, ADR-018) ----
+
+export const POLL_TITLE = 'Trois guests pour le stade'
+
+const pollRule = {
+  answerSource: 'guests' as const,
+  minSelections: 2,
+  maxSelections: 3,
+  selectionMode: 'multiple' as const,
+}
+
+/** Les votes de `challengesWithVotes`, plus une question sur les guests (id 6) : 2 à 3 choix. */
+export const challengesWithPoll = (now = Date.now()): Challenges => {
+  const data = challengesWithVotes(now)
+  const poll = challengeAt(now, {
+    status: 'active',
+    id: 6,
+    kind: 'poll',
+    title: POLL_TITLE,
+    description: 'Choisis de 2 à 3 guests que tu veux voir avec Himra.',
+    participations: 12,
+    ...pollRule,
+  })
+  return { ...data, active: [...(data.active ?? []), poll] }
+}
+
+export const pollOptions = (): ChallengeOptions => ({
+  challengeId: 6,
+  kind: 'poll',
+  ...pollRule,
+  options: [
+    'Artiste Test Alpha',
+    'Artiste Test Bêta',
+    'Artiste Test Gamma',
+    'Artiste Test Delta',
+  ].map((label, i) => ({
+    id: 61 + i,
+    position: i + 1,
+    guestId: i + 1,
+    trackId: null,
+    label,
+    detail: null,
+  })),
+})
+
+/** 12 participations, 30 choix : la somme des pourcentages dépasse 100 (DEF-18). */
+export const pollStatsFull = (now = Date.now()): ChallengeStats => ({
+  challengeId: 6,
+  computedAt: iso(now),
+  kind: 'poll',
+  ...pollRule,
+  totals: { participations: 12, trackSelections: 0, selections: 30 },
+  top: null,
+  ranking: null,
+  guests: null,
+  options: [
+    { optionId: 61, label: 'Artiste Test Alpha', responses: 10, percent: 83.3 },
+    { optionId: 62, label: 'Artiste Test Bêta', responses: 9, percent: 75 },
+    { optionId: 63, label: 'Artiste Test Gamma', responses: 7, percent: 58.3 },
+    { optionId: 64, label: 'Artiste Test Delta', responses: 4, percent: 33.3 },
+  ],
+})

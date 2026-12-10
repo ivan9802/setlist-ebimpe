@@ -1,6 +1,7 @@
 // Défis de vote, sprint 2 (ADR-013 à ADR-016), scénarios E2E 1, 2, 3, 8, 9 et 10 du cadrage :
 // duel de guests, votes répétés, chanson d'entrée, plusieurs défis actifs, vote fermé, et le
-// compositeur de set-list inchangé. Accessibilité (axe, sérieux et critiques) et largeur de 320 px.
+// compositeur de set-list inchangé. Moteur, sprint 3 (ADR-017, ADR-018) : question des Ultras à
+// plusieurs choix, scénarios 12 à 16. Accessibilité (axe, sérieux et critiques) et largeur de 320 px.
 import { readFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import type { Download, Page } from '@playwright/test'
@@ -15,6 +16,10 @@ import {
   duelStatsFull,
   entranceOptions,
   entranceStatsWaiting,
+  POLL_TITLE,
+  challengesWithPoll,
+  pollOptions,
+  pollStatsFull,
 } from '../fixtures/challenges-public.ts'
 import { FIXTURE_CODE } from '../fixtures/stats.ts'
 import { expect, mockApi, mockSubmit, mockVote, seedDraft, test } from './fixtures.ts'
@@ -92,8 +97,8 @@ test.describe('défis de vote', () => {
 
     const [first, second] = vote.bodies()
     expect(vote.urls()).toEqual(['/api/challenges/4/responses', '/api/challenges/4/responses'])
-    expect(first?.optionId).toBe(41)
-    expect(second?.optionId).toBe(42)
+    expect(first?.optionIds).toEqual([41])
+    expect(second?.optionIds).toEqual([42])
     expect(first?.turnstileToken).toBeTruthy()
     expect(first?.idempotencyKey).not.toBe(second?.idempotencyKey)
 
@@ -154,6 +159,89 @@ test.describe('défis de vote', () => {
     await page.getByRole('button', { name: 'Valider mon vote' }).click()
     await expect(page.getByRole('alert')).toContainText('vient de se terminer')
     expect(vote.bodies()).toHaveLength(0)
+  })
+
+  test('12 à 14 : question à plusieurs choix, de l’accueil à la confirmation (axe, 320 px)', async ({
+    page,
+  }) => {
+    await mockApi(page, {
+      get_challenges: challengesWithPoll(),
+      get_challenge_options: (id: number) => (id === 6 ? pollOptions() : options(id)),
+      get_challenge_stats: (id: number) => (id === 6 ? pollStatsFull() : stats(id)),
+    })
+    const vote = await mockVote(page)
+    await page.setViewportSize({ width: 320, height: 800 })
+    await page.goto('/')
+    const card = page
+      .getByRole('region', { name: 'Votes en cours' })
+      .getByRole('article', { name: POLL_TITLE })
+    await expect(card).toContainText('Question des Ultras')
+    await expect(card).toContainText('Choisis de 2 à 3 réponses.')
+    await card.getByRole('link', { name: `${POLL_TITLE} : VOTER` }).click()
+    await expect(page).toHaveURL(/\/defis\/6\/voter$/)
+
+    const boxes = page.getByRole('checkbox')
+    await expect(boxes).toHaveCount(4)
+    await expect(page.getByText('Ce sont des souhaits de fans, pas une annonce.')).toBeVisible()
+    expect(await overflow(page)).toBeLessThanOrEqual(0)
+    expect(await seriousViolations(page)).toEqual([])
+
+    // 13 : sous le minimum, rien ne part ; au maximum, les autres cases se bloquent.
+    await page.getByRole('checkbox', { name: /Bêta/ }).check()
+    await page.getByRole('button', { name: 'Valider mon vote' }).click()
+    await expect(page.getByRole('alert')).toHaveText(
+      'Choisis au moins 2 réponses avant de valider.',
+    )
+    await page.getByRole('checkbox', { name: /Alpha/ }).check()
+    await expect(page.getByText("C'est bon. Tu peux encore en ajouter 1.")).toBeVisible()
+    await page.getByRole('checkbox', { name: /Delta/ }).check()
+    await expect(page.getByRole('checkbox', { name: /Gamma/ })).toBeDisabled()
+    expect(await seriousViolations(page)).toEqual([])
+    await page.getByRole('button', { name: 'Valider mon vote' }).click()
+
+    // 14 : confirmation de tous les choix, puis revote avec une clé neuve.
+    await expect(page.getByRole('heading', { name: 'Vote enregistré' })).toBeFocused()
+    await expect(
+      page.getByText('Tes choix : Artiste Test Bêta, Artiste Test Alpha, Artiste Test Delta'),
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Voter encore' }).click()
+    await page.getByRole('checkbox', { name: /Gamma/ }).check()
+    await page.getByRole('checkbox', { name: /Delta/ }).check()
+    await page.getByRole('button', { name: 'Valider mon vote' }).click()
+    await expect(page.getByText('Tes choix : Artiste Test Gamma, Artiste Test Delta')).toBeVisible()
+    const [first, second] = vote.bodies()
+    expect(first?.optionIds).toEqual([62, 61, 64])
+    expect(second?.optionIds).toEqual([63, 64])
+    expect(first?.idempotencyKey).not.toBe(second?.idempotencyKey)
+  })
+
+  test('15 et 16 : nombre de choix refusé par le serveur, puis résultats au-delà de 100 %', async ({
+    page,
+  }) => {
+    await mockApi(page, {
+      get_challenges: challengesWithPoll(),
+      get_challenge_options: (id: number) => (id === 6 ? pollOptions() : options(id)),
+      get_challenge_stats: (id: number) => (id === 6 ? pollStatsFull() : stats(id)),
+    })
+    await mockVote(page, [
+      { status: 400, error: { code: 'validation', fields: { optionIds: 'count' } } },
+    ])
+    await page.goto('/defis/6/voter')
+    await page.getByRole('checkbox', { name: /Alpha/ }).check()
+    await page.getByRole('checkbox', { name: /Bêta/ }).check()
+    await page.getByRole('button', { name: 'Valider mon vote' }).click()
+    await expect(page.getByRole('alert')).toContainText(
+      'Le nombre de choix ne correspond plus à la consigne',
+    )
+
+    await page.goto('/defis/6')
+    const list = page.getByRole('list', { name: 'Résultats du vote' })
+    await expect(list.getByRole('listitem')).toHaveCount(4)
+    await expect(list).toContainText('83,3')
+    await expect(
+      page.getByText('Plusieurs réponses possibles : le total des pourcentages dépasse 100 %.'),
+    ).toBeVisible()
+    expect(await seriousViolations(page)).toEqual([])
   })
 
   test('10 : le compositeur de set-list fonctionne comme avant, avec des votes ouverts', async ({

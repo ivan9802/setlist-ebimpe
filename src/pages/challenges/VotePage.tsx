@@ -1,6 +1,7 @@
-// Page de vote (ADR-014 à ADR-016) : /defis/:id/voter. Un duel de guests (2 monogrammes, jamais de
-// portrait, UC-14) ou une chanson d'entrée (2 à 20 titres). Un choix, Turnstile (action « vote »),
-// puis la confirmation : on peut revoter, chaque vote est une participation de plus.
+// Page de vote (ADR-014 à ADR-018) : /defis/:id/voter. Un duel de guests (2 monogrammes, jamais de
+// portrait, UC-14), une chanson d'entrée ou une question des Ultras (titres ou guests, un ou
+// plusieurs choix entre un minimum et un maximum). Turnstile (action « vote »), puis la
+// confirmation : on peut revoter, chaque vote est une participation de plus.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import type { ChallengeOptions, ChallengeSummary } from '../../../shared/api-types.ts'
@@ -58,10 +59,11 @@ function useOptions(id: number) {
   return useResource(`challenge-options:${id}`, fetcher, { staleTime: CHALLENGES_TTL_MS })
 }
 
-/** Message d'un refus : vote clos, option retirée, sinon le message commun. */
+/** Message d'un refus : vote clos, nombre de choix, option retirée, sinon le message commun. */
 export function voteErrorMessage(error: ApiError): string {
   if (error.code === 'challenge_closed') return v.closedError
-  if (error.fields?.optionId) return v.optionError
+  if (error.fields?.optionIds === 'count') return v.countError
+  if (error.fields?.optionIds || error.fields?.optionId) return v.optionError
   return messageFor(error.code)
 }
 
@@ -74,7 +76,7 @@ function Vote({ id }: { id: number }) {
   const verifierRef = useRef<Verifier | null>(null)
   const honeypotRef = useRef<HTMLInputElement>(null)
   const doneRef = useRef<HTMLHeadingElement>(null)
-  const [choice, setChoice] = useState<number | null>(null)
+  const [choice, setChoice] = useState<number[]>([])
   const [missing, setMissing] = useState(false)
 
   useEffect(() => {
@@ -104,12 +106,17 @@ function Vote({ id }: { id: number }) {
     ? challengeStatusAt({ state: 'scheduled', ...summary }, new Date())
     : 'active'
   const options = data?.options ?? []
-  const label = (optionId: number | null) => options.find((o) => o.id === optionId)?.label ?? ''
+  const label = (optionId: number) => options.find((o) => o.id === optionId)?.label ?? ''
   const isDuel = data?.kind === 'guest_duel'
+  // Un vote d'avant le moteur n'a pas de bornes : un seul choix.
+  const min = data?.minSelections ?? 1
+  const max = data?.maxSelections ?? 1
+  // RG-GST-05 : des guests sont toujours présentés comme des souhaits de fans.
+  const aboutGuests = isDuel || data?.answerSource === 'guests'
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
-    if (choice === null) {
+    if (choice.length < min) {
       setMissing(true)
       return
     }
@@ -130,7 +137,7 @@ function Vote({ id }: { id: number }) {
           </p>
         </>
       )}
-      {isDuel && <p className="mt-1 text-caption text-muted">{v.guestsNote}</p>}
+      {aboutGuests && <p className="mt-1 text-caption text-muted">{v.guestsNote}</p>}
 
       {!data && loadError ? (
         <Banner
@@ -167,12 +174,12 @@ function Vote({ id }: { id: number }) {
           >
             {v.doneTitle}
           </h2>
-          <p className="mt-2 font-semibold">{v.doneChoice(label(recorded))}</p>
+          <p className="mt-2 font-semibold">{v.doneChoice((recorded ?? []).map(label))}</p>
           <p className="mt-2 text-caption text-muted">{v.againNote}</p>
           <div className="mt-4 flex flex-col gap-3">
             <Button
               onClick={() => {
-                setChoice(null)
+                setChoice([])
                 again()
               }}
               fullWidth
@@ -183,7 +190,9 @@ function Vote({ id }: { id: number }) {
               {v.results}
             </ButtonLink>
           </div>
-          {data && (
+          {/* shortcut: pas de carte pour une question tant que la carte générique (ADR-020,
+              sprint 4) n'existe pas ; la carte actuelle ne montre qu'un choix. */}
+          {data && data.kind !== 'poll' && (
             <>
               <h3 className="mt-6 text-[0.8125rem] font-semibold tracking-[0.08em] text-muted uppercase">
                 {t.voteCard.shareHeading}
@@ -194,8 +203,8 @@ function Vote({ id }: { id: number }) {
                 challengeId={id}
                 kind={data.kind}
                 title={summary?.title ?? ''}
-                choice={label(recorded)}
-                other={isDuel ? (options.find((o) => o.id !== recorded)?.label ?? null) : null}
+                choice={label(recorded?.[0] ?? 0)}
+                other={isDuel ? (options.find((o) => o.id !== recorded?.[0])?.label ?? null) : null}
               />
             </>
           )}
@@ -204,13 +213,13 @@ function Vote({ id }: { id: number }) {
         <form onSubmit={onSubmit} noValidate className="mt-7">
           <VoteOptions
             options={options}
-            selected={choice === null ? [] : [choice]}
+            selected={choice}
             onChange={(ids) => {
-              setChoice(ids[0] ?? null)
+              setChoice(ids)
               setMissing(false)
             }}
-            min={1}
-            max={1}
+            min={min}
+            max={max}
             duel={isDuel}
             describedBy={missing ? 'vote-missing' : undefined}
           />
@@ -220,7 +229,7 @@ function Vote({ id }: { id: number }) {
               role="alert"
               className="mt-3 text-[0.875rem] font-semibold text-warning"
             >
-              {v.choose}
+              {max > 1 ? v.chooseAtLeast(min) : v.choose}
             </p>
           )}
           {status === 'error' && error && (

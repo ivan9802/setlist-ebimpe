@@ -4,6 +4,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (moteur de défis configurables, sprint 3 : parcours public)
+
+- **Questions des Ultras** à l'accueil (type et consigne sur la carte), sur la page de vote (cases à cocher, compteur, minimum exigé avant l'envoi, cases bloquées au maximum) et dans les résultats (note « plus de 100 % » en choix multiple). Une question sur les guests rappelle que ce sont des souhaits de fans.
+- **Envoi** : la page de vote envoie toujours `optionIds` ; la confirmation liste tous les choix ; un refus « nombre de choix » a son propre message.
+- **Pas encore de carte à partager** pour une question : elle arrive avec les cartes génériques (sprint 4, ADR-020).
+
 ### Ajouté (moteur de défis configurables, sprint 2 : constructeur admin)
 
 - **Constructeur en étapes** (`/admin/defis`) : informations, catalogue, règle, aperçu. Catalogue : source titres ou guests, recherche, filtre par projet ou catégorie, éléments actifs seulement, ordre réglable, jusqu'à 60 options. Règle : une ou plusieurs réponses, minimum et maximum. Chaque étape est vérifiée avant d'avancer ; la publication ramène à l'étape en défaut. Un défi publié s'ouvre sur son aperçu, catalogue et règle figés. Seuls « Question des Ultras » et « Set-list » se créent (DEF-19).

@@ -9,15 +9,16 @@ import { keepsKey, localVoteRejection, sendVote } from '../../src/features/votes
 import { DUEL_TITLE, challengeAt, challengesWithVotes } from '../fixtures/challenges-public.ts'
 
 const KEY = '7b0e6a1e-3c1f-4c55-9a51-1f3d2e4b5c6d'
-const base = { optionId: 41, idempotencyKey: KEY, website: '' }
+const base = { optionIds: [41], idempotencyKey: KEY, website: '' }
 
 describe('sendVote', () => {
   it('jeton Turnstile puis POST, réponse du serveur rendue telle quelle', async () => {
-    const post = vi.fn().mockResolvedValue({ ok: true, value: { optionId: 41 } })
+    const value = { optionIds: [41], optionId: 41 }
+    const post = vi.fn().mockResolvedValue({ ok: true, value })
     const result = await sendVote({ ...base, getToken: () => Promise.resolve('jeton'), post })
-    expect(result).toEqual({ ok: true, value: { optionId: 41 } })
+    expect(result).toEqual({ ok: true, value })
     expect(post).toHaveBeenCalledWith({
-      optionId: 41,
+      optionIds: [41],
       idempotencyKey: KEY,
       turnstileToken: 'jeton',
       website: '',
@@ -40,17 +41,33 @@ describe('sendVote', () => {
     expect(post).not.toHaveBeenCalled()
   })
 
-  it('réponse sans optionId entier : internal', async () => {
-    const post = vi.fn().mockResolvedValue({ ok: true, value: {} })
-    const result = await sendVote({ ...base, getToken: () => Promise.resolve('j'), post })
-    expect(result.ok || result.error.code).toBe('internal')
+  it('plusieurs choix envoyés dans l’ordre, rendus par le serveur', async () => {
+    const value = { optionIds: [43, 41, 42], optionId: 43 }
+    const post = vi.fn().mockResolvedValue({ ok: true, value })
+    const result = await sendVote({
+      ...base,
+      optionIds: [43, 41, 42],
+      getToken: () => Promise.resolve('j'),
+      post,
+    })
+    expect(result).toEqual({ ok: true, value })
+    expect(post.mock.calls[0]?.[0]).toMatchObject({ optionIds: [43, 41, 42] })
   })
 
-  it('option invalide refusée localement avec fields.optionId', () => {
-    expect(localVoteRejection({ ...base, optionId: 0, turnstileToken: 'j' })).toEqual({
+  it.each([{}, { optionIds: [] }, { optionIds: [1.5] }, { optionId: 41 }])(
+    'réponse sans liste de choix entiers (%o) : internal',
+    async (value) => {
+      const post = vi.fn().mockResolvedValue({ ok: true, value })
+      const result = await sendVote({ ...base, getToken: () => Promise.resolve('j'), post })
+      expect(result.ok || result.error.code).toBe('internal')
+    },
+  )
+
+  it.each([[[0]], [[]], [[41, 41]]])('choix %o refusés localement avec fields.optionIds', (ids) => {
+    expect(localVoteRejection({ ...base, optionIds: ids, turnstileToken: 'j' })).toEqual({
       code: 'validation',
       status: null,
-      fields: { optionId: 'invalid' },
+      fields: { optionIds: 'invalid' },
     })
   })
 })

@@ -29,7 +29,8 @@ Branche : `feat/moteur-defis`, depuis `origin/develop` (DEF-23).
 
 ## Sprint 3 : parcours public
 
-- [ ] MDQ-14 à MDQ-17 : cartes de défis, choix multiple avec compteur, confirmation, revote ; E2E 3, 4, 10, 12 à 16
+- [x] MDQ-14 à MDQ-17 : cartes de défis (type et consigne), choix multiple avec compteur, confirmation de tous les choix, revote ; E2E 12 à 16 (`votes.spec.ts`), 3, 4 et 10 inchangés et verts
+- [ ] Carte personnelle et carte de résultats d'une question : reportées au sprint 4 (ADR-020), aucune carte proposée en attendant
 
 ## Sprint 4 : résultats rapides et cartes
 

@@ -1,4 +1,4 @@
-// Vote à un duel de guests ou à une chanson d'entrée (ADR-014, ADR-016), sans React : vérifier la
+// Vote à un défi de vote (ADR-014, ADR-016, ADR-018 pour plusieurs choix), sans React : vérifier la
 // requête avec le schéma partagé, obtenir un jeton Turnstile (action « vote »), puis poster.
 // Chaque échec devient une ApiError traduisible.
 import type { VoteRequest, VoteResponse } from '../../../shared/api-types.ts'
@@ -9,7 +9,8 @@ import type { ApiError, Result } from '../../lib/api.ts'
 export const VOTE_TIMEOUT_MS = 15_000
 
 export type VoteDeps = {
-  optionId: number
+  /** Les choix, dans l'ordre où le fan les a cochés. */
+  optionIds: number[]
   idempotencyKey: string
   website: string
   /** Jeton Turnstile neuf ; une erreur vaut un échec de vérification. */
@@ -26,13 +27,15 @@ export function localVoteRejection(request: VoteRequest): ApiError | null {
   return {
     code: 'validation',
     status: null,
-    ...(fields.has('optionId') ? { fields: { optionId: 'invalid' } } : {}),
+    ...(fields.has('optionIds') || fields.has('optionId')
+      ? { fields: { optionIds: 'invalid' } }
+      : {}),
   }
 }
 
 export async function sendVote(deps: VoteDeps): Promise<Result<VoteResponse>> {
   const build = (turnstileToken: string): VoteRequest => ({
-    optionId: deps.optionId,
+    optionIds: deps.optionIds,
     idempotencyKey: deps.idempotencyKey,
     turnstileToken,
     website: deps.website,
@@ -47,7 +50,8 @@ export async function sendVote(deps: VoteDeps): Promise<Result<VoteResponse>> {
     return { ok: false, error: { code: 'verification', status: null } }
   }
   const result = await deps.post(build(token))
-  if (result.ok && !Number.isInteger(result.value?.optionId)) {
+  const ids: unknown = result.ok ? result.value?.optionIds : null
+  if (result.ok && !(Array.isArray(ids) && ids.length > 0 && ids.every(Number.isInteger))) {
     return { ok: false, error: { code: 'internal', status: null } }
   }
   return result

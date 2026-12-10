@@ -317,8 +317,13 @@ export const t = {
     submit: 'Valider mon vote',
     sending: 'Envoi…',
     choose: 'Choisis une option avant de valider.',
+    chooseAtLeast: (min: number) => `Choisis au moins ${min} réponses avant de valider.`,
+    countError:
+      'Le nombre de choix ne correspond plus à la consigne. Vérifie ta sélection et valide à nouveau.',
+    multipleNote: 'Plusieurs réponses possibles : le total des pourcentages dépasse 100 %.',
     doneTitle: 'Vote enregistré',
-    doneChoice: (label: string) => `Ton choix : ${label}`,
+    doneChoice: (labels: readonly string[]) =>
+      labels.length > 1 ? `Tes choix : ${labels.join(', ')}` : `Ton choix : ${labels[0] ?? ''}`,
     again: 'Voter encore',
     againNote: 'Tu peux voter à nouveau : chaque participation compte.',
     results: 'Voir les résultats',
