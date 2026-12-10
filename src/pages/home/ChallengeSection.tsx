@@ -64,7 +64,8 @@ export function ChallengeSection({ closed }: { closed: boolean }) {
         </h2>
         <p className="mt-2 text-body">{challenge.description}</p>
         <p className="mt-3 text-caption text-muted">{periodLine(view)}</p>
-        {view.kind !== 'upcoming' && (
+        {/* Un compteur à 0 n'apprend rien et dessert le défi : il n'apparaît qu'à la 1re set-list. */}
+        {view.kind !== 'upcoming' && challenge.participations > 0 && (
           <p className="mt-1 text-caption text-muted">
             <span aria-hidden="true">{c.count(count, challenge.participations)}</span>
             <span className="sr-only">{c.countSr(count, challenge.participations)}</span>

@@ -29,6 +29,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - **Résultats plus rapides** (ADR-019) : compteurs tenus dans la transaction de chaque vote, lus directement, cache de 5 s dans le Worker ; pourcentage = part des participations, la somme dépasse 100 en choix multiple.
 - **Admin (SQL)** : `admin_challenge_results` (participations valides et exclues, sans seuil), `admin_challenge_timeline` (participations par heure), choix de chaque participation dans la liste et l'export CSV.
 
+### Corrigé (défis : états relevés en préproduction le 09/12)
+
+- **Défi ou vote introuvable** (`/defis/:id`, `/defis/:id/voter`) : la page a maintenant un titre de niveau 1, « Défi introuvable » ou « Vote introuvable », comme la page 404. Avant, un lecteur d'écran arrivait sur une page sans titre. Le vote introuvable ne porte plus le surtitre « Défi du jour ».
+- **`/defis` sans défi ouvert** : quand il ne reste que des défis terminés, la page affiche « Aucun défi en cours pour le moment. » avant l'historique.
+- **Accueil, carte « Défi du jour »** : le compteur « 0 set-list pour ce défi » n'apparaît plus ; il s'affiche dès la première set-list.
+
 ### Ajouté (défis de vote, sprint 5 : préproduction préparée)
 
 - **Test de charge des votes** : `tests/load/charge.js` vote sur le premier vote en cours (`VOTE_RATE`) et lit les pages de vote (`READ_TARGET=votes`) ; seuils vote p95 < 1 s et lectures p95 < 500 ms. Le workflow gagne l'entrée `vote_rate` et la cible `votes`.

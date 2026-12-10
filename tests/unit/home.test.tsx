@@ -245,6 +245,20 @@ describe('DÉFI DU JOUR (ADR-010, maquette 19)', () => {
     expect(within(section).getByRole('link', { name: 'Voir les résultats' })).toBeTruthy()
   })
 
+  it('défi sans aucune set-list : pas de compteur « 0 set-list »', async () => {
+    serve()
+    const completed = challengesCompleted()
+    readChallenges.mockResolvedValue({
+      ok: true,
+      value: { ...completed, history: completed.history.map((c) => ({ ...c, participations: 0 })) },
+    })
+    renderHome()
+    const section = await screen.findByRole('region', { name: 'Le titre qui ouvre le concert' })
+    expect(within(section).getByRole('link', { name: 'Voir les résultats' })).toBeTruthy()
+    expect(within(section).queryByText(/set-lists? pour ce défi/)).toBeNull()
+    expect(within(section).queryByText(/déposées? pour ce défi/)).toBeNull()
+  })
+
   it('campagne close : le défi reste lisible, sans bouton de participation', async () => {
     serve({ catalog: catalogClosed() })
     readChallenges.mockResolvedValue({ ok: true, value: challengesActive() })

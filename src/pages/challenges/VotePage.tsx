@@ -42,8 +42,11 @@ export function VotePage() {
 function NotFound() {
   return (
     <div className={PAGE}>
-      <p className={eyebrowClass}>{t.challenge.eyebrow}</p>
-      <p className="mt-6">{v.notFound}</p>
+      <p className={eyebrowClass}>{t.challengeResults.indexTitle}</p>
+      <h1 className="mt-2 font-display text-[2.5rem] leading-[0.92] font-black uppercase lg:text-section-l">
+        {v.notFoundTitle}
+      </h1>
+      <p className="mt-4">{v.notFound}</p>
       <ButtonLink to="/defis" variant="secondary" className="mt-4">
         {v.allChallenges}
       </ButtonLink>
