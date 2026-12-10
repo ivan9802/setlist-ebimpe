@@ -7,6 +7,7 @@ import { catalogClosed, makeCatalog } from '../fixtures/catalog.ts'
 import {
   ACTIVE_CHALLENGE_TITLE,
   challengesActive,
+  challengesCompleted,
   challengesGuestsActive,
   GUESTS_CHALLENGE_TITLE,
   challengesNone,
@@ -100,12 +101,15 @@ describe('/defis/:id', () => {
   it('défi inconnu, brouillon ou annulé (null) : message, lien vers les défis', async () => {
     readStats.mockReturnValue(ok(null))
     renderAt('/defis/77')
-    expect(await screen.findByText("Ce défi n'existe pas ou n'est plus public.")).toBeTruthy()
+    // Un titre de niveau 1, comme la page 404 : un lecteur d'écran n'arrive pas sur une page muette.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Défi introuvable' })).toBeTruthy()
+    expect(screen.getByText("Ce défi n'existe pas ou n'est plus public.")).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Tous les défis' }).getAttribute('href')).toBe('/defis')
   })
 
   it('identifiant mal formé : aucun appel', () => {
     renderAt('/defis/abc')
+    expect(screen.getByRole('heading', { level: 1, name: 'Défi introuvable' })).toBeTruthy()
     expect(screen.getByText("Ce défi n'existe pas ou n'est plus public.")).toBeTruthy()
     expect(readStats).not.toHaveBeenCalled()
   })
@@ -171,6 +175,16 @@ describe('/defis', () => {
     expect(
       screen.queryByRole('link', { name: 'Résultats du défi Le titre qui ferme le concert' }),
     ).toBeNull()
+    expect(screen.queryByText('Aucun défi en cours pour le moment.')).toBeNull()
+  })
+
+  it('défis terminés seulement : la page le dit, puis montre l’historique', async () => {
+    serve({ challenges: challengesCompleted() })
+    renderAt('/defis')
+    expect(await screen.findByText('Aucun défi en cours pour le moment.')).toBeTruthy()
+    expect(
+      screen.getByRole('link', { name: 'Résultats du défi Le titre qui ouvre le concert' }),
+    ).toBeTruthy()
   })
 
   it('aucun défi publié', async () => {

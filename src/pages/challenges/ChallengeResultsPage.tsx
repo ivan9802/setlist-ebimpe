@@ -116,7 +116,10 @@ function NotFound() {
   return (
     <div className={PAGE}>
       <p className={eyebrowClass}>{r.eyebrow}</p>
-      <p className="mt-6">{r.notFound}</p>
+      <h1 className="mt-2 font-display text-[2.5rem] leading-[0.92] font-black uppercase lg:text-section-l">
+        {r.notFoundTitle}
+      </h1>
+      <p className="mt-4">{r.notFound}</p>
       <ButtonLink to="/defis" variant="secondary" className="mt-4">
         {r.allChallenges}
       </ButtonLink>
@@ -503,6 +506,7 @@ export function ChallengesIndexPage() {
         <p className="mt-7">{r.empty}</p>
       ) : (
         <>
+          {running.length === 0 && coming.length === 0 && <p className="mt-7">{r.noneOpen}</p>}
           {running.length > 0 && <ChallengeGroup title={r.current} challenges={running} />}
           {coming.length > 0 && (
             <ChallengeGroup title={r.next} challenges={coming} linked={false} />
