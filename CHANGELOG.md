@@ -4,6 +4,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (moteur de défis configurables, sprint 2 : constructeur admin)
+
+- **Constructeur en étapes** (`/admin/defis`) : informations, catalogue, règle, aperçu. Catalogue : source titres ou guests, recherche, filtre par projet ou catégorie, éléments actifs seulement, ordre réglable, jusqu'à 60 options. Règle : une ou plusieurs réponses, minimum et maximum. Chaque étape est vérifiée avant d'avancer ; la publication ramène à l'étape en défaut. Un défi publié s'ouvre sur son aperçu, catalogue et règle figés. Seuls « Question des Ultras » et « Set-list » se créent (DEF-19).
+- **Aperçu** : le formulaire du fan lui-même (`VoteOptions`, partagé avec la page de vote), à 360 px, avec cases à cocher et compteur en choix multiple.
+- **Résultats détaillés** (admin) : totaux, classement sans seuil, participations par heure, export CSV des résultats.
+
 ### Ajouté (moteur de défis configurables, sprint 1 : base et API, sans interface)
 
 - **Questions configurables** (ADR-017) : type `poll` avec source (titres ou guests), minimum et maximum de choix ; jusqu'à 60 options ; configuration figée à la publication. Les duels et chansons d'entrée existants restent lus, mais ne se créent plus.

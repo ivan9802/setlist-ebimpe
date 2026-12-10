@@ -5,9 +5,12 @@ import {
   availableActions,
   challengeErrorOf,
   excludeResponse,
+  getChallengeResults,
+  getChallengeTimeline,
   listChallenges,
   listResponses,
   responsesCsvRows,
+  resultsCsvRows,
   saveChallenge,
   setChallengeOptions,
   transitionChallenge,
@@ -241,22 +244,31 @@ describe('journal (RG-MOD-02)', () => {
   })
 })
 
-describe('défis de vote (ADR-013 à ADR-016)', () => {
-  const draft = (kind: 'guest_duel' | 'entrance_song', seriesKey?: string) => ({
+describe('défis de vote (ADR-013 à ADR-019)', () => {
+  const draft = (seriesKey?: string) => ({
     id: null,
-    title: 'Duel du lendemain',
-    description: 'Qui avec Himra ?',
+    title: 'Trois sons pour le stade',
+    description: 'Choisis trois sons de Himra.',
     startsAt: iso(NOW + 30 * HOUR),
     endsAt: iso(NOW + 40 * HOUR),
-    kind,
+    kind: 'poll' as const,
+    answerSource: 'guests' as const,
+    minSelections: 1,
+    maxSelections: 2,
     ...(seriesKey ? { seriesKey } : {}),
   })
 
-  it('un duel se crée, reçoit 2 guests, se publie ; type et options sont alors figés', async () => {
+  it('une question se crée, reçoit ses guests, se publie ; type, règle et options sont figés', async () => {
     const { db, fake } = await setup()
-    const created = await saveChallenge(draft('guest_duel'), db)
+    const created = await saveChallenge(draft(), db)
     if (!created.ok) throw new Error('création refusée')
-    expect(created.value).toMatchObject({ kind: 'guest_duel', seriesKey: 'guest_duel' })
+    expect(created.value).toMatchObject({
+      kind: 'poll',
+      seriesKey: 'poll',
+      answerSource: 'guests',
+      minSelections: 1,
+      maxSelections: 2,
+    })
     const id = created.value.id
 
     const refused = await transitionChallenge(id, 'publish', db)
@@ -274,30 +286,67 @@ describe('défis de vote (ADR-013 à ADR-016)', () => {
       ok: false,
       error: { failure: 'locked', field: 'options' },
     })
-    expect(await saveChallenge({ ...draft('entrance_song'), id }, db)).toEqual({
+    expect(await saveChallenge({ ...draft(), id, kind: 'setlist' }, db)).toEqual({
       ok: false,
       error: { failure: 'locked', field: 'kind' },
     })
+    expect(await saveChallenge({ ...draft(), id, maxSelections: 1 }, db)).toEqual({
+      ok: false,
+      error: { failure: 'locked', field: 'answerSource' },
+    })
   })
 
-  it('options refusées : 3 guests, doublon, morceau pour un duel', async () => {
+  it('DEF-19 : plus de nouveau duel ni de chanson d’entrée', async () => {
     const { db } = await setup()
-    const created = await saveChallenge(draft('guest_duel'), db)
+    for (const kind of ['guest_duel', 'entrance_song'] as const)
+      expect(await saveChallenge({ ...draft(), kind }, db)).toEqual({
+        ok: false,
+        error: { failure: 'invalid', field: 'kind' },
+      })
+  })
+
+  it('règle refusée : minimum, maximum, et maximum au-dessus des options à la publication', async () => {
+    const { db } = await setup()
+    const invalid = (field: string) => ({ ok: false, error: { failure: 'invalid', field } })
+    expect(await saveChallenge({ ...draft(), minSelections: 0 }, db)).toEqual(
+      invalid('minSelections'),
+    )
+    expect(await saveChallenge({ ...draft(), minSelections: 3, maxSelections: 2 }, db)).toEqual(
+      invalid('maxSelections'),
+    )
+    expect(await saveChallenge({ ...draft(), maxSelections: 61 }, db)).toEqual(
+      invalid('maxSelections'),
+    )
+    expect(await saveChallenge({ ...draft(), answerSource: null }, db)).toEqual(
+      invalid('answerSource'),
+    )
+
+    const created = await saveChallenge({ ...draft(), minSelections: 3, maxSelections: 3 }, db)
+    if (!created.ok) throw new Error('création refusée')
+    await setChallengeOptions(created.value.id, [{ guestId: 1 }, { guestId: 2 }], db)
+    expect(await transitionChallenge(created.value.id, 'publish', db)).toEqual({
+      ok: false,
+      error: { failure: 'options', field: 'maxSelections' },
+    })
+  })
+
+  it('options refusées : doublon, morceau pour une question sur les guests, plus de 60', async () => {
+    const { db } = await setup()
+    const created = await saveChallenge(draft(), db)
     if (!created.ok) throw new Error('création refusée')
     const invalid = { ok: false, error: { failure: 'options', field: 'options' } }
     const id = created.value.id
-    expect(
-      await setChallengeOptions(id, [{ guestId: 1 }, { guestId: 2 }, { guestId: 3 }], db),
-    ).toEqual(invalid)
     expect(await setChallengeOptions(id, [{ guestId: 1 }, { guestId: 1 }], db)).toEqual(invalid)
     expect(await setChallengeOptions(id, [{ trackId: 1 }, { trackId: 2 }], db)).toEqual(invalid)
+    const many = Array.from({ length: 61 }, (_, i) => ({ guestId: i + 1 }))
+    expect(await setChallengeOptions(id, many, db)).toEqual(invalid)
   })
 
-  it('séries : deux duels de la même série ne se chevauchent pas, une autre série si', async () => {
+  it('séries : deux questions de la même série ne se chevauchent pas, une autre série si', async () => {
     const { db } = await setup()
-    const publish = async (seriesKey?: string) => {
+    const publish = async (seriesKey: string) => {
       const c = await saveChallenge(
-        { ...draft('guest_duel', seriesKey), startsAt: iso(NOW - HOUR), endsAt: iso(NOW + HOUR) },
+        { ...draft(seriesKey), startsAt: iso(NOW - HOUR), endsAt: iso(NOW + HOUR) },
         db,
       )
       if (!c.ok) throw new Error('création refusée')
@@ -305,8 +354,25 @@ describe('défis de vote (ADR-013 à ADR-016)', () => {
       return transitionChallenge(c.value.id, 'publish', db)
     }
     // Le duel n° 3 du faux occupe déjà la série guest_duel.
-    expect(await publish()).toEqual({ ok: false, error: { failure: 'overlap' } })
-    expect((await publish('duel-soir')).ok).toBe(true)
+    expect(await publish('guest_duel')).toEqual({ ok: false, error: { failure: 'overlap' } })
+    expect((await publish('question-soir')).ok).toBe(true)
+  })
+
+  it('résultats sans seuil, frise horaire et export CSV', async () => {
+    const { db } = await setup()
+    const results = await getChallengeResults(3, db)
+    if (!results.ok) throw new Error('résultats refusés')
+    expect(results.value.totals).toEqual({ participations: 11, excluded: 1, selections: 11 })
+    expect(results.value.options.map((o) => [o.label, o.responses, o.percent])).toEqual([
+      ['Artiste Test Alpha', 7, 63.6],
+      ['Artiste Test Bêta', 4, 36.4],
+    ])
+    const timeline = await getChallengeTimeline(3, db)
+    expect(timeline.ok && timeline.value.reduce((n, h) => n + h.participations, 0)).toBe(11)
+    const csv = resultsCsvRows(results.value)
+    expect(csv[0]).toEqual(['position', 'option', 'participations', 'pourcentage', 'calcul'])
+    expect(csv[1]?.slice(0, 4)).toEqual([1, 'Artiste Test Alpha', 7, 63.6])
+    expect(await getChallengeResults(2, db)).toEqual({ ok: false, error: { failure: 'not_found' } })
   })
 
   it('participations : liste, exclusion journalisée, export sans donnée personnelle', async () => {

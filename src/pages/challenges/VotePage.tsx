@@ -6,7 +6,6 @@ import { Link, useParams } from 'react-router'
 import type { ChallengeOptions, ChallengeSummary } from '../../../shared/api-types.ts'
 import { challengeStatusAt } from '../../../shared/challenges.ts'
 import { CHALLENGES_TTL_MS } from '../../../shared/constants.ts'
-import { guestMonogram } from '../../components/guests/GuestCard.tsx'
 import { IndependenceNote } from '../../components/layout/IndependenceNote.tsx'
 import { Banner } from '../../components/ui/Banner.tsx'
 import { Button, ButtonLink } from '../../components/ui/Button.tsx'
@@ -19,9 +18,9 @@ import {
   type Verifier,
 } from '../../features/submit/turnstile.ts'
 import { useVote } from '../../features/votes/useVote.ts'
+import { VoteOptions } from '../../features/votes/VoteOptions.tsx'
 import { VoteShare } from '../../features/votes/VoteShare.tsx'
 import { readChallengeOptions, type ApiError } from '../../lib/api.ts'
-import { cx } from '../../lib/cx.ts'
 import { env } from '../../lib/env.ts'
 import { formatDate, formatTime } from '../../lib/format.ts'
 import { messageFor, t } from '../../lib/messages.fr.ts'
@@ -203,61 +202,18 @@ function Vote({ id }: { id: number }) {
         </section>
       ) : (
         <form onSubmit={onSubmit} noValidate className="mt-7">
-          <fieldset aria-describedby={missing ? 'vote-missing' : undefined}>
-            <legend className="text-[0.8125rem] font-semibold tracking-[0.08em] text-muted uppercase">
-              {v.legend}
-            </legend>
-            <ul
-              className={cx('mt-3 grid gap-3', isDuel && 'grid-cols-[1fr_auto_1fr] items-center')}
-            >
-              {options.map((option, i) => (
-                <li key={option.id} className={cx(isDuel && 'contents')}>
-                  {isDuel && i === 1 && (
-                    <span
-                      aria-hidden="true"
-                      className="font-display text-[1.125rem] font-black text-muted uppercase"
-                    >
-                      {v.versus}
-                    </span>
-                  )}
-                  <label
-                    className={cx(
-                      'flex min-h-14 cursor-pointer items-center gap-3 rounded-paper border p-3',
-                      'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-signal',
-                      choice === option.id ? 'border-signal bg-signal/10' : 'border-paper/20',
-                      isDuel && 'flex-col justify-center py-5 text-center',
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name="option"
-                      value={option.id}
-                      checked={choice === option.id}
-                      onChange={() => {
-                        setChoice(option.id)
-                        setMissing(false)
-                      }}
-                      className="size-5 shrink-0 accent-signal"
-                    />
-                    {isDuel && (
-                      <span
-                        aria-hidden="true"
-                        className="font-display text-[2.5rem] leading-none font-black text-tape"
-                      >
-                        {guestMonogram(option.label)}
-                      </span>
-                    )}
-                    <span className="min-w-0">
-                      <span className="block font-semibold uppercase">{option.label}</span>
-                      {option.detail && (
-                        <span className="block text-caption text-muted">{option.detail}</span>
-                      )}
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </fieldset>
+          <VoteOptions
+            options={options}
+            selected={choice === null ? [] : [choice]}
+            onChange={(ids) => {
+              setChoice(ids[0] ?? null)
+              setMissing(false)
+            }}
+            min={1}
+            max={1}
+            duel={isDuel}
+            describedBy={missing ? 'vote-missing' : undefined}
+          />
           {missing && (
             <p
               id="vote-missing"

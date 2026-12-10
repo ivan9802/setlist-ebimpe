@@ -11,8 +11,9 @@ import type {
   StatusFilter,
 } from '../../features/admin/data.ts'
 import type { ChallengeStatus } from '../../../shared/admin-contracts.ts'
-import type { ChallengeKind, ShareChannel } from '../../../shared/api-types.ts'
-import type { ChallengeInputIssue } from '../../../shared/challenges.ts'
+import type { AnswerSource, ChallengeKind, ShareChannel } from '../../../shared/api-types.ts'
+import type { ChallengeInputIssue, SelectionIssue } from '../../../shared/challenges.ts'
+import type { BuilderStep } from './challenge-builder/form.ts'
 import type { ChallengeError } from '../../features/admin/challenges.ts'
 
 const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
@@ -478,7 +479,7 @@ export const a = {
       setlist: 'Set-list',
       guest_duel: 'Duel de guests',
       entrance_song: "Chanson d'entrée",
-      poll: 'Question',
+      poll: 'Question des Ultras',
     } satisfies Record<ChallengeKind, string>,
     series: (key: string) => `Série ${key}`,
     status: {
@@ -502,6 +503,88 @@ export const a = {
       close: 'Clôturer',
       cancel: 'Annuler le défi',
       responses: 'Participations',
+      details: 'Résultats détaillés',
+    },
+    /** Constructeur d'un défi en étapes (ADR-017, maquettes moteur §1 à §5). */
+    builder: {
+      stepsLabel: 'Étapes du défi',
+      steps: {
+        infos: 'Informations',
+        catalog: 'Catalogue',
+        rule: 'Règle',
+        preview: 'Aperçu',
+      } satisfies Record<BuilderStep, string>,
+      next: 'Suivant',
+      previous: 'Précédent',
+      saveDraft: 'Enregistrer le brouillon',
+      publish: 'Publier',
+      schedule: 'Programmer',
+      published: 'Défi publié.',
+      kindHelp:
+        'Question : les Ultras choisissent parmi des titres ou des guests, en même temps que les autres défis. Set-list : ils répondent avec le compositeur. Figé à la publication.',
+      question: 'Question ou consigne',
+      questionHelp: 'Ce que les Ultras doivent faire. 400 caractères au plus.',
+      source: 'Les réponses viennent de',
+      sources: { tracks: 'Morceaux', guests: 'Guests' } satisfies Record<AnswerSource, string>,
+      sourceHelp: 'Les options de chaque source sont gardées si tu changes d’avis.',
+      search: { tracks: 'Rechercher un titre', guests: 'Rechercher un guest' },
+      filter: { tracks: 'Projet', guests: 'Catégorie' },
+      filterAll: 'Tous',
+      noGroup: 'Sans projet',
+      catalogLabel: 'Catalogue (éléments actifs)',
+      noMatch: 'Aucun élément ne correspond.',
+      chosenLabel: (n: number) => `Options retenues (${n})`,
+      chosenEmpty: 'Aucune option pour l’instant : coche des éléments du catalogue.',
+      optionsHelp: (max: number) =>
+        `De 2 à ${max} options, toutes actives. L’ordre est celui que verront les Ultras.`,
+      duelHelp: 'Duel d’avant le moteur : exactement 2 guests actifs.',
+      moveUp: (label: string) => `Monter ${label}`,
+      moveDown: (label: string) => `Descendre ${label}`,
+      remove: (label: string) => `Retirer ${label}`,
+      inactive: 'retiré du catalogue',
+      mode: 'Les Ultras choisissent',
+      modes: { single: 'Une seule réponse', multiple: 'Plusieurs réponses' },
+      min: 'Minimum',
+      max: 'Maximum',
+      boundsHelp: 'Même valeur : un nombre exact de choix.',
+      legacyRule: 'Vote d’avant le moteur : une seule réponse, non modifiable.',
+      ruleShown: 'Consigne affichée aux Ultras',
+      ruleIssues: {
+        min_invalid: 'Le minimum va de 1 à 60.',
+        max_below_min: 'Le maximum doit être au moins égal au minimum.',
+        max_too_high: 'Le maximum ne dépasse pas 60.',
+        max_over_options: 'Le maximum ne peut pas dépasser le nombre d’options retenues.',
+      } satisfies Record<SelectionIssue, string>,
+      previewLabel: 'Aperçu mobile (360 px)',
+      previewNote:
+        'C’est le formulaire des Ultras : tu peux cocher pour essayer, rien n’est envoyé.',
+      previewSubmit: 'Valider ma participation',
+      summaryTitle: 'Récapitulatif',
+      summarySource: (source: string, rule: string) => `${source} · ${rule}`,
+      summaryOptions: (n: number) => `${n} ${n > 1 ? 'options' : 'option'}`,
+      lockedNote: 'Défi publié : catalogue et règle sont figés.',
+      catalogError: 'Impossible de charger le catalogue. Réessaie.',
+      stepError: 'Corrige cette étape avant de continuer.',
+    },
+    /** Résultats d'un vote pour l'admin, sans seuil (ADR-019, maquettes moteur §7). */
+    results: {
+      title: (challenge: string) => `Résultats : ${challenge}`,
+      loading: 'Chargement des résultats…',
+      valid: 'Participations valides',
+      excluded: 'Exclues',
+      selections: 'Sélections',
+      computedAt: (time: string) => `Calculé à ${time} (heure d’Abidjan).`,
+      refresh: 'Actualiser',
+      export: 'Exporter les résultats',
+      rankLabel: 'Classement des options',
+      line: (count: string, percent: string) => `${count} · ${percent}`,
+      lineSr: (count: string, n: number, percent: string) =>
+        `${count} ${n > 1 ? 'participations' : 'participation'}, ${percent}`,
+      noPercent: '—',
+      multipleNote: 'Plusieurs réponses possibles : le total des pourcentages dépasse 100 %.',
+      timeline: 'Évolution : participations valides par heure',
+      timelineColumns: ['Heure', 'Participations'],
+      empty: 'Aucune participation pour l’instant.',
     },
     /** Participations d'un vote : liste, exclusion, export (sprint 3). */
     responses: {
@@ -591,7 +674,7 @@ export const a = {
       has_entries:
         'Ce défi a déjà reçu des participations : il ne peut pas être annulé. Clôture-le.',
       options:
-        'Options refusées : un duel demande 2 guests actifs différents, une chanson d’entrée 2 à 20 titres actifs différents.',
+        'Options refusées : il faut de 2 à 60 éléments actifs et différents de la source choisie (2 guests pour un duel), et au moins autant d’options que le maximum de choix.',
     } satisfies Partial<Record<ChallengeError['failure'], string>>,
   },
 

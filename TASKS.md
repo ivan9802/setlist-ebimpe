@@ -21,11 +21,11 @@ Branche : `feat/moteur-defis`, depuis `origin/develop` (DEF-23).
 
 ## Sprint 2 : constructeur admin
 
-- [ ] MDQ-9 : maquettes courtes (DEF-24)
-- [ ] MDQ-10 : étapes informations, catalogue (recherche, filtre, réordonnancement), règle
-- [ ] MDQ-11 : prévisualisation (formulaire de vote du fan, 360 px)
-- [ ] MDQ-12 : résultats, évolution, export
-- [ ] MDQ-13 QA : `admin-challenges.test.ts`, E2E admin 1, 9, 11
+- [x] MDQ-9 : maquettes courtes (DEF-24), `docs/maquettes/moteur-defis-basse-fidelite.md`, à valider par le porteur
+- [x] MDQ-10 : étapes informations, catalogue (recherche, filtre, réordonnancement), règle
+- [x] MDQ-11 : prévisualisation (formulaire de vote du fan, 360 px) : `VoteOptions` partagé avec la page de vote
+- [x] MDQ-12 : résultats, évolution, export
+- [x] MDQ-13 QA : `admin-challenges.test.ts`, `challenge-builder.test.tsx`, E2E admin 1, 6, 7, 9, 11
 
 ## Sprint 3 : parcours public
 

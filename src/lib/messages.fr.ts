@@ -286,7 +286,27 @@ export const t = {
 
   /** Défis de vote (ADR-013 à ADR-016) : duel de guests et chanson d'entrée. */
   vote: {
-    kind: { guest_duel: 'Duel de guests', entrance_song: "Chanson d'entrée", poll: 'Question' },
+    kind: {
+      guest_duel: 'Duel de guests',
+      entrance_song: "Chanson d'entrée",
+      poll: 'Question des Ultras',
+    },
+    /** ADR-017 : consigne d'une question, selon ses bornes. */
+    rule: (min: number, max: number) =>
+      max === 1
+        ? 'Choisis une réponse.'
+        : min === max
+          ? `Choisis exactement ${min} réponses.`
+          : `Choisis de ${min} à ${max} réponses.`,
+    /** Compteur visible d'un choix multiple, « 1 / 3 ». */
+    counter: (n: number, max: number) => `${n} / ${max}`,
+    /** Ce qu'il reste à faire, annoncé aux lecteurs d'écran à chaque choix. */
+    remaining: (n: number, min: number, max: number) =>
+      n < min
+        ? `Encore ${min - n} ${plural(min - n, 'choix', 'choix')}.`
+        : n < max
+          ? `C'est bon. Tu peux encore en ajouter ${max - n}.`
+          : 'Maximum atteint.',
     sectionTitle: 'Votes en cours',
     sectionIntro: 'Un choix, un geste. Tu peux voter autant de fois que tu veux.',
     cta: 'VOTER',
