@@ -38,9 +38,10 @@ Migrations `20261211000100_votes.sql` et `20261212000100_votes_admin.sql`, puis 
 | V7 | Exactitude des résultats | pgTAP 200 (incrémental = recalcul complet) | Comparer `/defis/<id>` à la requête « Répartition d'un vote » ci-dessous | ☐ |
 | V8 | Exclusion d'un vote | pgTAP 180 et 190 ; E2E `admin.spec.ts` 7 | Exclure une participation avec un motif : elle disparaît des compteurs, l'action figure dans *Journal* | ☐ |
 | V9 | Options figées à la publication | pgTAP 180 ; E2E `admin.spec.ts` 6 et 6 bis | Après publication, les options ne se modifient plus en admin | ☐ |
-| V10 | Cartes PNG | unitaires `vote-card.test.tsx` ; E2E 4 et 5 (1 080 × 1 350 et 1 080 × 1 920) | Télécharger la carte et la story d'un vote, puis celles des résultats : monogrammes, aucun pseudo, « souhaits de fans », texte lisible | ☐ |
+| V10 | Cartes PNG | unitaires `vote-card.test.tsx` ; E2E 4 et 5 (1 080 × 1 350 et 1 080 × 1 920) | Télécharger la carte et la story d'un vote, puis celles des résultats : monogrammes, aucun pseudo sauf celui saisi pour la carte personnelle (V13), « souhaits de fans », texte lisible | ☐ |
 | V11 | Partage sur de vrais téléphones | E2E 4 (partage natif simulé) | « Partager l'image » envoie le PNG sur Android Chrome, iPhone Safari, et dans les navigateurs intégrés de WhatsApp et d'Instagram ; sinon le lien part et le téléchargement reste possible. Noter appareil et version | ☐ |
 | V12 | Set-lists inchangées | E2E 10 ; pgTAP 130 et 140 inchangés | Composer et déposer une set-list avec des votes ouverts : rattachée au défi du jour, jamais à un vote ; `/resultats` inchangé | ☐ |
+| V13 | Carte au pseudo (DEF-27) | unitaires `vote-page.test.tsx`, `vote-card.test.tsx` ; E2E 4 et 18 | Après un vote, saisir un pseudo, « Générer ma carte » : aperçu, puis carte, story et carré portent « Les choix de » et le pseudo ; le modifier refait la carte sans revoter ; sans pseudo, la carte d'avant. Dans les outils réseau, le pseudo n'apparaît dans aucune requête. Partager depuis un vrai téléphone | ☐ |
 
 ## Requêtes de contrôle (console SQL de préproduction)
 
@@ -77,7 +78,7 @@ explain analyze select private.refresh_stats();
 
 ## Avant la production
 
-- [ ] Les 14 lignes et les lignes V1 à V12 cochées, avec la date et le nom de la personne qui a vérifié.
+- [ ] Les 14 lignes et les lignes V1 à V13 cochées, avec la date et le nom de la personne qui a vérifié.
 - [ ] CI verte sur la branche (dont `supabase test db` et le test 090 avec pg-safeupdate).
 - [ ] Test de charge k6 sur `/api/challenges` et `/api/challenges/<id>/stats` ([test-de-charge.md](test-de-charge.md)).
 - [ ] Test de charge des votes : vote p95 < 1 s, lectures p95 < 500 ms ([test-de-charge.md](test-de-charge.md), section *Votes*).

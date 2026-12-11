@@ -526,6 +526,17 @@ export const t = {
     myChoice: 'Mon choix',
     myEntrance: "Ma chanson d'entrée",
     myChoices: 'Mes choix',
+    /** DEF-27 : au-dessus du pseudo, sur la carte personnelle. */
+    choicesOf: 'Les choix de',
+    nicknameLabel: 'Ton pseudo sur la carte (facultatif)',
+    nicknamePlaceholder: 'Entre ton pseudo Ultra',
+    nicknameHelp:
+      "Il reste sur ton téléphone : il n'est ni envoyé ni enregistré, il apparaît seulement sur ta carte.",
+    generate: 'GÉNÉRER MA CARTE',
+    regenerate: 'METTRE À JOUR MA CARTE',
+    previewAlt: (choices: readonly string[]) => `Aperçu de ta carte : ${choices.join(', ')}`,
+    previewPending: 'Ta carte se prépare…',
+    previewError: "L'aperçu n'a pas pu être créé. Les boutons ci-dessous réessaient.",
     /** DEF-18, sur la carte collective d'une question à plusieurs réponses. */
     multiple: 'plusieurs réponses par participation',
     versus: (other: string) => `contre ${other}`,

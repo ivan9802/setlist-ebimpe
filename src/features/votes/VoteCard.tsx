@@ -2,7 +2,8 @@
 // ou collective (résultats, 6 premiers), pour un duel, une chanson d'entrée ou une question. Trois
 // formats : carte 1 080 × 1 350, story 1 080 × 1 920 et carré 1 080 × 1 080 (DEF-20). Rendues hors
 // écran à leur taille réelle puis exportées en PNG (renderPng). 100 % typographiques : guests en
-// monogrammes (UC-14), aucun pseudo. La carte collective n'existe qu'au-dessus du seuil.
+// monogrammes (UC-14). La carte personnelle peut porter un pseudo saisi par le fan, affiché
+// seulement (ADR-020, DEF-27) ; la carte collective n'en porte jamais et n'existe qu'au-dessus du seuil.
 import type { Ref } from 'react'
 import type { VoteChallengeKind } from '../../../shared/api-types.ts'
 import { guestMonogram } from '../../components/guests/GuestCard.tsx'
@@ -51,6 +52,8 @@ export type VoteCardProps = Common &
         choices: readonly string[]
         /** Duel : l'autre guest. */
         other?: string | null
+        /** Pseudo saisi après le vote, déjà validé ; absent ou vide : carte sans pseudo (DEF-27). */
+        nickname?: string | null
       }
     | { variant: 'results'; results: VoteResultLine[]; participations: number; computedAt: string }
   )
@@ -133,16 +136,44 @@ function Header({ kind, title, question }: Common) {
   )
 }
 
+/** En-tête de la feuille : « Mon choix », ou « Les choix de » suivi du pseudo en grand. */
+function PaperLabel({ label, nickname }: { label: string; nickname: string | null }) {
+  const labelClass =
+    'text-[24px] leading-none font-semibold tracking-[0.08em] text-signal-ink uppercase'
+  if (!nickname) return <p className={labelClass}>{label}</p>
+  return (
+    <>
+      <p className={labelClass}>{c.choicesOf}</p>
+      <p
+        data-part="nickname"
+        className="mt-[10px] font-display leading-[0.9] font-black whitespace-nowrap uppercase"
+        style={{ fontSize: fitFontSize(nickname, NICKNAME_MAX_PX, 784) }}
+      >
+        {nickname}
+      </p>
+    </>
+  )
+}
+
+/** Le pseudo, au plus grand : 72 px (24 caractères : environ 58 px, sur une ligne). */
+export const NICKNAME_MAX_PX = 72
+
 function Personal(
-  props: Common & { choices: readonly string[]; other?: string | null | undefined },
+  props: Common & {
+    choices: readonly string[]
+    other?: string | null | undefined
+    nickname?: string | null | undefined
+  },
 ) {
   const { kind, choices, other } = props
+  const nickname = props.nickname || null
   const top = paperTop(props)
-  if (choices.length > 1) return <PersonalList choices={choices} top={top} />
+  if (choices.length > 1) return <PersonalList choices={choices} top={top} nickname={nickname} />
   const choice = choices[0] ?? ''
   const duel = kind === 'guest_duel'
   return (
     <div
+      data-part="paper"
       className="paper absolute left-[86px] w-[896px] rotate-[1deg] px-[56px] pt-[52px] pb-[56px] text-ink"
       style={{ top }}
     >
@@ -150,9 +181,10 @@ function Personal(
         variant={0}
         className="absolute -top-[22px] left-[52px] h-[54px] w-[154px] rotate-[5deg]"
       />
-      <p className="text-[24px] leading-none font-semibold tracking-[0.08em] text-signal-ink uppercase">
-        {kind === 'entrance_song' ? c.myEntrance : c.myChoice}
-      </p>
+      <PaperLabel
+        label={kind === 'entrance_song' ? c.myEntrance : c.myChoice}
+        nickname={nickname}
+      />
       {duel && (
         <p
           aria-hidden="true"
@@ -176,12 +208,21 @@ function Personal(
   )
 }
 
-/** Plusieurs choix : la liste, 6 au plus, dans l'ordre du fan. */
-function PersonalList({ choices, top }: { choices: readonly string[]; top: number }) {
+/** Plusieurs choix : la liste, 6 au plus, dans l'ordre du fan. Avec un pseudo, plus serrée. */
+function PersonalList({
+  choices,
+  top,
+  nickname,
+}: {
+  choices: readonly string[]
+  top: number
+  nickname: string | null
+}) {
   const shown = choices.slice(0, CHOICES_SHOWN)
   const rest = choices.length - shown.length
   return (
     <div
+      data-part="paper"
       className="paper absolute left-[86px] w-[896px] rotate-[1deg] px-[56px] pt-[52px] pb-[56px] text-ink"
       style={{ top }}
     >
@@ -189,10 +230,10 @@ function PersonalList({ choices, top }: { choices: readonly string[]; top: numbe
         variant={0}
         className="absolute -top-[22px] left-[52px] h-[54px] w-[154px] rotate-[5deg]"
       />
-      <p className="text-[24px] leading-none font-semibold tracking-[0.08em] text-signal-ink uppercase">
-        {c.myChoices}
-      </p>
-      <ol className="mt-[24px] flex flex-col gap-[14px]">
+      <PaperLabel label={c.myChoices} nickname={nickname} />
+      <ol
+        className={cx('flex flex-col', nickname ? 'mt-[20px] gap-[10px]' : 'mt-[24px] gap-[14px]')}
+      >
         {shown.map((label, i) => (
           <li key={label} className="flex items-baseline gap-[20px]">
             <span className="w-[44px] shrink-0 font-display text-[40px] leading-none font-black text-signal-ink">
@@ -289,6 +330,7 @@ function Footer(props: VoteCardProps) {
   return (
     <>
       <p
+        data-part="footer"
         className="absolute left-[72px] w-[936px] text-[24px] leading-tight text-paper/80"
         style={{ top: CARD_HEIGHT - 190 }}
       >

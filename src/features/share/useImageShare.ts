@@ -59,10 +59,14 @@ export function useImageShare<F extends string>({
   notify,
 }: ImageShareOptions<F>) {
   const [imageStatus, setImageStatus] = useState<ImageStatus>('idle')
+  /** L'image principale une fois rendue : l'aperçu montre le PNG partagé, pas une copie. */
+  const [image, setImage] = useState<Blob | null>(null)
   /** Format que le fan attend (il a appuyé dessus) ; la préparation discrète ne compte pas. */
   const [downloading, setDownloading] = useState<F | null>(null)
   const blobs = useRef(new Map<F, Blob>())
   const pending = useRef(new Map<F, Promise<Blob>>())
+  /** Incrémenté par reset() : un rendu lancé avant ne met plus rien en cache en se terminant. */
+  const generation = useRef(0)
 
   const render = useCallback(
     (format: F): Promise<Blob> => {
@@ -73,15 +77,21 @@ export function useImageShare<F extends string>({
       const node = refs[format]?.current
       if (!node) return Promise.reject(new Error(`${format}_absent`))
       if (format === primary) setImageStatus('rendering')
+      const started = generation.current
       const job = import('./renderPng.ts')
         .then(({ renderPng }) => renderPng(node, CARD_WIDTH, heights[format]))
         .then(
           (result) => {
+            if (started !== generation.current) return result
             blobs.current.set(format, result)
-            if (format === primary) setImageStatus('ready')
+            if (format === primary) {
+              setImage(result)
+              setImageStatus('ready')
+            }
             return result
           },
           (error: unknown) => {
+            if (started !== generation.current) throw error
             pending.current.delete(format)
             if (format === primary) setImageStatus('error')
             reportError(error instanceof Error ? error : new Error(`${format}_render`))
@@ -101,8 +111,10 @@ export function useImageShare<F extends string>({
 
   /** Une image déjà rendue ne vaut plus (contenu changé, par exemple un nouveau vote). */
   const reset = useCallback(() => {
+    generation.current += 1
     blobs.current.clear()
     pending.current.clear()
+    setImage(null)
     setImageStatus('idle')
   }, [])
 
@@ -152,6 +164,7 @@ export function useImageShare<F extends string>({
     canNativeShare,
     canShareImage,
     imageStatus,
+    image,
     downloading,
     prepare,
     reset,

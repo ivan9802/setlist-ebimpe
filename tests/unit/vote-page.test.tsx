@@ -22,13 +22,17 @@ const read = vi.fn()
 const readStats = vi.fn()
 const readOptions = vi.fn()
 const post = vi.fn()
+/** Tous les envois, partages compris : le pseudo d'une carte ne doit jamais y figurer. */
+const sent = vi.fn()
 vi.mock('../../src/lib/api.ts', () => ({
   rpc: () => Promise.resolve({ ok: false, error: { code: 'network', status: null } }),
   readPublic: (fn: string) => read(fn),
   readChallengeStats: (id: number) => readStats(id),
   readChallengeOptions: (id: number) => readOptions(id),
-  apiPost: (path: string, body: unknown) =>
-    path === '/api/share' ? Promise.resolve({ ok: true, value: null }) : post(path, body),
+  apiPost: (path: string, body: unknown) => {
+    sent(path, body)
+    return path === '/api/share' ? Promise.resolve({ ok: true, value: null }) : post(path, body)
+  },
 }))
 const renderPng = vi.fn((_node: HTMLElement, width: number, height: number) =>
   Promise.resolve(new Blob([`${width}x${height}`], { type: 'image/png' })),
@@ -164,7 +168,8 @@ describe('/defis/:id/voter', () => {
         ),
       ).toBeTruthy()
       expect(post.mock.calls[0]?.[1]).toMatchObject({ optionIds: [63, 61, 64] })
-      // ADR-020 : carte, story et carré pour une question aussi.
+      // ADR-020 : carte, story et carré pour une question aussi, une fois la carte demandée.
+      fireEvent.click(screen.getByRole('button', { name: 'GÉNÉRER MA CARTE' }))
       expect(
         screen.getByRole('button', { name: 'Télécharger la carte de mon vote au format carré' }),
       ).toBeTruthy()
@@ -269,6 +274,7 @@ describe('cartes d’un vote (ADR-015)', () => {
     fireEvent.click(await screen.findByRole('radio', { name: /Artiste Test Bêta/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Valider mon vote' }))
     await screen.findByRole('heading', { name: 'Partage ton vote' })
+    fireEvent.click(screen.getByRole('button', { name: 'GÉNÉRER MA CARTE' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Télécharger la carte de mon vote' }))
     await waitFor(() => expect(click).toHaveBeenCalledTimes(1))
@@ -288,12 +294,13 @@ describe('cartes d’un vote (ADR-015)', () => {
       '1080x1920',
       '1080x1080',
     ])
-    // La carte porte le choix, l'adversaire et la mention de souhait ; aucun pseudo, aucune image.
+    // Sans pseudo saisi : le choix, l'adversaire et la mention de souhait ; aucun pseudo, aucune image.
     const card = renderPng.mock.calls[0]?.[0]
     expect(card?.textContent).toContain('Artiste Test Bêta')
     expect(card?.textContent).toContain('contre Artiste Test Alpha')
     expect(card?.textContent).toContain('des souhaits, pas une annonce')
     expect(card?.querySelector('img')).toBeNull()
+    expect(card?.textContent).not.toContain('Les choix de')
   })
 
   it('mobile : « Partager l’image » envoie le PNG au partage natif, avec le lien du vote', async () => {
@@ -303,7 +310,8 @@ describe('cartes d’un vote (ADR-015)', () => {
     renderAt('/defis/5/voter')
     fireEvent.click(await screen.findByRole('radio', { name: /Éclaté/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Valider mon vote' }))
-    // L'image est préparée en arrière-plan (1,2 s) : le bouton attend qu'elle soit prête.
+    fireEvent.click(await screen.findByRole('button', { name: 'GÉNÉRER MA CARTE' }))
+    // L'image est préparée dès la demande : le bouton attend qu'elle soit prête.
     const button = await screen.findByRole(
       'button',
       { name: "Partager l'image" },
@@ -330,5 +338,161 @@ describe('cartes d’un vote (ADR-015)', () => {
     renderAt('/defis/4')
     await screen.findByRole('heading', { name: 'Partage les résultats' })
     expect(screen.getByRole('button', { name: 'Télécharger la carte des résultats' })).toBeTruthy()
+  })
+})
+
+describe('carte avec pseudo (DEF-27)', () => {
+  const PSEUDO = 'N’Cho_Ultra 225'
+  const SHOWN = "N'Cho_Ultra 225"
+
+  async function voteDuel() {
+    renderAt('/defis/4/voter')
+    fireEvent.click(await screen.findByRole('radio', { name: /Artiste Test Bêta/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Valider mon vote' }))
+    await screen.findByRole('heading', { name: 'Vote enregistré' })
+  }
+  const field = () => screen.getByPlaceholderText('Entre ton pseudo Ultra') as HTMLInputElement
+  const lastCard = () => renderPng.mock.calls.at(-1)?.[0]
+
+  it('pseudo facultatif : saisi, carte générée et aperçue, modifié sans revoter', async () => {
+    await voteDuel()
+    // Avant la demande : ni carte ni barre de partage.
+    expect(screen.queryByRole('button', { name: 'Télécharger la carte de mon vote' })).toBeNull()
+    expect(screen.getByLabelText(/Ton pseudo sur la carte/)).toBe(field())
+
+    fireEvent.change(field(), { target: { value: PSEUDO } })
+    fireEvent.click(screen.getByRole('button', { name: 'GÉNÉRER MA CARTE' }))
+    const preview = await screen.findByRole('img', {
+      name: /Aperçu de ta carte : Artiste Test Bêta/,
+    })
+    expect(preview.getAttribute('src')).toMatch(/^data:image\/png/)
+    // Apostrophe de téléphone normalisée, comme pour une set-list (RG-PSE-02).
+    expect(lastCard()?.textContent).toContain('Les choix de')
+    expect(lastCard()?.textContent).toContain(SHOWN)
+    expect(lastCard()?.textContent).toContain('Artiste Test Bêta')
+
+    fireEvent.change(field(), { target: { value: 'Ultra Deux' } })
+    fireEvent.click(screen.getByRole('button', { name: 'METTRE À JOUR MA CARTE' }))
+    await waitFor(() => expect(lastCard()?.textContent).toContain('Ultra Deux'))
+    expect(lastCard()?.textContent).not.toContain(SHOWN)
+    expect(post).toHaveBeenCalledTimes(1)
+  })
+
+  it('sans pseudo : la carte reste celle d’avant, « Mon choix »', async () => {
+    await voteDuel()
+    fireEvent.click(screen.getByRole('button', { name: 'GÉNÉRER MA CARTE' }))
+    await waitFor(() => expect(renderPng).toHaveBeenCalled())
+    expect(lastCard()?.textContent).toContain('Mon choix')
+    expect(lastCard()?.textContent).not.toContain('Les choix de')
+  })
+
+  it.each([
+    ['<b>Ultra</b>', "Utilise seulement des lettres, des chiffres, des espaces et _ - . '"],
+    ['appelle 0707070707', 'Ne mets pas de numéro de téléphone dans ton pseudo : il sera public.'],
+    ['www.monsite', 'Les liens ne sont pas acceptés dans le pseudo.'],
+    ['x', 'Ton pseudo doit faire au moins 2 caractères.'],
+  ])('pseudo refusé « %s » : message, aucune carte', async (value, message) => {
+    await voteDuel()
+    fireEvent.change(field(), { target: { value } })
+    fireEvent.click(screen.getByRole('button', { name: 'GÉNÉRER MA CARTE' }))
+    expect(await screen.findByText(message)).toBeTruthy()
+    expect(field().getAttribute('aria-invalid')).toBe('true')
+    expect(screen.queryByRole('button', { name: 'Télécharger la carte de mon vote' })).toBeNull()
+    expect(renderPng).not.toHaveBeenCalled()
+  })
+
+  it('le champ est limité à 24 caractères ; un pseudo long tient sur la carte', async () => {
+    await voteDuel()
+    expect(field().maxLength).toBe(24)
+    fireEvent.change(field(), { target: { value: 'ÉlodieLaReineDesUltras24' } })
+    fireEvent.click(screen.getByRole('button', { name: 'GÉNÉRER MA CARTE' }))
+    await waitFor(() => expect(renderPng).toHaveBeenCalled())
+    const nick = lastCard()?.querySelector<HTMLElement>('[data-part="nickname"]')
+    expect(nick?.textContent).toBe('ÉlodieLaReineDesUltras24')
+    expect(Number.parseInt(nick?.style.fontSize ?? '', 10)).toBeLessThan(72)
+  })
+
+  it('le pseudo ne quitte jamais la page : ni requête, ni stockage, ni vote suivant', async () => {
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    URL.createObjectURL = vi.fn(() => 'blob:carte')
+    URL.revokeObjectURL = vi.fn()
+    await voteDuel()
+    fireEvent.change(field(), { target: { value: 'Secret Ultra' } })
+    fireEvent.click(screen.getByRole('button', { name: 'GÉNÉRER MA CARTE' }))
+    await screen.findByRole('img', { name: /Aperçu de ta carte/ })
+    fireEvent.click(screen.getByRole('button', { name: 'Télécharger la carte de mon vote' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Copier le lien du vote' }))
+
+    // Revote : nouvelle participation, sans pseudo ; la carte se redemande, la saisie est gardée.
+    fireEvent.click(screen.getByRole('button', { name: 'Voter encore' }))
+    fireEvent.click(screen.getByRole('radio', { name: /Artiste Test Alpha/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Valider mon vote' }))
+    await screen.findByText('Ton choix : Artiste Test Alpha')
+    expect(screen.getByRole('button', { name: 'GÉNÉRER MA CARTE' })).toBeTruthy()
+    expect(field().value).toBe('Secret Ultra')
+
+    await waitFor(() => expect(sent.mock.calls.some(([path]) => path === '/api/share')).toBe(true))
+    expect(post).toHaveBeenCalledTimes(2)
+    for (const [, body] of post.mock.calls) {
+      expect(Object.keys(body as object).sort()).toEqual([
+        'idempotencyKey',
+        'optionIds',
+        'turnstileToken',
+        'website',
+      ])
+    }
+    const everything = JSON.stringify([
+      sent.mock.calls,
+      read.mock.calls,
+      readOptions.mock.calls,
+      readStats.mock.calls,
+      Object.entries(localStorage),
+      Object.entries(sessionStorage),
+    ])
+    expect(everything).not.toContain('Secret')
+  })
+
+  it('pseudo changé pendant le rendu : l’ancien rendu, arrivé après, ne remplace pas l’aperçu', async () => {
+    let releaseOld = () => {}
+    renderPng
+      .mockImplementationOnce(
+        () =>
+          new Promise<Blob>((resolve) => {
+            releaseOld = () => resolve(new Blob(['ancienne'], { type: 'image/png' }))
+          }),
+      )
+      .mockImplementationOnce(() => Promise.resolve(new Blob(['nouvelle'], { type: 'image/png' })))
+    await voteDuel()
+    fireEvent.change(field(), { target: { value: 'Ultra Un' } })
+    fireEvent.click(screen.getByRole('button', { name: 'GÉNÉRER MA CARTE' }))
+    await waitFor(() => expect(renderPng).toHaveBeenCalledTimes(1))
+    fireEvent.change(field(), { target: { value: 'Ultra Deux' } })
+    fireEvent.click(screen.getByRole('button', { name: 'METTRE À JOUR MA CARTE' }))
+    await screen.findByRole('img', { name: /Aperçu de ta carte/ })
+    // L'ancien rendu se termine ensuite ; on laisse à l'aperçu le temps de le lire s'il le prenait.
+    await act(async () => {
+      releaseOld()
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    })
+    const src = screen.getByRole('img', { name: /Aperçu de ta carte/ }).getAttribute('src') ?? ''
+    expect(atob(src.split(',')[1] ?? '')).toBe('nouvelle')
+  })
+
+  it('question à plusieurs choix : pseudo et tous les choix, dans l’ordre', async () => {
+    read.mockImplementation((fn: string) =>
+      fn === 'get_challenges' ? ok(challengesWithPoll()) : ok(null),
+    )
+    readOptions.mockImplementation((id: number) => ok(id === 6 ? pollOptions() : null))
+    renderAt('/defis/6/voter')
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Gamma/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /Alpha/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Valider mon vote' }))
+    await screen.findByRole('heading', { name: 'Vote enregistré' })
+    fireEvent.change(field(), { target: { value: 'Ultra Multi' } })
+    fireEvent.click(screen.getByRole('button', { name: 'GÉNÉRER MA CARTE' }))
+    await waitFor(() => expect(renderPng).toHaveBeenCalled())
+    const items = [...(lastCard()?.querySelectorAll('ol li') ?? [])].map((li) => li.textContent)
+    expect(items).toEqual(['1Artiste Test Gamma', '2Artiste Test Alpha'])
+    expect(lastCard()?.textContent).toContain('Ultra Multi')
   })
 })
