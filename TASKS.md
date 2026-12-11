@@ -39,6 +39,8 @@ Branche : `feat/moteur-defis`, depuis `origin/develop` (DEF-23).
 
 ## Sprint 5 : recette, sécurité, performance, préproduction
 
+- [x] Campagne de tests du 11/12/2026 (`docs/tests/`) ; ANO-01 corrigée : migration `20261214000100_vote_recount_lock.sql`, pgTAP `220_verrou_votes.test.sql` (7)
+- [ ] ANO-02 (quota du Worker) et ANO-03 (limite de votes par IP) : décisions du porteur
 - [ ] MDQ-22 à MDQ-26 : k6 à 50 votes/s, revue de sécurité, `hute-staging` (migration puis Worker), vrais téléphones, retour arrière ; production seulement avec accord écrit
 
 ---
