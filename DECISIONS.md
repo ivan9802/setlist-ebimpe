@@ -49,3 +49,4 @@ Voir [`docs/adr/README.md`](docs/adr/README.md) pour ADR-001 à ADR-009 (socle d
 | DEF-23 | Travail sur `feat/moteur-defis`, créée depuis `origin/develop` (D9) | 10/12/2026 |
 | DEF-24 | Maquettes courtes du constructeur et du choix multiple avant le sprint 2 du moteur (D10) | 10/12/2026 |
 | DEF-25 | Bornes de sélection vérifiées par la base seulement ; le Worker vérifie la forme et les doublons (ADR-018, D8) | 10/12/2026 |
+| DEF-26 | `VOTE_LIMITER` porté de 30 à 300 par minute et par adresse IP (ANO-03, CGNAT au stade) ; remplace la limite de DEF-15 | 11/12/2026 |

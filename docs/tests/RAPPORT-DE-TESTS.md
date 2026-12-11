@@ -102,7 +102,7 @@ Risques encore présents : capacité non mesurée (N-03, ANO-02, ANO-03), écrit
 Corrections prioritaires, à décider par le porteur :
 
 1. ANO-02 : passer Workers en offre payante ou allonger la relecture, avant le test de charge.
-2. ANO-03 : fixer la limite de votes par IP pour le jour J.
+2. ANO-03 : corrigée (DEF-26, 300 votes par minute et par IP) ; à déployer avec le Worker.
 3. ANO-01 : corrigée sur la branche ; à déployer en préproduction et à vérifier en CI (test 220 non sauté).
 4. Exécuter N-01 à N-07.
 

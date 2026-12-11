@@ -8,7 +8,7 @@ Aucune anomalie bloquante ou critique n'a été trouvée. ANO-01 a été corrig�
 |---|---|---|---|---|
 | ANO-01 | Interblocage ou échec possible entre un vote et le recalcul complet | Moyenne | **Corrigée** (11/12, branche `feat/moteur-defis`), à déployer en préproduction | `220_verrou_votes.test.sql` |
 | ANO-02 | Quota quotidien du Worker exposé à la relecture des résultats toutes les 10 s | Moyenne | Ouverte, à arbitrer | calcul |
-| ANO-03 | Limite de 30 votes par minute et par adresse IP face au CGNAT des opérateurs mobiles | Moyenne | Ouverte, à arbitrer | configuration |
+| ANO-03 | Limite de 30 votes par minute et par adresse IP face au CGNAT des opérateurs mobiles | Moyenne | **Corrigée** (11/12, DEF-26 : 300 par minute), à déployer | `wrangler deploy --dry-run` |
 | ANO-04 | Messages d'erreur détaillés de PostgREST visibles avec la clé publiable | Faible | Ouverte, à accepter ou durcir | préproduction |
 
 ---
@@ -72,7 +72,7 @@ Variante sans interblocage : si B valide entre le `delete` et l'`insert` de A, l
 
 **Impact.** Utilisateur : votes légitimes refusés aux heures de pointe, message « trop de tentatives ». Technique : aucun, la base est protégée par Turnstile et ses propres contrôles.
 
-**Correction recommandée.** Décision du porteur (ADR-016) : relever la limite pour le jour J (par exemple 120 à 300), Turnstile restant le rempart principal, ou mesurer d'abord les refus 429 dans les journaux de la préproduction pendant la recette en groupe.
+**Correction appliquée (11/12/2026, décision du porteur DEF-26).** `VOTE_LIMITER` porté de 30 à **300** votes par minute et par adresse IP, en production et en préproduction (`wrangler.toml`), Turnstile restant exigé à chaque vote. Contrepartie acceptée : un robot qui résout Turnstile peut envoyer jusqu'à 5 votes/s par adresse ; l'exclusion par l'admin reste le recours. `wrangler deploy --dry-run` (production et `--env staging`) lit bien `VOTE_LIMITER (300 requests/60s)`. Aucun code applicatif ne change : le comportement au-delà de la limite (429) reste couvert par `tests/worker/vote.test.ts`. Prend effet au prochain déploiement du Worker. À observer pendant la recette en groupe : les 429 dans les journaux du Worker.
 
 ---
 

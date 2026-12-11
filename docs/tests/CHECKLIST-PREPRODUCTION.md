@@ -23,7 +23,8 @@ Cocher seulement ce qui a été vérifié, avec la date et la preuve. État au 1
 - [x] `anon` sans accès aux tables ni aux fonctions admin (S-22, S-23)
 - [x] En-têtes de sécurité présents (S-20)
 - [ ] Vote réel avec le widget Turnstile de préproduction accepté (le jeton inventé est refusé ; vérifier qu'un vrai jeton passe le contrôle d'action `vote` et de nom d'hôte)
-- [ ] Limitation de débit observée : 429 visible dans les journaux du Worker ; limite du jour J décidée (ANO-03)
+- [x] Limite de votes du jour J décidée : 300 par minute et par IP (ANO-03, DEF-26, 11/12)
+- [ ] Limitation de débit observée en préproduction : 429 visible dans les journaux du Worker au-delà de la limite
 - [ ] Admin : MFA exigée, compte sans droit refusé, en préproduction
 - [ ] ANO-04 acceptée ou corrigée, consignée dans `docs/recette/revue-securite.md`
 

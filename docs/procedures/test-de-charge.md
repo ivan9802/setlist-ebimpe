@@ -67,7 +67,7 @@ Commencer bas (par exemple 50 lectures/s, `1m`) et monter par paliers : le débi
 
 Objectifs du cahier : **vote p95 < 1 s**, **lectures des pages de vote p95 < 500 ms**, 0 erreur serveur.
 
-- **Votes** : `submit_challenge_response` sur l'API Supabase avec la clé secrète, comme le Worker, sur le premier vote en cours. Turnstile et `VOTE_LIMITER` (30 par minute et par IP) ne sont pas mesurés, pour la même raison que les soumissions.
+- **Votes** : `submit_challenge_response` sur l'API Supabase avec la clé secrète, comme le Worker, sur le premier vote en cours. Turnstile et `VOTE_LIMITER` (300 par minute et par IP) ne sont pas mesurés, pour la même raison que les soumissions.
 - **Lectures** (`read_target` = `votes`) : `/api/challenges`, `/api/challenges/<id>/options` et `/api/challenges/<id>/stats` sur le Worker, à parts égales.
 
 Prérequis en plus de ceux ci-dessus : **un vote de test publié et en cours** en préproduction (*Admin › Défis*, titre « Charge … », une série à part, par exemple `charge`). Le test s'arrête dès le départ s'il n'en trouve pas.

@@ -7,6 +7,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ### Corrigé (campagne de tests du 11/12/2026)
 
 - **Vote et recalcul complet** (ANO-01, `docs/tests/ANOMALIES.md`) : un vote arrivé pendant un recalcul complet des statistiques (exclusion d'une set-list par l'admin) pouvait s'interbloquer avec lui ou le faire échouer. Migration `20261214000100_vote_recount_lock.sql` : verrou consultatif 44, exclusif pour le recalcul, partagé pour le vote. Test à deux sessions `220_verrou_votes.test.sql`.
+- **Limite de votes par adresse IP** (ANO-03, DEF-26) : `VOTE_LIMITER` passe de 30 à 300 par minute, pour ne pas refuser les fans qui partagent l'adresse de leur opérateur mobile au stade. Turnstile reste exigé à chaque vote.
 
 ### Ajouté (moteur de défis configurables, sprint 4 : résultats rapides et cartes)
 
