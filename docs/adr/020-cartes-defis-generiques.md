@@ -24,4 +24,5 @@
 ## Conséquences
 
 - Les chunks des cartes restent hors du premier chargement.
-- Pseudo (§6) : une carte peut porter un pseudo choquant que la modération ne voit pas, comme toute image que le fan fabriquerait lui-même ; elle n'est servie par aucune page de HUTE. Le pseudo d'une carte n'apparaît dans aucun classement ni aucune statistique (pas de classement individuel).
+- Pseudo (§6) : une carte peut porter un pseudo choquant que la modération ne voit pas, comme toute image que le fan fabriquerait lui-même ; elle n'est servie par aucune page de HUTE. Le pseudo d'une carte n'apparaît dans aucun classement ni aucune statistique (pas de classement individuel). Risque accepté par le porteur le 11/12/2026 : pas de vérification des termes interdits, qui obligerait le pseudo à quitter le téléphone.
+- Le texte de partage (WhatsApp, partage natif) reste « J'ai voté… » sans le pseudo, qui ne figure que sur l'image (décision du porteur, 11/12/2026).

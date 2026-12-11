@@ -163,12 +163,7 @@ function CardPreview({
   const frame = 'mx-auto mt-4 block aspect-[1080/1350] w-full max-w-[20rem]'
   if (src) {
     return (
-      <img
-        src={src}
-        alt={c.previewAlt(choices)}
-        data-testid="vote-card-preview"
-        className={`${frame} rounded-paper shadow-lg`}
-      />
+      <img src={src} alt={c.previewAlt(choices)} className={`${frame} rounded-paper shadow-lg`} />
     )
   }
   if (status === 'error') {
