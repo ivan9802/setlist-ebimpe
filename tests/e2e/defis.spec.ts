@@ -113,7 +113,11 @@ test.describe('résultats par défi (sprint 3)', () => {
       },
     })
     await page.goto(`/t/${FIXTURE_CODE}`)
-    await expect(page.getByText(`Défi : ${ACTIVE_CHALLENGE_TITLE}`).first()).toBeVisible()
+    // /t/:code passe par le Worker (aperçu de partage) avant la SPA : jusqu'à 3 s sur une machine
+    // chargée, puis la page et ses données. Les 5 s par défaut ne suffisaient pas toujours.
+    await expect(page.getByText(`Défi : ${ACTIVE_CHALLENGE_TITLE}`).first()).toBeVisible({
+      timeout: 15_000,
+    })
   })
 })
 
