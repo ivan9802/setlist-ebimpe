@@ -1,7 +1,8 @@
 // Défis de vote, sprint 2 (ADR-013 à ADR-016), scénarios E2E 1, 2, 3, 8, 9 et 10 du cadrage :
 // duel de guests, votes répétés, chanson d'entrée, plusieurs défis actifs, vote fermé, et le
 // compositeur de set-list inchangé. Moteur, sprint 3 (ADR-017, ADR-018) : question des Ultras à
-// plusieurs choix, scénarios 12 à 16. Accessibilité (axe, sérieux et critiques) et largeur de 320 px.
+// plusieurs choix, scénarios 12 à 16. Carte au pseudo (DEF-27), scénario 18. Accessibilité (axe,
+// sérieux et critiques) et largeur de 320 px.
 import { readFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import type { Download, Page } from '@playwright/test'
@@ -294,6 +295,9 @@ test.describe('défis de vote', () => {
     await page.getByRole('radio', { name: /Artiste Test Bêta/ }).check()
     await page.getByRole('button', { name: 'Valider mon vote' }).click()
     await expect(page.getByRole('heading', { name: 'Partage ton vote' })).toBeVisible()
+    await page.getByPlaceholder('Entre ton pseudo Ultra').fill('Ultra E2E')
+    await page.getByRole('button', { name: 'GÉNÉRER MA CARTE' }).click()
+    await expect(page.getByRole('img', { name: /Aperçu de ta carte/ })).toBeVisible()
     expect(await seriousViolations(page)).toEqual([])
 
     const card = await pngOf(page, 'Télécharger la carte de mon vote')
@@ -332,6 +336,8 @@ test.describe('défis de vote', () => {
     await page.getByRole('checkbox', { name: /Alpha/ }).check()
     await page.getByRole('button', { name: 'Valider mon vote' }).click()
     await expect(page.getByRole('heading', { name: 'Partage ton vote' })).toBeVisible()
+    // Sans pseudo : la carte se génère quand même.
+    await page.getByRole('button', { name: 'GÉNÉRER MA CARTE' }).click()
     expect(await seriousViolations(page)).toEqual([])
     if (info.project.name.startsWith('mobile')) expect(await overflow(page)).toBeLessThanOrEqual(0)
     const square = await pngOf(page, 'Télécharger la carte de mon vote au format carré')
@@ -345,6 +351,116 @@ test.describe('défis de vote', () => {
     await expect(page.getByRole('heading', { name: 'Partage les résultats' })).toBeVisible()
     const results = await pngOf(page, 'Télécharger les résultats au format carré')
     expect(results).toEqual({ name: 'resultats-defi-6-carre.png', w: 1080, h: 1080 })
+  })
+
+  test('18 : carte au pseudo, cas le plus chargé, sans chevauchement ni pseudo envoyé (DEF-27)', async ({
+    page,
+  }, info) => {
+    const PSEUDO = 'ÉlodieLaReineDesUltras24'
+    const labels = Array.from({ length: 9 }, (_, i) => `Un guest au nom très long numéro ${i + 1}`)
+    const rule = { minSelections: 1, maxSelections: 9 }
+    const data = challengesWithPoll()
+    data.active = (data.active ?? []).map((c) =>
+      c.id === 6
+        ? {
+            ...c,
+            ...rule,
+            title: 'Les neuf guests que tout le stade veut voir monter avec Himra',
+            description:
+              'Choisis autant de guests que tu veux : la consigne la plus longue possible.',
+          }
+        : c,
+    )
+    const opts = pollOptions()
+    await mockApi(page, {
+      get_challenges: data,
+      get_challenge_options: (id: number) =>
+        id === 6
+          ? {
+              ...opts,
+              ...rule,
+              options: labels.map((label, i) => ({
+                id: 61 + i,
+                position: i + 1,
+                guestId: i + 1,
+                trackId: null,
+                label,
+                detail: null,
+              })),
+            }
+          : options(id),
+      get_challenge_stats: stats,
+    })
+    const votes = await mockVote(page)
+    const traffic: string[] = []
+    page.on('request', (r) => traffic.push(`${r.url()} ${r.postData() ?? ''}`))
+
+    await page.goto('/defis/6/voter')
+    for (const label of labels.slice(0, 8))
+      await page.getByRole('checkbox', { name: label }).check()
+    await page.getByRole('button', { name: 'Valider mon vote' }).click()
+    await page.getByPlaceholder('Entre ton pseudo Ultra').fill(PSEUDO)
+    await page.getByRole('button', { name: 'GÉNÉRER MA CARTE' }).click()
+    await expect(page.getByRole('img', { name: /Aperçu de ta carte/ })).toBeVisible()
+    expect(await seriousViolations(page)).toEqual([])
+    if (info.project.name.startsWith('mobile')) expect(await overflow(page)).toBeLessThanOrEqual(0)
+
+    // Les trois cartes hors écran, mesurées dans le vrai navigateur.
+    const layout = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('[data-format]')].map((card) => {
+        // Un élément absent mesure 0 : le test échoue sur les comparaisons, sans assertion non nulle.
+        const box = (sel: string) =>
+          card.querySelector(sel)?.getBoundingClientRect() ?? new DOMRect()
+        const paper = box('[data-part="paper"]')
+        const nick =
+          card.querySelector<HTMLElement>('[data-part="nickname"]') ?? document.createElement('p')
+        const items = [...card.querySelectorAll('ol li')].map((li) => li.getBoundingClientRect())
+        return {
+          format: card.dataset.format,
+          text: nick.textContent,
+          gap: box('[data-part="footer"]').top - paper.bottom,
+          nickInside: nick.getBoundingClientRect().right <= paper.right,
+          nickFits: nick.scrollWidth <= nick.clientWidth + 1,
+          itemsInside: items.every((r) => r.right <= paper.right && r.bottom <= paper.bottom),
+          shown: items.length,
+          rest: card.textContent?.includes('+ 2 autres'),
+        }
+      }),
+    )
+    expect(layout.map((l) => l.format)).toEqual(['card', 'story', 'square'])
+    for (const l of layout) {
+      expect(l).toMatchObject({
+        text: PSEUDO,
+        nickInside: true,
+        nickFits: true,
+        itemsInside: true,
+        shown: 6,
+        rest: true,
+      })
+      expect(l.gap, `${l.format} : la feuille ne touche pas le pied de carte`).toBeGreaterThan(0)
+    }
+    for (const [button, size] of [
+      ['Télécharger la carte de mon vote', [1080, 1350]],
+      ['Télécharger la carte de mon vote au format story', [1080, 1920]],
+      ['Télécharger la carte de mon vote au format carré', [1080, 1080]],
+    ] as const) {
+      const png = await pngOf(page, button)
+      expect([png.w, png.h]).toEqual(size)
+    }
+
+    // Le pseudo ne part nulle part : ni dans le vote, ni dans une autre requête, ni en stockage.
+    expect(Object.keys(votes.bodies()[0] ?? {}).sort()).toEqual([
+      'idempotencyKey',
+      'optionIds',
+      'turnstileToken',
+      'website',
+    ])
+    const encoded = encodeURIComponent(PSEUDO)
+    expect(traffic.filter((t) => t.includes(PSEUDO) || t.includes(encoded))).toEqual([])
+    const stored = await page.evaluate(() =>
+      JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
+    )
+    expect(stored).not.toContain('Ultras24')
   })
 
   test('5 : les résultats et leur carte apparaissent au seuil de 10', async ({ page }) => {

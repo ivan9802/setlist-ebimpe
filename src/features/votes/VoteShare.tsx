@@ -1,9 +1,12 @@
 // Partage d'un vote (ADR-015, ADR-020) : barre de partage habituelle (WhatsApp, image native sur
 // mobile, carte, story, carré, lien) et les trois images réelles hors écran. Personnelle après un vote ;
 // collective sur les résultats, au-dessus du seuil seulement (la page ne la monte pas avant).
-import { useEffect, useMemo, useRef } from 'react'
+// La carte personnelle porte le pseudo saisi par le fan (DEF-27) et s'affiche en aperçu : le PNG
+// même qui sera partagé.
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { VoteChallengeKind } from '../../../shared/api-types.ts'
 import { ShareBar } from '../../components/share/ShareBar.tsx'
+import { Skeleton } from '../../components/ui/Skeleton.tsx'
 import { useToast } from '../../components/ui/Toast.tsx'
 import { t } from '../../lib/messages.fr.ts'
 import { CARD_HEIGHT, STORY_HEIGHT } from '../share/ShareCard.tsx'
@@ -12,7 +15,8 @@ import { SQUARE_SIZE, VoteCard, type VoteCardFormat, type VoteResultLine } from 
 
 const c = t.voteCard
 const HEIGHTS = { card: CARD_HEIGHT, story: STORY_HEIGHT, square: SQUARE_SIZE } as const
-/** Après l'arrivée de la confirmation, comme pour une set-list. */
+/** Résultats : après l'arrivée de la page, comme pour une set-list. Carte personnelle : tout de
+ * suite, le fan vient de la demander (« Générer ma carte »). */
 const PREPARE_DELAY_MS = 1200
 
 export type VoteShareProps = {
@@ -24,7 +28,13 @@ export type VoteShareProps = {
   multiple?: boolean | undefined
   className?: string
 } & (
-  | { variant: 'personal'; choices: readonly string[]; other?: string | null }
+  | {
+      variant: 'personal'
+      choices: readonly string[]
+      other?: string | null
+      /** Pseudo validé, affiché sur la carte seulement ; jamais envoyé (DEF-27). */
+      nickname?: string | null
+    }
   | { variant: 'results'; results: VoteResultLine[]; participations: number; computedAt: string }
 )
 
@@ -67,16 +77,21 @@ export function VoteShare(props: VoteShareProps) {
   const { prepare, reset } = share
   // Nouveau contenu (autre choix, résultats relus) : l'image se refait.
   const signature = personal
-    ? props.choices.join('|')
+    ? `${props.nickname ?? ''}\n${props.choices.join('|')}`
     : `${props.participations}:${props.results.map((r) => r.responses).join(',')}`
   useEffect(() => {
     reset()
-    const timer = setTimeout(prepare, PREPARE_DELAY_MS)
+    const timer = setTimeout(prepare, personal ? 0 : PREPARE_DELAY_MS)
     return () => clearTimeout(timer)
-  }, [prepare, reset, signature])
+  }, [prepare, reset, signature, personal])
 
   const card = personal
-    ? ({ variant: 'personal', choices: props.choices, other: props.other ?? null } as const)
+    ? ({
+        variant: 'personal',
+        choices: props.choices,
+        other: props.other ?? null,
+        nickname: props.nickname ?? null,
+      } as const)
     : ({
         variant: 'results',
         results: props.results,
@@ -87,6 +102,9 @@ export function VoteShare(props: VoteShareProps) {
 
   return (
     <>
+      {personal && (
+        <CardPreview image={share.image} status={share.imageStatus} choices={props.choices} />
+      )}
       <ShareBar
         className={className}
         whatsappHref={`https://wa.me/?text=${encodeURIComponent(text)}`}
@@ -118,5 +136,43 @@ export function VoteShare(props: VoteShareProps) {
         <VoteCard ref={squareRef} format="square" {...common} {...card} />
       </div>
     </>
+  )
+}
+
+/** Aperçu de la carte personnelle : le PNG rendu, réduit à la largeur de l'écran. */
+function CardPreview({
+  image,
+  status,
+  choices,
+}: {
+  image: Blob | null
+  status: string
+  choices: readonly string[]
+}) {
+  // Lu en data: (autorisé par la CSP) : pas d'URL blob: à révoquer, l'aperçu suit l'image en cours.
+  const [preview, setPreview] = useState<{ from: Blob; url: string } | null>(null)
+  useEffect(() => {
+    if (!image) return
+    const reader = new FileReader()
+    reader.onload = () => setPreview({ from: image, url: String(reader.result) })
+    reader.readAsDataURL(image)
+    return () => reader.abort()
+  }, [image])
+  const src = image && preview?.from === image ? preview.url : null
+
+  const frame = 'mx-auto mt-4 block aspect-[1080/1350] w-full max-w-[20rem]'
+  if (src) {
+    return (
+      <img src={src} alt={c.previewAlt(choices)} className={`${frame} rounded-paper shadow-lg`} />
+    )
+  }
+  if (status === 'error') {
+    return <p className="mt-4 text-[0.875rem] font-semibold text-warning">{c.previewError}</p>
+  }
+  return (
+    <div role="status" className={frame}>
+      <span className="sr-only">{c.previewPending}</span>
+      <Skeleton className="size-full" />
+    </div>
   )
 }

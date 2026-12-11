@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { render } from '@testing-library/react'
 import {
   CHOICES_SHOWN,
+  NICKNAME_MAX_PX,
   RESULTS_SHOWN,
   VoteCard,
   fitFontSize,
@@ -79,6 +80,108 @@ describe('VoteCard', () => {
     // Guests : souhaits de fans (RG-GST-05), aucune image (UC-14).
     expect(text).toContain('des souhaits, pas une annonce')
     expect(container.querySelector('img')).toBeNull()
+  })
+
+  describe('pseudo sur la carte personnelle (DEF-27)', () => {
+    const nickOf = (el: Element) => el.querySelector<HTMLElement>('[data-part="nickname"]')
+
+    it.each(['card', 'story', 'square'] as const)(
+      '%s : « Les choix de » et le pseudo, au-dessus des choix dans l’ordre',
+      (format) => {
+        const { container } = render(
+          <VoteCard
+            {...common}
+            format={format}
+            kind="poll"
+            question="Tes 3 sons ?"
+            variant="personal"
+            choices={['Trois', 'Un', 'Deux']}
+            nickname="Ultra_225"
+          />,
+        )
+        const nick = nickOf(container)
+        expect(nick?.textContent).toBe('Ultra_225')
+        expect(nick?.style.fontSize).toBe(`${NICKNAME_MAX_PX}px`)
+        expect(container.textContent).toContain('Les choix de')
+        expect(container.textContent).not.toContain('Mes choix')
+        const items = [...container.querySelectorAll('li')].map((li) => li.textContent)
+        expect(items).toEqual(['1Trois', '2Un', '3Deux'])
+      },
+    )
+
+    it('choix unique : le pseudo remplace « Mon choix » ; duel : monogramme gardé', () => {
+      const { container } = render(
+        <VoteCard
+          {...common}
+          format="card"
+          kind="guest_duel"
+          variant="personal"
+          choices={['Alpha']}
+          other="Bêta"
+          nickname="Fan d'Alpha"
+        />,
+      )
+      expect(nickOf(container)?.textContent).toBe("Fan d'Alpha")
+      expect(container.textContent).not.toContain('Mon choix')
+      expect(container.textContent).toContain('contre Bêta')
+    })
+
+    it('pseudo long : police réduite ; plus de 6 choix : « + N autres » ; liste resserrée', () => {
+      const choices = ['Un', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six', 'Sept', 'Huit', 'Neuf']
+      const { container } = render(
+        <VoteCard
+          {...common}
+          format="card"
+          kind="poll"
+          variant="personal"
+          choices={choices}
+          nickname="ÉlodieLaReineDesUltras24"
+        />,
+      )
+      const size = Number.parseInt(nickOf(container)?.style.fontSize ?? '', 10)
+      expect(size).toBeLessThan(NICKNAME_MAX_PX)
+      expect(size).toBeGreaterThanOrEqual(48)
+      expect(container.querySelectorAll('li')).toHaveLength(CHOICES_SHOWN)
+      expect(container.textContent).toContain('+ 3 autres')
+      expect(container.querySelector('ol')?.className).toContain('gap-[10px]')
+    })
+
+    it('carte collective : le type refuse un pseudo, rien ne s’affiche', () => {
+      const { container } = render(
+        <VoteCard
+          {...common}
+          format="card"
+          kind="poll"
+          variant="results"
+          results={lines(['Un', 'Deux'], [6, 4])}
+          participations={10}
+          computedAt={at}
+          // @ts-expect-error DEF-27 : jamais de pseudo sur les résultats.
+          nickname="Intrus"
+        />,
+      )
+      expect(nickOf(container)).toBeNull()
+      expect(container.textContent).not.toContain('Intrus')
+    })
+
+    it('pseudo vide ou nul : la carte d’avant, sans en-tête de pseudo', () => {
+      for (const nickname of ['', null]) {
+        const { container, unmount } = render(
+          <VoteCard
+            {...common}
+            format="card"
+            kind="poll"
+            variant="personal"
+            choices={['Un', 'Deux']}
+            nickname={nickname}
+          />,
+        )
+        expect(nickOf(container)).toBeNull()
+        expect(container.textContent).toContain('Mes choix')
+        expect(container.querySelector('ol')?.className).toContain('gap-[14px]')
+        unmount()
+      }
+    })
   })
 
   it('question collective à plusieurs réponses : la note « plusieurs réponses »', () => {

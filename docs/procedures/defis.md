@@ -137,6 +137,15 @@ Ce que voit un Ultra après un retour arrière :
 
 Ramener la base (contracter), seulement si le retour arrière doit durer et après sauvegarde : exporter `challenge_responses`, supprimer les défis de vote (`delete from public.challenges where kind <> 'setlist'`, après les tables qui en dépendent), puis rejouer depuis les migrations précédentes les définitions de `get_challenges`, `refresh_stats`, `refresh_stats_full`, `admin_save_challenge`, `admin_publish_challenge` et `admin_cancel_challenge`. Cette opération n'a pas été rejouée : elle se prépare en revue si on en a besoin.
 
+## Déployer le verrou vote / recalcul (ANO-01)
+
+Une migration, sans changement de schéma ni de Worker : `20261214000100_vote_recount_lock.sql` redéfinit `private.recount_votes` (verrou consultatif 44 exclusif) et `submit_challenge_response_v2` (même verrou, partagé). Un vote attend désormais la fin d'un recalcul complet (exclusion d'une set-list, `admin_refresh_stats_full`) au lieu de s'interbloquer avec lui ; les votes ne s'attendent pas entre eux et le passage pg_cron (verrou 42) ne les freine pas. Test : `supabase/tests/220_verrou_votes.test.sql` (deux sessions par `dblink`).
+
+1. Préproduction : fusion dans `develop` (`supabase db push` par le workflow *Deploy*). Vérifier que `220_verrou_votes` n'est **pas** sauté en CI (lignes `# SKIP` dans la sortie de `supabase test db`) : s'il l'est, la seconde session n'a pas pu se connecter et seuls les 3 contrôles de définition ont tourné.
+2. Production : après revue, sauvegarde vérifiée et accord écrit du porteur.
+
+Retour arrière : rejouer depuis `20261213000100_defis_configurables.sql` les définitions de `private.recount_votes` et `submit_challenge_response_v2` dans une nouvelle migration. Le Worker ne change pas.
+
 ## Vérifier
 
 Chaque action figure dans l'écran *Journal* (filtre « Défis ») :

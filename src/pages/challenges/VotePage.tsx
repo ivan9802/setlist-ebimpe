@@ -1,15 +1,18 @@
 // Page de vote (ADR-014 à ADR-018) : /defis/:id/voter. Un duel de guests (2 monogrammes, jamais de
 // portrait, UC-14), une chanson d'entrée ou une question des Ultras (titres ou guests, un ou
 // plusieurs choix entre un minimum et un maximum). Turnstile (action « vote »), puis la
-// confirmation : on peut revoter, chaque vote est une participation de plus.
+// confirmation : on peut revoter, chaque vote est une participation de plus. Après la confirmation,
+// le fan peut saisir un pseudo pour sa carte (DEF-27) : il reste dans cette page, jamais envoyé.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import type { ChallengeOptions, ChallengeSummary } from '../../../shared/api-types.ts'
 import { challengeStatusAt } from '../../../shared/challenges.ts'
-import { CHALLENGES_TTL_MS } from '../../../shared/constants.ts'
+import { CHALLENGES_TTL_MS, NICKNAME_MAX } from '../../../shared/constants.ts'
+import { nicknameIssue, normalizeNickname } from '../../../shared/nickname.ts'
 import { IndependenceNote } from '../../components/layout/IndependenceNote.tsx'
 import { Banner } from '../../components/ui/Banner.tsx'
 import { Button, ButtonLink } from '../../components/ui/Button.tsx'
+import { Field } from '../../components/ui/Field.tsx'
 import { Skeleton } from '../../components/ui/Skeleton.tsx'
 import { allChallenges, useChallenges } from '../../features/challenges/useChallenges.ts'
 import {
@@ -81,6 +84,10 @@ function Vote({ id }: { id: number }) {
   const doneRef = useRef<HTMLHeadingElement>(null)
   const [choice, setChoice] = useState<number[]>([])
   const [missing, setMissing] = useState(false)
+  /** Saisie du pseudo de la carte, et pseudo de la carte générée (null : pas encore générée). */
+  const [nicknameInput, setNicknameInput] = useState('')
+  const [cardNickname, setCardNickname] = useState<string | null>(null)
+  const [nicknameError, setNicknameError] = useState<string | null>(null)
 
   useEffect(() => {
     const container = turnstileRef.current
@@ -116,6 +123,19 @@ function Vote({ id }: { id: number }) {
   const max = data?.maxSelections ?? 1
   // RG-GST-05 : des guests sont toujours présentés comme des souhaits de fans.
   const aboutGuests = isDuel || data?.answerSource === 'guests'
+
+  // Pseudo facultatif : vide, la carte n'en porte pas ; sinon les règles de format des set-lists.
+  // Les termes interdits restent vérifiés par la base seule (ADR-006) : ce pseudo n'y va jamais.
+  const onGenerate = (event: FormEvent) => {
+    event.preventDefault()
+    const issue = nicknameInput.trim() === '' ? null : nicknameIssue(nicknameInput)
+    if (issue) {
+      setNicknameError(t.nickname[issue])
+      return
+    }
+    setNicknameError(null)
+    setCardNickname(normalizeNickname(nicknameInput))
+  }
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
@@ -183,6 +203,7 @@ function Vote({ id }: { id: number }) {
             <Button
               onClick={() => {
                 setChoice([])
+                setCardNickname(null)
                 again()
               }}
               fullWidth
@@ -198,17 +219,46 @@ function Vote({ id }: { id: number }) {
               <h3 className="mt-6 text-[0.8125rem] font-semibold tracking-[0.08em] text-muted uppercase">
                 {t.voteCard.shareHeading}
               </h3>
-              <VoteShare
-                className="mt-3"
-                variant="personal"
-                challengeId={id}
-                kind={data.kind}
-                title={summary?.title ?? ''}
-                question={summary?.description}
-                guests={aboutGuests}
-                choices={(recorded ?? []).map(label)}
-                other={isDuel ? (options.find((o) => o.id !== recorded?.[0])?.label ?? null) : null}
-              />
+              <form onSubmit={onGenerate} noValidate className="mt-3">
+                <Field
+                  label={t.voteCard.nicknameLabel}
+                  help={t.voteCard.nicknameHelp}
+                  {...(nicknameError ? { error: nicknameError } : {})}
+                  placeholder={t.voteCard.nicknamePlaceholder}
+                  value={nicknameInput}
+                  onChange={(event) => {
+                    setNicknameInput(event.target.value)
+                    setNicknameError(null)
+                  }}
+                  maxLength={NICKNAME_MAX}
+                  showCount
+                  name="card-nickname"
+                  autoComplete="nickname"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="done"
+                />
+                <Button type="submit" variant="secondary" fullWidth className="mt-3">
+                  {cardNickname === null ? t.voteCard.generate : t.voteCard.regenerate}
+                </Button>
+              </form>
+              {cardNickname !== null && (
+                <VoteShare
+                  className="mt-3"
+                  variant="personal"
+                  challengeId={id}
+                  kind={data.kind}
+                  title={summary?.title ?? ''}
+                  question={summary?.description}
+                  guests={aboutGuests}
+                  choices={(recorded ?? []).map(label)}
+                  other={
+                    isDuel ? (options.find((o) => o.id !== recorded?.[0])?.label ?? null) : null
+                  }
+                  nickname={cardNickname}
+                />
+              )}
             </>
           )}
         </section>

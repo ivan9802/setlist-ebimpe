@@ -35,7 +35,7 @@ Compatibilité : un client d'avant les votes lit `current` et `next`, qui ne dé
 
 Le corps d'avant le moteur, `{ "optionId": 12, … }`, reste accepté et vaut `optionIds: [12]` (SPA restée en cache). Exactement l'un des deux.
 
-Contrôles du Worker, dans l'ordre (comme `POST /api/submit`) : `Content-Type` JSON, origine autorisée, `VOTE_LIMITER` (30 par minute et par adresse IP), taille du corps, champ piège, Turnstile, `VoteSchema` (forme : 1 à 60 choix, sans doublon). Puis `submit_challenge_response_v2(p_challenge_id, p_option_ids, p_idempotency_key)` avec la clé secrète. La base vérifie dans une transaction le défi actif, les bornes `minSelections`/`maxSelections` et l'appartenance des options, enregistre la participation et ses choix, et met à jour les compteurs (DEF-25, ADR-018).
+Contrôles du Worker, dans l'ordre (comme `POST /api/submit`) : `Content-Type` JSON, origine autorisée, `VOTE_LIMITER` (300 par minute et par adresse IP, DEF-26), taille du corps, champ piège, Turnstile, `VoteSchema` (forme : 1 à 60 choix, sans doublon). Puis `submit_challenge_response_v2(p_challenge_id, p_option_ids, p_idempotency_key)` avec la clé secrète. La base vérifie dans une transaction le défi actif, les bornes `minSelections`/`maxSelections` et l'appartenance des options, enregistre la participation et ses choix, et met à jour les compteurs (DEF-25, ADR-018).
 
 | Situation | Réponse |
 |---|---|

@@ -8,7 +8,7 @@ export interface Env {
   // dans les tests : la requête passe alors sans limite.
   SUBMIT_LIMITER?: RateLimit
   SHARE_LIMITER?: RateLimit
-  /** ADR-016 : votes répétés, 30 par minute et par adresse IP. */
+  /** ADR-016, DEF-26 : votes répétés, 300 par minute et par adresse IP. */
   VOTE_LIMITER?: RateLimit
   // Secrets, jamais exposés au navigateur ni journalisés :
   SUPABASE_SECRET_KEY?: string
