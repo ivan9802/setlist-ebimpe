@@ -4,6 +4,11 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Modifié (images rapatriées dans le dépôt)
+
+- **101 images encore servies par le Storage Supabase** (préproduction et production) copiées sous `public/images/` : 37 portraits de guests (400 × 400), 9 nouvelles pochettes de titres, les autres y étaient déjà. `supabase/restauration/pochettes.sql` fait pointer le catalogue vers ces chemins ; il s'exécute après la release (procédure `images.md`).
+- `npm run images:import` traite aussi les portraits de guests (400 × 400, colonne `guests.image_url`).
+
 ### Ajouté (carte de vote au pseudo, DEF-27)
 
 - **Pseudo sur la carte de mon vote** : après la confirmation, champ facultatif « Entre ton pseudo Ultra » et bouton « Générer ma carte » ; aperçu du PNG, puis carte, story et carré portant « Les choix de » et le pseudo (police réduite pour un pseudo long, 6 choix puis « + N autres »). Le pseudo reste dans la page : il n'est ni envoyé, ni enregistré, ni relié au vote (ADR-020 §6). Jamais sur la carte des résultats.
