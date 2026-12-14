@@ -3,6 +3,7 @@
 // statique, toujours sur 2 lignes (les noms débordent). La banderole est décorative : la liste
 // complète est donnée en texte aux lecteurs d'écran. Les guests restent des souhaits (RG-GST-05).
 import type { CatalogGuest } from '../../../shared/api-types.ts'
+import { Link } from 'react-router'
 import { ButtonLink } from '../../components/ui/Button.tsx'
 import { t } from '../../lib/messages.fr.ts'
 
@@ -38,6 +39,13 @@ export function CastingSection({ guests }: { guests: CatalogGuest[] }) {
         <ButtonLink to="/composer/guests" variant="secondary" fullWidth>
           {t.home.castingCta}
         </ButtonLink>
+        {/* Sans set-list : juste la story « Mon casting », faite sur le téléphone. */}
+        <Link
+          to="/casting"
+          className="min-h-11 content-center text-center text-[0.875rem] font-semibold underline underline-offset-4"
+        >
+          {t.casting.homeLink}
+        </Link>
       </div>
     </section>
   )

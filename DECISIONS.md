@@ -51,3 +51,4 @@ Voir [`docs/adr/README.md`](docs/adr/README.md) pour ADR-001 à ADR-009 (socle d
 | DEF-25 | Bornes de sélection vérifiées par la base seulement ; le Worker vérifie la forme et les doublons (ADR-018, D8) | 10/12/2026 |
 | DEF-27 | Pseudo facultatif sur la carte personnelle d'un vote, saisi après la confirmation, gardé dans la page seulement : ni envoyé, ni enregistré, ni relié à une participation (ADR-020 §6) | 11/12/2026 |
 | DEF-26 | `VOTE_LIMITER` porté de 30 à 300 par minute et par adresse IP (ANO-03, CGNAT au stade) ; remplace la limite de DEF-15 | 11/12/2026 |
+| DEF-28 | Page `/casting` : guests et pseudo sans set-list, pour la story « Mon casting ». Tout reste sur le téléphone (rien d'envoyé ni compté) ; pseudo vérifié sur son format seulement, les termes interdits restant réservés à la base (ADR-006). Complète DEF-27, qui demande une question des Ultras ouverte | 14/12/2026 |
