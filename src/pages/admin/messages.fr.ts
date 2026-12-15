@@ -43,6 +43,7 @@ export const a = {
     integer: 'Nombre entier attendu.',
     https: 'Adresse en https:// attendue.',
     image: 'Chemin /images/… (.webp, .png ou .jpg) ou adresse https:// attendu.',
+    validation_needs_image: 'Ajoute d’abord un portrait.',
   } satisfies Record<FieldIssue, string>,
   selectionsCount: (n: string, count: number) =>
     count === 0 ? '—' : `${n}\u00a0${count > 1 ? 'set-lists' : 'set-list'}`,
@@ -442,7 +443,8 @@ export const a = {
     columns: ['Ordre', 'Artiste', 'Catégorie', 'Visuel', 'Choisi dans', 'Statut', 'Actions'],
     tableLabel: 'Guests proposés aux fans',
     monogram: 'Monogramme',
-    portrait: 'Portrait',
+    portrait: 'Portrait à valider',
+    portraitValidated: 'Portrait validé',
     up: 'Monter',
     down: 'Descendre',
     upSr: (name: string) => `Monter ${name}`,
@@ -456,6 +458,13 @@ export const a = {
       category: 'Catégorie (facultatif)',
       description: 'Description (facultatif)',
       imageUrl: 'Portrait (/images/… ou https, seulement s’il est autorisé)',
+      imageSource: 'Source et autorisation du portrait',
+      imageSourceHelp:
+        'Par exemple : « Photo officielle, accord du label le 12/12 ». Obligatoire pour valider.',
+      imageValidated: 'Portrait validé pour les images partagées (cartes des défis)',
+      imageValidatedHelp:
+        'Sans validation, le portrait reste dans l’application et les images partagées gardent le monogramme. Changer le portrait retire la validation.',
+      imagePreview: (name: string) => `Aperçu du portrait de ${name}`,
       referenceUrl: 'Lien de référence (facultatif)',
       isActive: 'Actif',
     },

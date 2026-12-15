@@ -42,6 +42,10 @@ export type AdminGuest = {
   category: string | null
   description: string | null
   imageUrl: string | null
+  /** DEF-34 : origine et autorisation du portrait. */
+  imageSource: string | null
+  /** DEF-34 : validé pour les images partagées ; null : monogramme sur les PNG. */
+  imageValidatedAt: string | null
   referenceUrl: string | null
   isActive: boolean
   displayOrder: number | null
@@ -78,6 +82,8 @@ type GuestRow = {
   category: string | null
   description: string | null
   image_url: string | null
+  image_source: string | null
+  image_validated_at: string | null
   reference_url: string | null
   is_active: boolean
   display_order: number | null
@@ -87,7 +93,7 @@ const PROJECT_COLUMNS = 'id,name,project_type,release_year,cover_url,is_active,d
 const TRACK_COLUMNS =
   'id,project_id,title,track_type,featured_artists,release_year,duration_seconds,cover_url,is_active,display_order'
 const GUEST_COLUMNS =
-  'id,artist_name,category,description,image_url,reference_url,is_active,display_order'
+  'id,artist_name,category,description,image_url,image_source,image_validated_at,reference_url,is_active,display_order'
 
 /** Ordre d'affichage, puis identifiant : l'ordre que voit le fan. */
 const byOrder = <T extends { displayOrder: number | null; id: number }>(a: T, b: T) =>
@@ -156,6 +162,8 @@ export async function listGuests(db: Db = adminClient()): Promise<AdminResult<Ad
         category: r.category,
         description: r.description,
         imageUrl: r.image_url,
+        imageSource: r.image_source,
+        imageValidatedAt: r.image_validated_at,
         referenceUrl: r.reference_url,
         isActive: r.is_active,
         displayOrder: r.display_order,
@@ -171,7 +179,14 @@ export async function listGuests(db: Db = adminClient()): Promise<AdminResult<Ad
 
 export type FormErrors<K extends string> = Partial<Record<K, FieldIssue>>
 export type FieldIssue =
-  'required' | 'too_long' | 'year' | 'positive' | 'integer' | 'https' | 'image'
+  | 'required'
+  | 'too_long'
+  | 'year'
+  | 'positive'
+  | 'integer'
+  | 'https'
+  | 'image'
+  | 'validation_needs_image'
 
 const text = (v: string) => v.trim()
 const optional = (v: string) => text(v) || null
@@ -322,6 +337,9 @@ export type GuestForm = {
   category: string
   description: string
   imageUrl: string
+  imageSource: string
+  /** DEF-34 : case « validé pour les images partagées ». */
+  imageValidated: boolean
   referenceUrl: string
   isActive: boolean
 }
@@ -332,12 +350,23 @@ export function guestForm(g: AdminGuest | null): GuestForm {
     category: g?.category ?? '',
     description: g?.description ?? '',
     imageUrl: g?.imageUrl ?? '',
+    imageSource: g?.imageSource ?? '',
+    imageValidated: g?.imageValidatedAt != null,
     referenceUrl: g?.referenceUrl ?? '',
     isActive: g?.isActive ?? true,
   }
 }
 
-export function guestRow(form: GuestForm): {
+/**
+ * Ligne à écrire. `previous` : le guest avant modification. Une validation déjà donnée garde sa date
+ * si le portrait ne change pas ; sinon elle prend la date du jour (la base retire d'elle-même la
+ * validation d'un portrait remplacé sans nouvelle validation, DEF-34).
+ */
+export function guestRow(
+  form: GuestForm,
+  previous: AdminGuest | null = null,
+  now: () => string = () => new Date().toISOString(),
+): {
   errors: FormErrors<keyof GuestForm>
   row: Omit<GuestRow, 'id' | 'display_order'> | null
 } {
@@ -346,15 +375,22 @@ export function guestRow(form: GuestForm): {
   checkText(errors, 'category', form.category, 40, false)
   checkText(errors, 'description', form.description, 200, false)
   checkImageUrl(errors, 'imageUrl', form.imageUrl)
+  // DEF-34 : valider demande un portrait et sa source (origine, autorisation).
+  checkText(errors, 'imageSource', form.imageSource, 300, form.imageValidated)
+  if (form.imageValidated && !text(form.imageUrl)) errors.imageValidated = 'validation_needs_image'
   checkUrl(errors, 'referenceUrl', form.referenceUrl)
   if (Object.keys(errors).length > 0) return { errors, row: null }
+  const imageUrl = optional(form.imageUrl)
+  const kept = previous?.imageValidatedAt && previous.imageUrl === imageUrl
   return {
     errors,
     row: {
       artist_name: text(form.name),
       category: optional(form.category),
       description: optional(form.description),
-      image_url: optional(form.imageUrl),
+      image_url: imageUrl,
+      image_source: optional(form.imageSource),
+      image_validated_at: form.imageValidated ? (kept ? previous.imageValidatedAt : now()) : null,
       reference_url: optional(form.referenceUrl),
       is_active: form.isActive,
     },

@@ -25,7 +25,8 @@ import {
   type Verifier,
 } from '../../features/submit/turnstile.ts'
 import { useVote } from '../../features/votes/useVote.ts'
-import { GuestPortrait, VoteOptions } from '../../features/votes/VoteOptions.tsx'
+import { GuestPortrait } from '../../components/guests/GuestPortrait.tsx'
+import { VoteOptions } from '../../features/votes/VoteOptions.tsx'
 import { useCatalog } from '../../features/catalog/useCatalog.ts'
 import { VoteResultsSnapshot } from '../../features/votes/VoteResultsSnapshot.tsx'
 import { VoteShare } from '../../features/votes/VoteShare.tsx'

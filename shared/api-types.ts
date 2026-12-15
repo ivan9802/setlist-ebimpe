@@ -82,6 +82,8 @@ export type CatalogGuest = {
   category: string | null
   description: string | null
   imageUrl: string | null
+  /** DEF-34 : portrait validé par l'admin, seul autorisé sur les images partagées. Absent : non. */
+  imageShareable?: boolean
 }
 
 /** Retour de `get_stats()` : contenu de `stats_snapshot.payload`. Les tops valent null sous les seuils. */

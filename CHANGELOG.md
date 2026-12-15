@@ -4,6 +4,18 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (portraits validés pour les images partagées, DEF-34)
+
+- Migration `20261216000100_portraits_valides` (additive) : `guests.image_source` (origine et autorisation, 300 caractères au plus) et `guests.image_validated_at`. Un portrait remplacé ou retiré perd sa validation (déclencheur), sauf si la même écriture la redonne. `get_catalog` renvoie `imageShareable` pour chaque guest.
+- *Admin › Guests* : aperçu du portrait, source, case « validé pour les images partagées » (source obligatoire pour valider) ; la liste distingue « Portrait validé », « Portrait à valider » et « Monogramme ».
+- `GuestPortrait` (portrait avec repli en monogramme) devient un composant commun.
+
+### Modifié (carte de set-list complète, DEF-33)
+
+- **Tous les titres sur la carte** : plus de « + N autres titres » ni de titre coupé par « … ». Un titre ou un featuring long passe à la ligne ; les deux colonnes s'équilibrent en hauteur ; tous les guests sont écrits. La carte indique le nombre de titres et de guests.
+- **Ajustement automatique** (`useFitDown`) : si la feuille déborde sur le pied de carte, le texte se resserre d'un cran jusqu'à ce que tout tienne, sans descendre sous 16 px. Au-delà de 30 titres (cas prévu, plafond actuel à 30), la carte passe au format 1080 × 1920.
+- **Galerie des cartes** `/__cartes` dans le build de démonstration seulement (absente de la production), vérifiée par `tests/e2e/cartes.spec.ts` dans Chromium : 10, 20, 21, 30 et 40 titres, aucun texte coupé ni débordant, PNG à la bonne taille.
+
 ### Ajouté (portraits dans les votes, DEF-30)
 
 - Les options d'un vote sur des guests et la confirmation montrent le portrait autorisé du catalogue (`guests.image_url`) ; sans photo, ou si l'image ne se charge pas, le monogramme reste. Les PNG partagés gardent les monogrammes (DEF-9, ADR-020).
