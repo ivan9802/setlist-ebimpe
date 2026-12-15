@@ -3,7 +3,7 @@
 // collective sur les résultats, au-dessus du seuil seulement (la page ne la monte pas avant).
 // La carte personnelle porte le pseudo saisi par le fan (DEF-27) et s'affiche en aperçu : le PNG
 // même qui sera partagé.
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import type { VoteChallengeKind } from '../../../shared/api-types.ts'
 import { ShareBar } from '../../components/share/ShareBar.tsx'
 import { CardPreview } from '../share/CardPreview.tsx'
@@ -27,6 +27,8 @@ export type VoteShareProps = {
   guests?: boolean | undefined
   multiple?: boolean | undefined
   className?: string
+  /** Entre l'aperçu et les boutons de partage : le champ du pseudo (phase 4B). */
+  children?: ReactNode
 } & (
   | {
       variant: 'personal'
@@ -109,6 +111,7 @@ export function VoteShare(props: VoteShareProps) {
           alt={c.previewAlt(props.choices)}
         />
       )}
+      {props.children}
       <ShareBar
         className={className}
         whatsappHref={`https://wa.me/?text=${encodeURIComponent(text)}`}

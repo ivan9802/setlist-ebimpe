@@ -75,6 +75,8 @@ beforeEach(() => {
   post.mockImplementation((_path: string, body: { optionIds: number[] }) =>
     ok({ optionIds: body.optionIds, optionId: body.optionIds[0] }),
   )
+  // Résultats affichés sous la carte après un vote (phase 4B).
+  readStats.mockImplementation(() => ok(entranceStatsWaiting()))
 })
 
 afterEach(() => {
@@ -100,7 +102,7 @@ describe('/defis/:id/voter', () => {
       expect.objectContaining({ optionIds: [42], turnstileToken: 'jeton', website: '' }),
     )
     const firstKey = post.mock.calls[0]?.[1].idempotencyKey
-    fireEvent.click(screen.getByRole('button', { name: 'Voter encore' }))
+    fireEvent.click(screen.getByRole('button', { name: 'VOTER ENCORE' }))
     fireEvent.click(screen.getByRole('radio', { name: /Artiste Test Alpha/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Valider mon vote' }))
     await screen.findByText('Ton choix : Artiste Test Alpha')
@@ -130,6 +132,33 @@ describe('/defis/:id/voter', () => {
       expect(screen.getByRole('alert').textContent).toContain('vient de se terminer'),
     )
     expect(post.mock.calls[1]?.[1].idempotencyKey).toBe(post.mock.calls[0]?.[1].idempotencyKey)
+    // Phase 4B : les autres défis en cours sont proposés.
+    const others = await screen.findByRole('region', { name: 'Les autres défis en cours' })
+    expect(within(others).getByRole('link', { name: DUEL_TITLE }).getAttribute('href')).toBe(
+      '/defis/4/voter',
+    )
+    expect(within(others).queryByRole('link', { name: ENTRANCE_TITLE })).toBeNull()
+  })
+
+  it('après un vote : carte, pseudo, partage, résultats du vote, puis « VOTER ENCORE »', async () => {
+    readStats.mockImplementation(() => ok(duelStatsFull()))
+    renderAt('/defis/4/voter')
+    fireEvent.click(await screen.findByRole('radio', { name: /Artiste Test Bêta/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Valider mon vote' }))
+    const results = await screen.findByRole('region', { name: 'Résultats du vote' })
+    await within(results).findByRole('list', { name: 'Résultats du vote' })
+    const order = [
+      screen.getByLabelText(/Ton pseudo sur la carte/),
+      screen.getByRole('button', { name: 'Télécharger la carte de mon vote' }),
+      results,
+      screen.getByRole('button', { name: 'VOTER ENCORE' }),
+    ]
+    for (let i = 1; i < order.length; i++) {
+      const before = order[i - 1] as Node
+      expect(
+        before.compareDocumentPosition(order[i] as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    }
   })
 
   describe('question des Ultras à plusieurs choix (ADR-017, ADR-018)', () => {
@@ -169,13 +198,13 @@ describe('/defis/:id/voter', () => {
       ).toBeTruthy()
       expect(post.mock.calls[0]?.[1]).toMatchObject({ optionIds: [63, 61, 64] })
       // ADR-020 : carte, story et carré pour une question aussi, une fois la carte demandée.
-      fireEvent.click(screen.getByRole('button', { name: 'GÉNÉRER MA CARTE' }))
+      fireEvent.click(screen.getByRole('button', { name: 'METTRE MON PSEUDO SUR LA CARTE' }))
       expect(
         screen.getByRole('button', { name: 'Télécharger la carte de mon vote au format carré' }),
       ).toBeTruthy()
 
       // Revote : sélection vide, clé neuve.
-      fireEvent.click(screen.getByRole('button', { name: 'Voter encore' }))
+      fireEvent.click(screen.getByRole('button', { name: 'VOTER ENCORE' }))
       expect(
         screen.getAllByRole('checkbox').filter((c) => (c as HTMLInputElement).checked),
       ).toHaveLength(0)
@@ -274,7 +303,7 @@ describe('cartes d’un vote (ADR-015)', () => {
     fireEvent.click(await screen.findByRole('radio', { name: /Artiste Test Bêta/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Valider mon vote' }))
     await screen.findByRole('heading', { name: 'Partage ton vote' })
-    fireEvent.click(screen.getByRole('button', { name: 'GÉNÉRER MA CARTE' }))
+    fireEvent.click(screen.getByRole('button', { name: 'METTRE MON PSEUDO SUR LA CARTE' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Télécharger la carte de mon vote' }))
     await waitFor(() => expect(click).toHaveBeenCalledTimes(1))
@@ -310,7 +339,7 @@ describe('cartes d’un vote (ADR-015)', () => {
     renderAt('/defis/5/voter')
     fireEvent.click(await screen.findByRole('radio', { name: /Éclaté/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Valider mon vote' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'GÉNÉRER MA CARTE' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'METTRE MON PSEUDO SUR LA CARTE' }))
     // L'image est préparée dès la demande : le bouton attend qu'elle soit prête.
     const button = await screen.findByRole(
       'button',
@@ -356,12 +385,13 @@ describe('carte avec pseudo (DEF-27)', () => {
 
   it('pseudo facultatif : saisi, carte générée et aperçue, modifié sans revoter', async () => {
     await voteDuel()
-    // Avant la demande : ni carte ni barre de partage.
-    expect(screen.queryByRole('button', { name: 'Télécharger la carte de mon vote' })).toBeNull()
+    // Phase 4B : la carte et la barre de partage sont là dès la confirmation, sans pseudo.
+    expect(screen.getByRole('button', { name: 'Télécharger la carte de mon vote' })).toBeTruthy()
+    await waitFor(() => expect(lastCard()?.textContent).toContain('Mon choix'))
     expect(screen.getByLabelText(/Ton pseudo sur la carte/)).toBe(field())
 
     fireEvent.change(field(), { target: { value: PSEUDO } })
-    fireEvent.click(screen.getByRole('button', { name: 'GÉNÉRER MA CARTE' }))
+    fireEvent.click(screen.getByRole('button', { name: 'METTRE MON PSEUDO SUR LA CARTE' }))
     const preview = await screen.findByRole('img', {
       name: /Aperçu de ta carte : Artiste Test Bêta/,
     })
@@ -380,7 +410,7 @@ describe('carte avec pseudo (DEF-27)', () => {
 
   it('sans pseudo : la carte reste celle d’avant, « Mon choix »', async () => {
     await voteDuel()
-    fireEvent.click(screen.getByRole('button', { name: 'GÉNÉRER MA CARTE' }))
+    fireEvent.click(screen.getByRole('button', { name: 'METTRE MON PSEUDO SUR LA CARTE' }))
     await waitFor(() => expect(renderPng).toHaveBeenCalled())
     expect(lastCard()?.textContent).toContain('Mon choix')
     expect(lastCard()?.textContent).not.toContain('Les choix de')
@@ -391,21 +421,23 @@ describe('carte avec pseudo (DEF-27)', () => {
     ['appelle 0707070707', 'Ne mets pas de numéro de téléphone dans ton pseudo : il sera public.'],
     ['www.monsite', 'Les liens ne sont pas acceptés dans le pseudo.'],
     ['x', 'Ton pseudo doit faire au moins 2 caractères.'],
-  ])('pseudo refusé « %s » : message, aucune carte', async (value, message) => {
+  ])('pseudo refusé « %s » : message, la carte reste sans pseudo', async (value, message) => {
     await voteDuel()
+    await waitFor(() => expect(renderPng).toHaveBeenCalled())
     fireEvent.change(field(), { target: { value } })
-    fireEvent.click(screen.getByRole('button', { name: 'GÉNÉRER MA CARTE' }))
+    fireEvent.click(screen.getByRole('button', { name: 'METTRE MON PSEUDO SUR LA CARTE' }))
     expect(await screen.findByText(message)).toBeTruthy()
     expect(field().getAttribute('aria-invalid')).toBe('true')
-    expect(screen.queryByRole('button', { name: 'Télécharger la carte de mon vote' })).toBeNull()
-    expect(renderPng).not.toHaveBeenCalled()
+    for (const [card] of renderPng.mock.calls) {
+      expect(card.textContent).not.toContain('Les choix de')
+    }
   })
 
   it('le champ est limité à 24 caractères ; un pseudo long tient sur la carte', async () => {
     await voteDuel()
     expect(field().maxLength).toBe(24)
     fireEvent.change(field(), { target: { value: 'ÉlodieLaReineDesUltras24' } })
-    fireEvent.click(screen.getByRole('button', { name: 'GÉNÉRER MA CARTE' }))
+    fireEvent.click(screen.getByRole('button', { name: 'METTRE MON PSEUDO SUR LA CARTE' }))
     await waitFor(() => expect(renderPng).toHaveBeenCalled())
     const nick = lastCard()?.querySelector<HTMLElement>('[data-part="nickname"]')
     expect(nick?.textContent).toBe('ÉlodieLaReineDesUltras24')
@@ -418,17 +450,17 @@ describe('carte avec pseudo (DEF-27)', () => {
     URL.revokeObjectURL = vi.fn()
     await voteDuel()
     fireEvent.change(field(), { target: { value: 'Secret Ultra' } })
-    fireEvent.click(screen.getByRole('button', { name: 'GÉNÉRER MA CARTE' }))
+    fireEvent.click(screen.getByRole('button', { name: 'METTRE MON PSEUDO SUR LA CARTE' }))
     await screen.findByRole('img', { name: /Aperçu de ta carte/ })
     fireEvent.click(screen.getByRole('button', { name: 'Télécharger la carte de mon vote' }))
     fireEvent.click(screen.getByRole('button', { name: 'Copier le lien du vote' }))
 
     // Revote : nouvelle participation, sans pseudo ; la carte se redemande, la saisie est gardée.
-    fireEvent.click(screen.getByRole('button', { name: 'Voter encore' }))
+    fireEvent.click(screen.getByRole('button', { name: 'VOTER ENCORE' }))
     fireEvent.click(screen.getByRole('radio', { name: /Artiste Test Alpha/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Valider mon vote' }))
     await screen.findByText('Ton choix : Artiste Test Alpha')
-    expect(screen.getByRole('button', { name: 'GÉNÉRER MA CARTE' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'METTRE MON PSEUDO SUR LA CARTE' })).toBeTruthy()
     expect(field().value).toBe('Secret Ultra')
 
     await waitFor(() => expect(sent.mock.calls.some(([path]) => path === '/api/share')).toBe(true))
@@ -464,7 +496,7 @@ describe('carte avec pseudo (DEF-27)', () => {
       .mockImplementationOnce(() => Promise.resolve(new Blob(['nouvelle'], { type: 'image/png' })))
     await voteDuel()
     fireEvent.change(field(), { target: { value: 'Ultra Un' } })
-    fireEvent.click(screen.getByRole('button', { name: 'GÉNÉRER MA CARTE' }))
+    fireEvent.click(screen.getByRole('button', { name: 'METTRE MON PSEUDO SUR LA CARTE' }))
     await waitFor(() => expect(renderPng).toHaveBeenCalledTimes(1))
     fireEvent.change(field(), { target: { value: 'Ultra Deux' } })
     fireEvent.click(screen.getByRole('button', { name: 'METTRE À JOUR MA CARTE' }))
@@ -489,7 +521,7 @@ describe('carte avec pseudo (DEF-27)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Valider mon vote' }))
     await screen.findByRole('heading', { name: 'Vote enregistré' })
     fireEvent.change(field(), { target: { value: 'Ultra Multi' } })
-    fireEvent.click(screen.getByRole('button', { name: 'GÉNÉRER MA CARTE' }))
+    fireEvent.click(screen.getByRole('button', { name: 'METTRE MON PSEUDO SUR LA CARTE' }))
     await waitFor(() => expect(renderPng).toHaveBeenCalled())
     const items = [...(lastCard()?.querySelectorAll('ol li') ?? [])].map((li) => li.textContent)
     expect(items).toEqual(['1Artiste Test Gamma', '2Artiste Test Alpha'])

@@ -91,7 +91,7 @@ test.describe('défis de vote', () => {
     await expect(page.getByRole('heading', { name: 'Vote enregistré' })).toBeFocused()
     await expect(page.getByText('Ton choix : Artiste Test Alpha')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Voter encore' }).click()
+    await page.getByRole('button', { name: 'VOTER ENCORE' }).click()
     await page.getByRole('radio', { name: /Artiste Test Bêta/ }).check()
     await page.getByRole('button', { name: 'Valider mon vote' }).click()
     await expect(page.getByText('Ton choix : Artiste Test Bêta')).toBeVisible()
@@ -205,7 +205,7 @@ test.describe('défis de vote', () => {
     await expect(
       page.getByText('Tes choix : Artiste Test Bêta, Artiste Test Alpha, Artiste Test Delta'),
     ).toBeVisible()
-    await page.getByRole('button', { name: 'Voter encore' }).click()
+    await page.getByRole('button', { name: 'VOTER ENCORE' }).click()
     await page.getByRole('checkbox', { name: /Gamma/ }).check()
     await page.getByRole('checkbox', { name: /Delta/ }).check()
     await page.getByRole('button', { name: 'Valider mon vote' }).click()
@@ -296,7 +296,7 @@ test.describe('défis de vote', () => {
     await page.getByRole('button', { name: 'Valider mon vote' }).click()
     await expect(page.getByRole('heading', { name: 'Partage ton vote' })).toBeVisible()
     await page.getByPlaceholder('Entre ton pseudo Ultra').fill('Ultra E2E')
-    await page.getByRole('button', { name: 'GÉNÉRER MA CARTE' }).click()
+    await page.getByRole('button', { name: 'METTRE MON PSEUDO SUR LA CARTE' }).click()
     await expect(page.getByRole('img', { name: /Aperçu de ta carte/ })).toBeVisible()
     expect(await seriousViolations(page)).toEqual([])
 
@@ -337,7 +337,7 @@ test.describe('défis de vote', () => {
     await page.getByRole('button', { name: 'Valider mon vote' }).click()
     await expect(page.getByRole('heading', { name: 'Partage ton vote' })).toBeVisible()
     // Sans pseudo : la carte se génère quand même.
-    await page.getByRole('button', { name: 'GÉNÉRER MA CARTE' }).click()
+    await page.getByRole('button', { name: 'METTRE MON PSEUDO SUR LA CARTE' }).click()
     expect(await seriousViolations(page)).toEqual([])
     if (info.project.name.startsWith('mobile')) expect(await overflow(page)).toBeLessThanOrEqual(0)
     const square = await pngOf(page, 'Télécharger la carte de mon vote au format carré')
@@ -400,7 +400,7 @@ test.describe('défis de vote', () => {
       await page.getByRole('checkbox', { name: label }).check()
     await page.getByRole('button', { name: 'Valider mon vote' }).click()
     await page.getByPlaceholder('Entre ton pseudo Ultra').fill(PSEUDO)
-    await page.getByRole('button', { name: 'GÉNÉRER MA CARTE' }).click()
+    await page.getByRole('button', { name: 'METTRE MON PSEUDO SUR LA CARTE' }).click()
     await expect(page.getByRole('img', { name: /Aperçu de ta carte/ })).toBeVisible()
     expect(await seriousViolations(page)).toEqual([])
     if (info.project.name.startsWith('mobile')) expect(await overflow(page)).toBeLessThanOrEqual(0)

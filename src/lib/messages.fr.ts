@@ -327,7 +327,9 @@ export const t = {
     doneTitle: 'Vote enregistré',
     doneChoice: (labels: readonly string[]) =>
       labels.length > 1 ? `Tes choix : ${labels.join(', ')}` : `Ton choix : ${labels[0] ?? ''}`,
-    again: 'Voter encore',
+    again: 'VOTER ENCORE',
+    otherTitle: 'Les autres défis en cours',
+    noOther: 'Aucun autre défi en cours pour l’instant.',
     againNote: 'Tu peux voter à nouveau : chaque participation compte.',
     results: 'Voir les résultats',
     participationsNote: 'Les résultats comptent des participations, pas des personnes.',
@@ -564,7 +566,7 @@ export const t = {
     nicknamePlaceholder: 'Entre ton pseudo Ultra',
     nicknameHelp:
       "Il reste sur ton téléphone : il n'est ni envoyé ni enregistré, il apparaît seulement sur ta carte.",
-    generate: 'GÉNÉRER MA CARTE',
+    generate: 'METTRE MON PSEUDO SUR LA CARTE',
     regenerate: 'METTRE À JOUR MA CARTE',
     previewAlt: (choices: readonly string[]) => `Aperçu de ta carte : ${choices.join(', ')}`,
     /** DEF-18, sur la carte collective d'une question à plusieurs réponses. */

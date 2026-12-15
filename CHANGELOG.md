@@ -4,6 +4,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Modifié (après un vote, mission phase 4B)
+
+- **La carte tout de suite** : dès la confirmation, l'aperçu du PNG, puis le pseudo facultatif qui la met à jour (« METTRE MON PSEUDO SUR LA CARTE », toujours ni envoyé ni enregistré, DEF-27), puis le partage.
+- **Résultats du vote sur la page**, sous la carte : participations, répartition à partir du seuil, heure du calcul, relus toutes les 10 s (ADR-019).
+- **« VOTER ENCORE »** en bas de page : nouvelle participation indépendante (ADR-016, ADR-018). Si le vote s'est terminé entre-temps, ou si le serveur le dit clos, la page propose les autres défis en cours.
+
 ### Modifié (après une set-list, DEF-32)
 
 - **Confirmation refaite** dans l'ordre demandé : aperçu du PNG réellement partagé, actions de partage (WhatsApp, partage natif, image, story, lien, story du casting), feuille en texte et code repliés, résultats des Ultras (nombre de set-lists, 5 premiers titres et guests, heure du calcul, seuil de publication respecté), puis « COMPOSER UNE NOUVELLE SET-LIST » (brouillon vide, nouvelle clé : un dépôt à part).

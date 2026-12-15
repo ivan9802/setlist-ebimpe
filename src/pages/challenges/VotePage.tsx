@@ -1,8 +1,10 @@
 // Page de vote (ADR-014 à ADR-018) : /defis/:id/voter. Un duel de guests (2 monogrammes, jamais de
 // portrait, UC-14), une chanson d'entrée ou une question des Ultras (titres ou guests, un ou
 // plusieurs choix entre un minimum et un maximum). Turnstile (action « vote »), puis la
-// confirmation : on peut revoter, chaque vote est une participation de plus. Après la confirmation,
-// le fan peut saisir un pseudo pour sa carte (DEF-27) : il reste dans cette page, jamais envoyé.
+// confirmation : on peut revoter, chaque vote est une participation de plus. Après la confirmation
+// (mission phase 4B) : la carte tout de suite, le pseudo facultatif qui la met à jour (DEF-27, il
+// reste dans cette page, jamais envoyé), le partage, les résultats du vote, puis « VOTER ENCORE ».
+// Un vote terminé propose les autres défis en cours.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import type { ChallengeOptions, ChallengeSummary } from '../../../shared/api-types.ts'
@@ -14,6 +16,7 @@ import { Banner } from '../../components/ui/Banner.tsx'
 import { Button, ButtonLink } from '../../components/ui/Button.tsx'
 import { Field } from '../../components/ui/Field.tsx'
 import { Skeleton } from '../../components/ui/Skeleton.tsx'
+import { OtherChallenges } from '../../features/challenges/OtherChallenges.tsx'
 import { allChallenges, useChallenges } from '../../features/challenges/useChallenges.ts'
 import {
   TURNSTILE_VOTE_ACTION,
@@ -23,6 +26,7 @@ import {
 } from '../../features/submit/turnstile.ts'
 import { useVote } from '../../features/votes/useVote.ts'
 import { VoteOptions } from '../../features/votes/VoteOptions.tsx'
+import { VoteResultsSnapshot } from '../../features/votes/VoteResultsSnapshot.tsx'
 import { VoteShare } from '../../features/votes/VoteShare.tsx'
 import { readChallengeOptions, type ApiError } from '../../lib/api.ts'
 import { env } from '../../lib/env.ts'
@@ -84,9 +88,11 @@ function Vote({ id }: { id: number }) {
   const doneRef = useRef<HTMLHeadingElement>(null)
   const [choice, setChoice] = useState<number[]>([])
   const [missing, setMissing] = useState(false)
-  /** Saisie du pseudo de la carte, et pseudo de la carte générée (null : pas encore générée). */
+  /** Saisie du pseudo de la carte, et pseudo porté par la carte (vide : sans pseudo). */
   const [nicknameInput, setNicknameInput] = useState('')
-  const [cardNickname, setCardNickname] = useState<string | null>(null)
+  const [cardNickname, setCardNickname] = useState('')
+  /** « VOTER ENCORE » sur un vote terminé entre-temps : on propose les autres défis. */
+  const [endedNow, setEndedNow] = useState(false)
   const [nicknameError, setNicknameError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -181,8 +187,11 @@ function Vote({ id }: { id: number }) {
           <Skeleton className="h-16" />
           <Skeleton className="h-16" />
         </div>
-      ) : state === 'completed' ? (
-        <p className="mt-7">{v.closed}</p>
+      ) : state === 'completed' || endedNow ? (
+        <>
+          <p className="mt-7">{v.closed}</p>
+          <OtherChallenges exceptId={id} className="mt-6" />
+        </>
       ) : state === 'scheduled' && summary ? (
         <p className="mt-7">
           {v.upcoming(formatDate(summary.startsAt), formatTime(summary.startsAt))}
@@ -198,69 +207,72 @@ function Vote({ id }: { id: number }) {
             {v.doneTitle}
           </h2>
           <p className="mt-2 font-semibold">{v.doneChoice((recorded ?? []).map(label))}</p>
-          <p className="mt-2 text-caption text-muted">{v.againNote}</p>
-          <div className="mt-4 flex flex-col gap-3">
+          {data && (
+            <>
+              <h3 className="mt-6 text-[0.8125rem] font-semibold tracking-[0.08em] text-muted uppercase">
+                {t.voteCard.shareHeading}
+              </h3>
+              <VoteShare
+                className="mt-4"
+                variant="personal"
+                challengeId={id}
+                kind={data.kind}
+                title={summary?.title ?? ''}
+                question={summary?.description}
+                guests={aboutGuests}
+                choices={(recorded ?? []).map(label)}
+                other={isDuel ? (options.find((o) => o.id !== recorded?.[0])?.label ?? null) : null}
+                nickname={cardNickname || null}
+              >
+                <form onSubmit={onGenerate} noValidate className="mt-4 mb-4">
+                  <Field
+                    label={t.voteCard.nicknameLabel}
+                    help={t.voteCard.nicknameHelp}
+                    {...(nicknameError ? { error: nicknameError } : {})}
+                    placeholder={t.voteCard.nicknamePlaceholder}
+                    value={nicknameInput}
+                    onChange={(event) => {
+                      setNicknameInput(event.target.value)
+                      setNicknameError(null)
+                    }}
+                    maxLength={NICKNAME_MAX}
+                    showCount
+                    name="card-nickname"
+                    autoComplete="nickname"
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    enterKeyHint="done"
+                  />
+                  <Button type="submit" variant="secondary" fullWidth className="mt-3">
+                    {cardNickname === '' ? t.voteCard.generate : t.voteCard.regenerate}
+                  </Button>
+                </form>
+              </VoteShare>
+            </>
+          )}
+          <VoteResultsSnapshot id={id} className="mt-8" />
+          <div className="mt-8">
             <Button
               onClick={() => {
+                // Terminé depuis l'affichage : pas de nouveau vote, les autres défis à la place.
+                if (
+                  summary &&
+                  challengeStatusAt({ state: 'scheduled', ...summary }, new Date()) === 'completed'
+                ) {
+                  setEndedNow(true)
+                  return
+                }
                 setChoice([])
-                setCardNickname(null)
+                setCardNickname('')
                 again()
               }}
               fullWidth
             >
               {v.again}
             </Button>
-            <ButtonLink to={`/defis/${id}`} variant="secondary" fullWidth>
-              {v.results}
-            </ButtonLink>
+            <p className="mt-2 text-caption text-muted">{v.againNote}</p>
           </div>
-          {data && (
-            <>
-              <h3 className="mt-6 text-[0.8125rem] font-semibold tracking-[0.08em] text-muted uppercase">
-                {t.voteCard.shareHeading}
-              </h3>
-              <form onSubmit={onGenerate} noValidate className="mt-3">
-                <Field
-                  label={t.voteCard.nicknameLabel}
-                  help={t.voteCard.nicknameHelp}
-                  {...(nicknameError ? { error: nicknameError } : {})}
-                  placeholder={t.voteCard.nicknamePlaceholder}
-                  value={nicknameInput}
-                  onChange={(event) => {
-                    setNicknameInput(event.target.value)
-                    setNicknameError(null)
-                  }}
-                  maxLength={NICKNAME_MAX}
-                  showCount
-                  name="card-nickname"
-                  autoComplete="nickname"
-                  autoCapitalize="off"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  enterKeyHint="done"
-                />
-                <Button type="submit" variant="secondary" fullWidth className="mt-3">
-                  {cardNickname === null ? t.voteCard.generate : t.voteCard.regenerate}
-                </Button>
-              </form>
-              {cardNickname !== null && (
-                <VoteShare
-                  className="mt-3"
-                  variant="personal"
-                  challengeId={id}
-                  kind={data.kind}
-                  title={summary?.title ?? ''}
-                  question={summary?.description}
-                  guests={aboutGuests}
-                  choices={(recorded ?? []).map(label)}
-                  other={
-                    isDuel ? (options.find((o) => o.id !== recorded?.[0])?.label ?? null) : null
-                  }
-                  nickname={cardNickname}
-                />
-              )}
-            </>
-          )}
         </section>
       ) : (
         <form onSubmit={onSubmit} noValidate className="mt-7">
@@ -289,6 +301,9 @@ function Vote({ id }: { id: number }) {
             <Banner blocking className="mt-4">
               {voteErrorMessage(error)}
             </Banner>
+          )}
+          {status === 'error' && error?.code === 'challenge_closed' && (
+            <OtherChallenges exceptId={id} className="mt-6" />
           )}
           {/* Champ piège : hors de l'écran, hors du parcours clavier, ignoré par les lecteurs. */}
           <div aria-hidden="true" className="absolute -left-[9999px] size-px overflow-hidden">

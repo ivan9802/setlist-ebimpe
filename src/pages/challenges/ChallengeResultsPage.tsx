@@ -2,11 +2,10 @@
 // chiffres, le top 5 et la suite du classement (20 au plus) d'un défi, relus toutes les 60 s tant
 // que l'onglet est visible. /defis liste le défi en cours, le prochain et les défis terminés.
 // Sous 10 set-lists, seuls les totaux sont publiés (DEF-3). Aucun classement individuel.
-import { useCallback } from 'react'
 import { Link, useParams } from 'react-router'
 import type { ChallengeStats, ChallengeSummary } from '../../../shared/api-types.ts'
 import { challengeStatusAt } from '../../../shared/challenges.ts'
-import { CHALLENGE_STATS_TTL_MS, VOTE_STATS_POLL_INTERVAL_MS } from '../../../shared/constants.ts'
+import { VOTE_STATS_POLL_INTERVAL_MS } from '../../../shared/constants.ts'
 import { IndependenceNote } from '../../components/layout/IndependenceNote.tsx'
 import { RankList, type RankItem } from '../../components/results/RankList.tsx'
 import { Banner } from '../../components/ui/Banner.tsx'
@@ -24,12 +23,10 @@ import {
   useChallengeView,
 } from '../../features/challenges/useChallenges.ts'
 import { percentOf, usePolling } from '../../features/results/useStats.ts'
-import { readChallengeStats } from '../../lib/api.ts'
 import { cx } from '../../lib/cx.ts'
-import { formatDate, formatNumber, formatPercent, formatTime } from '../../lib/format.ts'
+import { formatDate, formatNumber, formatTime } from '../../lib/format.ts'
 import { messageFor, t } from '../../lib/messages.fr.ts'
-import { useResource, type Fetcher } from '../../lib/useResource.ts'
-import { rankResults } from '../../features/votes/VoteCard.tsx'
+import { optionItems, useChallengeStats } from '../../features/votes/results.ts'
 import { VoteShare } from '../../features/votes/VoteShare.tsx'
 import { challengeIdOf } from './challengeId.ts'
 
@@ -40,15 +37,6 @@ const eyebrowClass =
   'text-[0.8125rem] leading-none font-semibold tracking-[0.08em] text-signal uppercase'
 
 export { challengeIdOf }
-
-function useChallengeStats(id: number) {
-  const fetcher = useCallback<Fetcher<ChallengeStats | null>>(
-    (signal) => readChallengeStats<ChallengeStats | null>(id, { signal }),
-    [id],
-  )
-  // ADR-019 : une lecture en cache n'est pas plus vieille que le cache du Worker.
-  return useResource(`challenge-stats:${id}`, fetcher, { staleTime: CHALLENGE_STATS_TTL_MS })
-}
 
 function rankItems(stats: ChallengeStats, list: ChallengeStats['ranking']): RankItem[] {
   const total = stats.totals.participations
@@ -88,23 +76,7 @@ function useSummary(id: number): ChallengeSummary | null {
   return allChallenges(data).find((c) => c.id === id) ?? null
 }
 
-/** ADR-015 : répartition d'un vote, au format de RankList (part des participations valides). */
-export function optionItems(stats: ChallengeStats): RankItem[] {
-  const options: unknown = stats.options
-  if (!Array.isArray(options)) return []
-  // Classement par participations (la base renvoie l'ordre de l'admin).
-  return rankResults(options as NonNullable<ChallengeStats['options']>).map((option) => {
-    const count = formatNumber(option.responses)
-    const percent = formatPercent(option.percent)
-    return {
-      id: option.optionId,
-      label: option.label,
-      value: t.vote.line(percent, count),
-      valueSr: t.vote.lineSr(percent, count, option.responses),
-      amount: option.responses,
-    }
-  })
-}
+export { optionItems }
 
 export function ChallengeResultsPage() {
   const { id: param } = useParams()
