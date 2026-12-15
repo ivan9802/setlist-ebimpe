@@ -30,7 +30,7 @@ Migrations `20261211000100_votes.sql` et `20261212000100_votes_admin.sql`, puis 
 | # | Vérification | Automatique | À la main en préproduction | OK |
 |---|---|---|---|---|
 | V1 | Plusieurs défis actifs, un seul par série | pgTAP 180 (exclusion `btree_gist`) ; E2E `votes.spec.ts` 8 | Accueil sur téléphone : défi du jour et « Votes en cours » (2 cartes) ; publier un 2e vote dans la même série au même moment : refus affiché | ☐ |
-| V2 | Duel : vote, confirmation, revote | pgTAP 180 ; Worker `vote.test.ts` ; E2E 1 et 2 | Voter, lire la confirmation, « Voter encore » : deux participations dans *Admin › Participations* | ☐ |
+| V2 | Duel : vote, confirmation, revote | pgTAP 180 ; Worker `vote.test.ts` ; E2E 1 et 2 | Voter, lire la confirmation, « VOTER ENCORE » : deux participations dans *Admin › Participations* | ☐ |
 | V3 | Chanson d'entrée, réseau coupé | unitaires `votes.test.ts` (même clé) ; E2E 3 | Couper le réseau au vote, « Réessayer » : une seule participation | ☐ |
 | V4 | Vote fermé | pgTAP 180 (`HUTE_CHALLENGE_CLOSED`) ; E2E 9 | Clôturer le vote depuis l'admin pendant qu'une page de vote est ouverte, voter : message de fin, rien d'enregistré | ☐ |
 | V5 | Turnstile et limite de débit | Worker `vote.test.ts` | Widget Turnstile visible et validé ; 31 votes en une minute depuis une même connexion : le 31e est refusé avec le message de limite | ☐ |

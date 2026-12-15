@@ -4,6 +4,27 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (portraits dans les votes, DEF-30)
+
+- Les options d'un vote sur des guests et la confirmation montrent le portrait autorisé du catalogue (`guests.image_url`) ; sans photo, ou si l'image ne se charge pas, le monogramme reste. Les PNG partagés gardent les monogrammes (DEF-9, ADR-020).
+
+### Modifié (après un vote, mission phase 4B)
+
+- **La carte tout de suite** : dès la confirmation, l'aperçu du PNG, puis le pseudo facultatif qui la met à jour (« METTRE MON PSEUDO SUR LA CARTE », toujours ni envoyé ni enregistré, DEF-27), puis le partage.
+- **Résultats du vote sur la page**, sous la carte : participations, répartition à partir du seuil, heure du calcul, relus toutes les 10 s (ADR-019).
+- **« VOTER ENCORE »** en bas de page : nouvelle participation indépendante (ADR-016, ADR-018). Si le vote s'est terminé entre-temps, ou si le serveur le dit clos, la page propose les autres défis en cours.
+
+### Modifié (après une set-list, DEF-32)
+
+- **Confirmation refaite** dans l'ordre demandé : aperçu du PNG réellement partagé, actions de partage (WhatsApp, partage natif, image, story, lien, story du casting), feuille en texte et code repliés, résultats des Ultras (nombre de set-lists, 5 premiers titres et guests, heure du calcul, seuil de publication respecté), puis « COMPOSER UNE NOUVELLE SET-LIST » (brouillon vide, nouvelle clé : un dépôt à part).
+- L'aperçu de carte est un composant commun aux votes et aux set-lists (`CardPreview`) ; l'image se prépare 300 ms après l'affichage au lieu de 1,2 s (l'animation d'arrivée de l'ancienne feuille est retirée).
+
+### Modifié (plafonds de composition, DEF-29)
+
+- **Jusqu'à 30 titres et 10 guests par set-list**, réglables dans *Admin › Campagne* sans toucher au code. Les valeurs par défaut restent 20 et 5. La base, le Worker et le navigateur appliquent les mêmes plafonds (`shared/constants.ts`, migration `20261215000100_plafonds_composition`) ; une limite rabaissée ne touche pas les set-lists déjà déposées.
+- **Cartes au-delà de 20 titres et 5 guests** : les 20 premiers titres puis « + N autres titres », les guests sur 3 lignes plus petites ; la story « Mon casting » resserre ses rangées jusqu'à 10 guests.
+- Texte de l'accueil et export CSV alignés sur les limites réelles (30 colonnes de titres, 10 de guests).
+
 ### Modifié (images rapatriées dans le dépôt)
 
 - **101 images encore servies par le Storage Supabase** (préproduction et production) copiées sous `public/images/` : 37 portraits de guests (400 × 400), 9 nouvelles pochettes de titres, les autres y étaient déjà. `supabase/restauration/pochettes.sql` fait pointer le catalogue vers ces chemins ; il s'exécute après la release (procédure `images.md`).

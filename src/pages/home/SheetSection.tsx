@@ -1,6 +1,7 @@
 // Séquence 2 · La feuille (maquette 01) : une set-list d'exemple, clairement étiquetée, qui se
 // « scotche » en entrant à l'écran. Elle est tirée du catalogue réel (les 6 premiers titres et
 // les 2 premiers guests) : rien n'est inventé (RG-CAT-07) et l'exemple suit les corrections.
+import { limitsOf } from '../../features/catalog/useCatalog.ts'
 import type { Catalog } from '../../../shared/api-types.ts'
 import { SetlistSheet } from '../../components/playlist/SetlistSheet.tsx'
 import { t } from '../../lib/messages.fr.ts'
@@ -9,6 +10,7 @@ const EXAMPLE_TRACKS = 6
 const EXAMPLE_GUESTS = 2
 
 export function SheetSection({ catalog }: { catalog: Catalog | undefined }) {
+  const limits = limitsOf(catalog?.campaign)
   const tracks = catalog?.tracks.slice(0, EXAMPLE_TRACKS) ?? []
   const guests = catalog?.guests.slice(0, EXAMPLE_GUESTS).map((g) => g.name) ?? []
 
@@ -37,7 +39,7 @@ export function SheetSection({ catalog }: { catalog: Catalog | undefined }) {
         </div>
       )}
       <p className="mt-10 max-w-[40ch] text-[0.9375rem] text-muted lg:col-span-7 lg:row-start-2 lg:mt-6">
-        {t.home.sheetNote}
+        {t.home.sheetNote(limits.maxTracks, limits.maxGuests)}
       </p>
     </section>
   )

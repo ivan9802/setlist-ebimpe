@@ -3,10 +3,10 @@
 // collective sur les résultats, au-dessus du seuil seulement (la page ne la monte pas avant).
 // La carte personnelle porte le pseudo saisi par le fan (DEF-27) et s'affiche en aperçu : le PNG
 // même qui sera partagé.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import type { VoteChallengeKind } from '../../../shared/api-types.ts'
 import { ShareBar } from '../../components/share/ShareBar.tsx'
-import { Skeleton } from '../../components/ui/Skeleton.tsx'
+import { CardPreview } from '../share/CardPreview.tsx'
 import { useToast } from '../../components/ui/Toast.tsx'
 import { t } from '../../lib/messages.fr.ts'
 import { CARD_HEIGHT, STORY_HEIGHT } from '../share/ShareCard.tsx'
@@ -27,6 +27,8 @@ export type VoteShareProps = {
   guests?: boolean | undefined
   multiple?: boolean | undefined
   className?: string
+  /** Entre l'aperçu et les boutons de partage : le champ du pseudo (phase 4B). */
+  children?: ReactNode
 } & (
   | {
       variant: 'personal'
@@ -103,8 +105,13 @@ export function VoteShare(props: VoteShareProps) {
   return (
     <>
       {personal && (
-        <CardPreview image={share.image} status={share.imageStatus} choices={props.choices} />
+        <CardPreview
+          image={share.image}
+          status={share.imageStatus}
+          alt={c.previewAlt(props.choices)}
+        />
       )}
+      {props.children}
       <ShareBar
         className={className}
         whatsappHref={`https://wa.me/?text=${encodeURIComponent(text)}`}
@@ -136,43 +143,5 @@ export function VoteShare(props: VoteShareProps) {
         <VoteCard ref={squareRef} format="square" {...common} {...card} />
       </div>
     </>
-  )
-}
-
-/** Aperçu de la carte personnelle : le PNG rendu, réduit à la largeur de l'écran. */
-function CardPreview({
-  image,
-  status,
-  choices,
-}: {
-  image: Blob | null
-  status: string
-  choices: readonly string[]
-}) {
-  // Lu en data: (autorisé par la CSP) : pas d'URL blob: à révoquer, l'aperçu suit l'image en cours.
-  const [preview, setPreview] = useState<{ from: Blob; url: string } | null>(null)
-  useEffect(() => {
-    if (!image) return
-    const reader = new FileReader()
-    reader.onload = () => setPreview({ from: image, url: String(reader.result) })
-    reader.readAsDataURL(image)
-    return () => reader.abort()
-  }, [image])
-  const src = image && preview?.from === image ? preview.url : null
-
-  const frame = 'mx-auto mt-4 block aspect-[1080/1350] w-full max-w-[20rem]'
-  if (src) {
-    return (
-      <img src={src} alt={c.previewAlt(choices)} className={`${frame} rounded-paper shadow-lg`} />
-    )
-  }
-  if (status === 'error') {
-    return <p className="mt-4 text-[0.875rem] font-semibold text-warning">{c.previewError}</p>
-  }
-  return (
-    <div role="status" className={frame}>
-      <span className="sr-only">{c.previewPending}</span>
-      <Skeleton className="size-full" />
-    </div>
   )
 }

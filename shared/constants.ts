@@ -1,12 +1,18 @@
 // Règles de gestion partagées par le navigateur et le Worker (cadrage §8).
 // La base de données reste la référence : ces valeurs servent au confort et à la première validation.
 
-/** RG-TRK-01 et RG-TRK-02 : de 1 à 20 morceaux (20 réglable par l'admin). */
+/**
+ * RG-TRK-01 et RG-TRK-02 : de 1 à MAX_TRACKS morceaux. MAX_TRACKS et MAX_GUESTS sont les plafonds
+ * absolus (DEF-29, contraintes de la migration 20261215000100) ; l'admin règle la limite de la
+ * campagne en dessous, 20 titres et 5 guests par défaut.
+ */
 export const MIN_TRACKS = 1
-export const MAX_TRACKS = 20
+export const MAX_TRACKS = 30
+export const DEFAULT_MAX_TRACKS = 20
 
-/** RG-GST-01 : de 0 à 5 guests (5 réglable par l'admin). */
-export const MAX_GUESTS = 5
+/** RG-GST-01 : de 0 à MAX_GUESTS guests. */
+export const MAX_GUESTS = 10
+export const DEFAULT_MAX_GUESTS = 5
 
 /** RG-PSE-02 : de 2 à 24 caractères après nettoyage. */
 export const NICKNAME_MIN = 2

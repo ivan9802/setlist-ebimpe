@@ -1,3 +1,21 @@
+# Finalisation avant la mise en production (develop → main, 15/12/2026)
+
+Références : [clarifications](docs/audit/clarifications-preproduction.md), [sécurité](docs/audit/revue-securite-preproduction.md), [performance](docs/audit/performance-preproduction.md), [recette](docs/recette/recette-preproduction-2026-12-15.md), [retour arrière](docs/procedures/rollback.md), [description de la PR](docs/audit/pr-develop-vers-main.md), DEF-29 à DEF-32.
+
+- [x] Audit et décisions D1 à D4 (DEF-29 à DEF-32)
+- [x] DEF-29 : plafonds de 30 titres et 10 guests, réglables dans l'admin (migration `20261215000100`)
+- [x] DEF-32 : après une set-list, aperçu de la carte, résultats, « COMPOSER UNE NOUVELLE SET-LIST »
+- [x] Après un vote : carte, pseudo, partage, résultats, « VOTER ENCORE » ; autres défis si le vote est clos
+- [x] DEF-30 : portraits autorisés dans les votes, monogrammes sur les PNG
+- [x] Revue de sécurité (aucune faille bloquante ; S1 et S2 mineurs)
+- [x] Mesures de performance reproductibles (`tests/e2e/performance.spec.ts`)
+- [ ] OPS : recette manuelle R1 à R10 en préproduction
+- [ ] OPS : expliquer l'écart de sauvegarde (14/12 à 14:15) et tester une restauration
+- [ ] OPS : répéter le retour arrière en préproduction
+- [ ] OPS : k6 contre la préproduction (accord du porteur)
+- [ ] FRONT : LCP au-dessus de 2,5 s sur `/`, `/defis` et `/resultats` (4G lente, processeur ×4)
+- [ ] Accord écrit du porteur, puis PR `develop` → `main`
+
 # Tâches : moteur de défis configurables
 
 Références : [audit](docs/audit/evolution-moteur-defis.md), [ADR-017](docs/adr/017-moteur-defis-configurables.md) à [ADR-020](docs/adr/020-cartes-defis-generiques.md), [`DECISIONS.md`](DECISIONS.md) (DEF-17 à DEF-25).

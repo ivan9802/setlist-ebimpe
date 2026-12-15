@@ -1,7 +1,8 @@
 // Options d'un vote, telles que le fan les voit (ADR-017) : boutons radio pour un choix unique,
 // cases à cocher et compteur pour un choix multiple. Composant partagé par la page de vote et
-// l'aperçu du constructeur admin, pour que l'aperçu soit le formulaire lui-même. Duel : guests en
-// monogrammes, jamais de portrait (UC-14).
+// l'aperçu du constructeur admin, pour que l'aperçu soit le formulaire lui-même. Guests : portrait
+// autorisé du catalogue s'il existe (DEF-30, dans l'application seulement), sinon monogramme.
+import { useState } from 'react'
 import type { ChallengeOption } from '../../../shared/api-types.ts'
 import { guestMonogram } from '../../components/guests/GuestCard.tsx'
 import { cx } from '../../lib/cx.ts'
@@ -20,6 +21,39 @@ type Props = {
   /** Nom du groupe de boutons radio, unique dans la page. */
   name?: string
   describedBy?: string | undefined
+  /** guestId → portrait autorisé (catalogue, UC-14). Absent : monogrammes seulement. */
+  portraits?: ReadonlyMap<number, string> | undefined
+}
+
+/** Portrait d'un guest ; monogramme si l'image manque ou ne se charge pas. Décoratif : le nom suit. */
+export function GuestPortrait({
+  src,
+  name,
+  className,
+  monogramClassName,
+}: {
+  src: string | null | undefined
+  name: string
+  className: string
+  monogramClassName: string
+}) {
+  const [failed, setFailed] = useState(false)
+  if (!src || failed)
+    return (
+      <span aria-hidden="true" className={monogramClassName}>
+        {guestMonogram(name)}
+      </span>
+    )
+  return (
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed(true)}
+      className={cx('shrink-0 rounded-paper object-cover', className)}
+    />
+  )
 }
 
 /** Une sélection qui respecte les bornes : le bouton de validation n'est actif qu'à cette condition. */
@@ -35,6 +69,7 @@ export function VoteOptions({
   duel = false,
   name = 'option',
   describedBy,
+  portraits,
 }: Props) {
   const multiple = max > 1
   const full = selected.length >= max
@@ -90,13 +125,23 @@ export function VoteOptions({
                   onChange={() => toggle(option.id)}
                   className="size-5 shrink-0 accent-signal"
                 />
-                {duel && (
-                  <span
-                    aria-hidden="true"
-                    className="font-display text-[2.5rem] leading-none font-black text-tape"
-                  >
-                    {guestMonogram(option.label)}
-                  </span>
+                {duel ? (
+                  <GuestPortrait
+                    src={option.guestId !== null ? portraits?.get(option.guestId) : null}
+                    name={option.label}
+                    className="size-24"
+                    monogramClassName="font-display text-[2.5rem] leading-none font-black text-tape"
+                  />
+                ) : (
+                  option.guestId !== null &&
+                  portraits?.has(option.guestId) && (
+                    <GuestPortrait
+                      src={portraits.get(option.guestId)}
+                      name={option.label}
+                      className="size-11"
+                      monogramClassName="grid size-11 shrink-0 place-items-center font-display text-[1.25rem] font-black text-tape"
+                    />
+                  )
                 )}
                 <span className="min-w-0">
                   <span className="block font-semibold uppercase">{option.label}</span>

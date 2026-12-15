@@ -14,7 +14,10 @@ async function deposit(page: Page) {
   await page.goto('/composer/recap')
   await page.locator('form button[type="submit"]').click()
   await expect(page).toHaveURL(new RegExp(`/merci/${FIXTURE_CODE}$`))
-  await expect(page.getByRole('figure', { name: 'La set-list de ULTRA_225' })).toBeVisible()
+  // DEF-32 : en tête, l'aperçu du PNG qui sera partagé.
+  await expect(
+    page.getByRole('img', { name: /^Aperçu de ta carte : la set-list de ULTRA_225/ }),
+  ).toBeVisible()
 }
 
 /** Canaux comptés par le Worker (POST /api/share), dans l'ordre des appuis. */
@@ -33,6 +36,7 @@ test.describe('confirmation et partage (maquette 06, UC-07)', () => {
     page,
   }) => {
     await deposit(page)
+    await page.getByText('Ma set-list en texte et son code').click()
     await expect(page.getByText(FIXTURE_CODE, { exact: true })).toBeVisible()
     const [download] = await Promise.all([
       page.waitForEvent('download'),
@@ -103,9 +107,21 @@ test.describe('confirmation et partage (maquette 06, UC-07)', () => {
 
   test('ouverte par l’adresse seule, la page se charge par le code (DA §7.5)', async ({ page }) => {
     await page.goto(`/merci/${FIXTURE_CODE}`)
+    await page.getByText('Ma set-list en texte et son code').click()
     await expect(page.getByRole('figure', { name: 'La set-list de Fan_Test' })).toBeVisible()
     await page.getByRole('button', { name: '+ 7 autres titres' }).click()
     await expect(page.getByRole('figure').getByRole('listitem')).toHaveCount(12)
+  })
+
+  test('sous la carte, les résultats puis « COMPOSER UNE NOUVELLE SET-LIST » (DEF-32)', async ({
+    page,
+  }) => {
+    await deposit(page)
+    const results = page.getByRole('region', { name: 'Les résultats des Ultras' })
+    await expect(results.getByRole('list', { name: 'Titres les plus demandés' })).toBeVisible()
+    await page.getByRole('button', { name: 'COMPOSER UNE NOUVELLE SET-LIST' }).click()
+    await expect(page).toHaveURL(/\/composer\/morceaux$/)
+    await expect(page.getByText('0 sur 20 titres').first()).toBeAttached()
   })
 
   test('code inconnu ou set-list exclue : plus disponible (RG-PUB-02)', async ({ page }) => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { MAX_GUESTS, MAX_TRACKS } from '../../shared/constants.ts'
 import {
   NICKNAME_ISSUES,
   isNicknameIssue,
@@ -102,9 +103,17 @@ describe('SubmissionSchema (architecture §5.6)', () => {
   it.each([
     ['pseudo refusé', { nickname: '0707070707' }, 'nickname'],
     ['aucun titre', { trackIds: [] }, 'trackIds'],
-    ['21 titres', { trackIds: Array.from({ length: 21 }, (_, i) => i + 1) }, 'trackIds'],
+    [
+      '31 titres',
+      { trackIds: Array.from({ length: MAX_TRACKS + 1 }, (_, i) => i + 1) },
+      'trackIds',
+    ],
     ['titre en double', { trackIds: [1, 1] }, 'trackIds'],
-    ['6 guests (CA-06)', { guestIds: [1, 2, 3, 4, 5, 6] }, 'guestIds'],
+    [
+      '11 guests (CA-06)',
+      { guestIds: Array.from({ length: MAX_GUESTS + 1 }, (_, i) => i + 1) },
+      'guestIds',
+    ],
     ['identifiant négatif', { guestIds: [-1] }, 'guestIds'],
     ['clé non UUID v4', { idempotencyKey: 'abc' }, 'idempotencyKey'],
     ['champ piège rempli', { website: 'http://spam' }, 'website'],

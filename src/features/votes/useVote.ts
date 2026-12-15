@@ -52,7 +52,7 @@ export function useVote(challengeId: number, getToken: () => Promise<string>) {
     [challengeId, getToken],
   )
 
-  /** « Voter encore » : retour au choix, avec une clé neuve déjà tirée. */
+  /** « VOTER ENCORE » : retour au choix, avec une clé neuve déjà tirée. */
   const again = useCallback(() => {
     setRecorded(null)
     setError(null)

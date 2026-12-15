@@ -4,12 +4,17 @@
 import { useEffect, useRef } from 'react'
 import { ShareBar } from '../../components/share/ShareBar.tsx'
 import { useToast } from '../../components/ui/Toast.tsx'
+import { t } from '../../lib/messages.fr.ts'
+import { CardPreview } from './CardPreview.tsx'
 import { shortLink } from './links.ts'
 import { CastingStoryCard, ShareCard, StoryCard, type CardTrack } from './ShareCard.tsx'
 import { useShare } from './useShare.ts'
 
-/** L'image est préparée après l'animation d'arrivée (860 ms), pour ne pas la saccader. */
-export const PREPARE_DELAY_MS = 1200
+/**
+ * L'image est préparée juste après le premier affichage de la page, pour ne pas le ralentir.
+ * Court : la confirmation montre l'aperçu du PNG en tête (DEF-32).
+ */
+export const PREPARE_DELAY_MS = 300
 
 export type ShareableSetlist = {
   nickname: string
@@ -23,10 +28,13 @@ export function SetlistShare({
   code,
   setlist,
   className,
+  preview = false,
 }: {
   code: string
   setlist: ShareableSetlist
   className?: string
+  /** Aperçu du PNG au-dessus des boutons (confirmation, DEF-32). */
+  preview?: boolean
 }) {
   const toast = useToast()
   const cardRef = useRef<HTMLDivElement>(null)
@@ -58,6 +66,13 @@ export function SetlistShare({
 
   return (
     <>
+      {preview && (
+        <CardPreview
+          image={share.image}
+          status={share.imageStatus}
+          alt={t.share.previewAlt(setlist.nickname, setlist.tracks.length, setlist.guests.length)}
+        />
+      )}
       <ShareBar
         className={className}
         whatsappHref={share.whatsappHref}

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
-import { MAX_GUESTS, MAX_TRACKS } from '../../shared/constants.ts'
+import { DEFAULT_MAX_GUESTS, DEFAULT_MAX_TRACKS } from '../../shared/constants.ts'
 import { resetResourceCache } from '../../src/lib/useResource.ts'
 import { makeCatalog } from '../fixtures/catalog.ts'
 
@@ -55,7 +55,10 @@ describe('limitsOf et activeIdsOf', () => {
       maxTracks: 15,
       maxGuests: 3,
     })
-    expect(limitsOf(undefined)).toEqual({ maxTracks: MAX_TRACKS, maxGuests: MAX_GUESTS })
+    expect(limitsOf(undefined)).toEqual({
+      maxTracks: DEFAULT_MAX_TRACKS,
+      maxGuests: DEFAULT_MAX_GUESTS,
+    })
   })
 
   it('liste les identifiants actifs', () => {

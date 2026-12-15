@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ERROR_CODES, HTTP_STATUS, SQL_ERROR_MAP, isErrorCode } from '../../shared/errors.ts'
 import { PUBLIC_CODE_PATTERN } from '../../shared/api-types.ts'
-import { MAX_GUESTS, MAX_TRACKS } from '../../shared/constants.ts'
+import { DEFAULT_MAX_GUESTS, DEFAULT_MAX_TRACKS } from '../../shared/constants.ts'
 import { makeCatalog } from '../fixtures/catalog.ts'
 import { FIXTURE_CODE, publicPlaylist } from '../fixtures/stats.ts'
 
@@ -39,8 +39,8 @@ describe('code public (RG-VAL-08)', () => {
 describe('données fictives', () => {
   it('respectent les limites de la campagne', () => {
     const c = makeCatalog()
-    expect(c.campaign.maxTracks).toBe(MAX_TRACKS)
-    expect(c.campaign.maxGuests).toBe(MAX_GUESTS)
+    expect(c.campaign.maxTracks).toBe(DEFAULT_MAX_TRACKS)
+    expect(c.campaign.maxGuests).toBe(DEFAULT_MAX_GUESTS)
     expect(c.tracks.some((t) => t.title === 'Éclaté')).toBe(true)
     expect(c.tracks.some((t) => t.projectId === null)).toBe(true)
     expect(new Set(c.tracks.map((t) => t.id)).size).toBe(c.tracks.length)

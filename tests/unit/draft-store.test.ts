@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MAX_TRACKS } from '../../shared/constants.ts'
 import { DRAFT_KEY, loadDraft, serializeDraft } from '../../src/features/draft/persistence.ts'
 import { createDraft } from '../../src/features/draft/rules.ts'
 import { createDraftStore } from '../../src/features/draft/store.ts'
@@ -42,7 +43,9 @@ describe('persistance (RG-BRO-01, architecture §4.4)', () => {
     expect(loadDraft(JSON.stringify({ ...d, trackIds: [1, 1] }))).toBeNull()
     expect(loadDraft(JSON.stringify({ ...d, trackIds: [0] }))).toBeNull()
     expect(
-      loadDraft(JSON.stringify({ ...d, trackIds: Array.from({ length: 21 }, (_, i) => i + 1) })),
+      loadDraft(
+        JSON.stringify({ ...d, trackIds: Array.from({ length: MAX_TRACKS + 1 }, (_, i) => i + 1) }),
+      ),
     ).toBeNull()
     expect(loadDraft(JSON.stringify({ ...d, idempotencyKey: 'abc' }))).toBeNull()
   })

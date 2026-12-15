@@ -52,3 +52,7 @@ Voir [`docs/adr/README.md`](docs/adr/README.md) pour ADR-001 à ADR-009 (socle d
 | DEF-27 | Pseudo facultatif sur la carte personnelle d'un vote, saisi après la confirmation, gardé dans la page seulement : ni envoyé, ni enregistré, ni relié à une participation (ADR-020 §6) | 11/12/2026 |
 | DEF-26 | `VOTE_LIMITER` porté de 30 à 300 par minute et par adresse IP (ANO-03, CGNAT au stade) ; remplace la limite de DEF-15 | 11/12/2026 |
 | DEF-28 | Page `/casting` : guests et pseudo sans set-list, pour la story « Mon casting ». Tout reste sur le téléphone (rien d'envoyé ni compté) ; pseudo vérifié sur son format seulement, les termes interdits restant réservés à la base (ADR-006). Complète DEF-27, qui demande une question des Ultras ouverte | 14/12/2026 |
+| DEF-29 | Plafonds de composition relevés à 30 titres et 10 guests ; l'admin règle la limite de la campagne entre 1 et 30 titres, 0 et 10 guests, sans toucher au code. Les set-lists déjà déposées restent valides (D1 de `docs/audit/clarifications-preproduction.md`) | 15/12/2026 |
+| DEF-30 | Portraits autorisés des guests affichés dans les défis, dans l'application seulement (options de vote, confirmation) ; les images partagées gardent les monogrammes (DEF-9, ADR-020 inchangés) (D2) | 15/12/2026 |
+| DEF-31 | Pas de QR code sur les cartes : l'adresse courte suffit (D3) | 15/12/2026 |
+| DEF-32 | Confirmation d'une set-list : aperçu du PNG partagé en tête, feuille de la set-list gardée en dessous, repliée (D4) | 15/12/2026 |

@@ -129,7 +129,10 @@ export const t = {
     sheetEyebrow: 'Le principe',
     sheetTitle: ['TA FEUILLE.', 'TON ORDRE.'] as const,
     sheetLabel: 'EXEMPLE',
-    sheetNote: "Jusqu'à 20 titres, dans l'ordre où tu veux les entendre. Jusqu'à 5 guests rêvés.",
+    sheetNote: (tracks: number, guests: number) =>
+      guests > 0
+        ? `Jusqu'à ${tracks} titres, dans l'ordre où tu veux les entendre. Jusqu'à ${guests} guests rêvés.`
+        : `Jusqu'à ${tracks} titres, dans l'ordre où tu veux les entendre.`,
     // Séquence 3 · La tribune
     tribuneEyebrow: 'La tribune',
     tribuneTitle: 'CE QUE LES ULTRA RÉCLAMENT',
@@ -324,7 +327,9 @@ export const t = {
     doneTitle: 'Vote enregistré',
     doneChoice: (labels: readonly string[]) =>
       labels.length > 1 ? `Tes choix : ${labels.join(', ')}` : `Ton choix : ${labels[0] ?? ''}`,
-    again: 'Voter encore',
+    again: 'VOTER ENCORE',
+    otherTitle: 'Les autres défis en cours',
+    noOther: 'Aucun autre défi en cours pour l’instant.',
     againNote: 'Tu peux voter à nouveau : chaque participation compte.',
     results: 'Voir les résultats',
     participationsNote: 'Les résultats comptent des participations, pas des personnes.',
@@ -406,7 +411,11 @@ export const t = {
     copyCodeLabel: (code: string) => `Copier le code ${code}`,
     codeCopied: 'Code copié.',
     results: 'Voir les résultats',
-    restart: 'Recommencer une set-list',
+    restart: 'COMPOSER UNE NOUVELLE SET-LIST',
+    restartNote: 'Une nouvelle set-list, comptée à part. Celle-ci reste déposée.',
+    sheetToggle: 'Ma set-list en texte et son code',
+    resultsTitle: 'Les résultats des Ultras',
+    allResults: 'Voir tous les résultats',
     loadError: 'Impossible de charger ta set-list.',
     unavailable: "Cette set-list n'est plus disponible.",
     /** Maquette 07b. */
@@ -503,6 +512,11 @@ export const t = {
   },
 
   share: {
+    previewPending: 'Ta carte se prépare…',
+    previewError: "L'aperçu n'a pas pu être créé. Les boutons ci-dessous réessaient.",
+    /** Aperçu de la carte d'une set-list (DEF-32) ; la feuille en texte suit, repliée. */
+    previewAlt: (nickname: string, tracks: number, guests: number) =>
+      `Aperçu de ta carte : la set-list de ${nickname}, ${tracks} ${plural(tracks, 'titre', 'titres')}${guests > 0 ? ` et ${guests} ${plural(guests, 'guest', 'guests')}` : ''}.`,
     whatsapp: 'Partager sur WhatsApp',
     native: 'Partager',
     /** Partage natif de l'image (statut WhatsApp, story), sur les téléphones qui le permettent. */
@@ -552,11 +566,9 @@ export const t = {
     nicknamePlaceholder: 'Entre ton pseudo Ultra',
     nicknameHelp:
       "Il reste sur ton téléphone : il n'est ni envoyé ni enregistré, il apparaît seulement sur ta carte.",
-    generate: 'GÉNÉRER MA CARTE',
+    generate: 'METTRE MON PSEUDO SUR LA CARTE',
     regenerate: 'METTRE À JOUR MA CARTE',
     previewAlt: (choices: readonly string[]) => `Aperçu de ta carte : ${choices.join(', ')}`,
-    previewPending: 'Ta carte se prépare…',
-    previewError: "L'aperçu n'a pas pu être créé. Les boutons ci-dessous réessaient.",
     /** DEF-18, sur la carte collective d'une question à plusieurs réponses. */
     multiple: 'plusieurs réponses par participation',
     versus: (other: string) => `contre ${other}`,

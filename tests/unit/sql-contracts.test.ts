@@ -12,6 +12,7 @@ import challengesAdminSql from '../../supabase/migrations/20261206000200_challen
 import imagePathsSql from '../../supabase/migrations/20261130000100_image_paths.sql?raw'
 import votesSql from '../../supabase/migrations/20261211000100_votes.sql?raw'
 import engineSql from '../../supabase/migrations/20261213000100_defis_configurables.sql?raw'
+import ceilingsSql from '../../supabase/migrations/20261215000100_plafonds_composition.sql?raw'
 import { IMAGE_URL_PATTERN, isImageUrl } from '../../shared/image-url.ts'
 import { CHALLENGE_SQL_ERRORS } from '../../shared/admin-contracts.ts'
 import {
@@ -22,6 +23,8 @@ import {
   ENTRANCE_SONG_OPTIONS_MAX,
   ENTRANCE_SONG_OPTIONS_MIN,
   GUEST_DUEL_OPTIONS,
+  DEFAULT_MAX_GUESTS,
+  DEFAULT_MAX_TRACKS,
   MAX_GUESTS,
   MAX_SELECTIONS,
   POLL_OPTIONS_MAX,
@@ -39,10 +42,15 @@ import { NICKNAME_ISSUES } from '../../shared/nickname.ts'
 
 describe('constantes partagées et migration SQL (§5.6)', () => {
   it('limites de composition par défaut identiques', () => {
-    expect(schemaSql).toContain(`max_tracks smallint not null default ${MAX_TRACKS}`)
-    expect(schemaSql).toContain(`max_guests smallint not null default ${MAX_GUESTS}`)
-    expect(schemaSql).toContain(`cardinality(track_ids) between 1 and ${MAX_TRACKS}`)
-    expect(schemaSql).toContain(`cardinality(guest_ids) <= ${MAX_GUESTS}`)
+    expect(schemaSql).toContain(`max_tracks smallint not null default ${DEFAULT_MAX_TRACKS}`)
+    expect(schemaSql).toContain(`max_guests smallint not null default ${DEFAULT_MAX_GUESTS}`)
+  })
+
+  it('plafonds absolus de composition identiques (DEF-29)', () => {
+    expect(ceilingsSql).toContain(`check (max_tracks between 1 and ${MAX_TRACKS})`)
+    expect(ceilingsSql).toContain(`check (max_guests between 0 and ${MAX_GUESTS})`)
+    expect(ceilingsSql).toContain(`check (cardinality(track_ids) between 1 and ${MAX_TRACKS})`)
+    expect(ceilingsSql).toContain(`check (cardinality(guest_ids) <= ${MAX_GUESTS})`)
   })
 
   it('longueur du pseudo identique', () => {
