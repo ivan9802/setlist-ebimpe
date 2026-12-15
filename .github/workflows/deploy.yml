@@ -7,6 +7,10 @@ name: Deploy
 on:
   push:
     branches: [develop, main]
+  # Relance à la main (Actions → Deploy → Run workflow, choisir la branche) : utile quand GitHub
+  # n'a pas déclenché le déploiement après une fusion (02/12, release v1.2.0). La production
+  # garde son approbation manuelle.
+  workflow_dispatch:
 
 permissions:
   contents: read
