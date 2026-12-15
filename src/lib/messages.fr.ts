@@ -550,6 +550,9 @@ export const t = {
     title: 'La set-list de',
     compose: 'Compose la tienne :',
     challenge: (title: string) => `Défi : ${title}`,
+    /** Nombre de titres et de guests de la set-list, sur la carte (DEF-33). */
+    counts: (tracks: number, guests: number) =>
+      `${tracks} titre${tracks > 1 ? 's' : ''}${guests > 0 ? ` · ${guests} guest${guests > 1 ? 's' : ''}` : ''}`,
     castingTitle: 'Le casting de',
     /** RG-GST-05, sur l'image elle-même : elle circule sans la page qui l'explique. */
     castingWish: 'Des souhaits de fans, pas une annonce de programmation.',

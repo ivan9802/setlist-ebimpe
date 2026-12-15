@@ -8,7 +8,13 @@ import type { Ref } from 'react'
 import type { VoteChallengeKind } from '../../../shared/api-types.ts'
 import { guestMonogram } from '../../components/guests/GuestCard.tsx'
 import { Tape } from '../../components/ui/Tape.tsx'
-import { CARD_HEIGHT, CARD_WIDTH, STORY_HEIGHT, STORY_OFFSET } from '../share/ShareCard.tsx'
+import {
+  CARD_HEIGHT,
+  CARD_WIDTH,
+  fitFontSize,
+  STORY_HEIGHT,
+  STORY_OFFSET,
+} from '../share/ShareCard.tsx'
 import { cx } from '../../lib/cx.ts'
 import { formatDate, formatNumber, formatPercent, formatTime } from '../../lib/format.ts'
 import { t } from '../../lib/messages.fr.ts'
@@ -58,11 +64,7 @@ export type VoteCardProps = Common &
     | { variant: 'results'; results: VoteResultLine[]; participations: number; computedAt: string }
   )
 
-/** Taille de police pour qu'un texte tienne sur une ligne de `width` px. */
-export function fitFontSize(text: string, max: number, width = INNER, charEm = 0.56): number {
-  const length = Math.max([...text].length, 1)
-  return Math.min(max, Math.floor(width / (charEm * length)))
-}
+export { fitFontSize }
 
 /** Plus de réponses d'abord ; à égalité, l'ordre de l'admin (la base trie par position). */
 export function rankResults<T extends { responses: number }>(lines: readonly T[]): T[] {

@@ -73,6 +73,12 @@ const AdminApp = lazy(() =>
   import('../pages/admin/AdminApp.tsx').then((m) => ({ default: m.AdminApp })),
 )
 
+/** Galerie des cartes (DEF-33) : build de démonstration seulement, retirée du build de production. */
+const CardGallery =
+  import.meta.env.MODE === 'mock'
+    ? lazy(() => import('../pages/dev/CardGallery.tsx').then((m) => ({ default: m.CardGallery })))
+    : null
+
 export function AppRoutes() {
   return (
     <Routes>
@@ -98,6 +104,16 @@ export function AppRoutes() {
           </Suspense>
         }
       />
+      {CardGallery && (
+        <Route
+          path="__cartes"
+          element={
+            <Suspense fallback={null}>
+              <CardGallery />
+            </Suspense>
+          }
+        />
+      )}
       <Route path="composer" element={<ComposeLayout />}>
         <Route index element={<Navigate to="morceaux" replace />} />
         <Route path="morceaux" element={<TracksStep />} />
