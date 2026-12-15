@@ -25,7 +25,8 @@ import {
   type Verifier,
 } from '../../features/submit/turnstile.ts'
 import { useVote } from '../../features/votes/useVote.ts'
-import { GuestPortrait, VoteOptions } from '../../features/votes/VoteOptions.tsx'
+import { GuestPortrait } from '../../components/guests/GuestPortrait.tsx'
+import { VoteOptions } from '../../features/votes/VoteOptions.tsx'
 import { useCatalog } from '../../features/catalog/useCatalog.ts'
 import { VoteResultsSnapshot } from '../../features/votes/VoteResultsSnapshot.tsx'
 import { VoteShare } from '../../features/votes/VoteShare.tsx'
@@ -138,6 +139,12 @@ function Vote({ id }: { id: number }) {
       g.imageUrl ? [[g.id, g.imageUrl] as const] : [],
     ),
   )
+  // DEF-34 : sur les images partagées, seulement les portraits validés par l'admin.
+  const sharePortraits = new Map(
+    (catalog?.guests ?? []).flatMap((g) =>
+      g.imageUrl && g.imageShareable ? [[g.id, g.imageUrl] as const] : [],
+    ),
+  )
 
   // Pseudo facultatif : vide, la carte n'en porte pas ; sinon les règles de format des set-lists.
   // Les termes interdits restent vérifiés par la base seule (ADR-006) : ce pseudo n'y va jamais.
@@ -246,7 +253,12 @@ function Vote({ id }: { id: number }) {
                 question={summary?.description}
                 guests={aboutGuests}
                 choices={(recorded ?? []).map(label)}
-                other={isDuel ? (options.find((o) => o.id !== recorded?.[0])?.label ?? null) : null}
+                options={options.map((o) => ({
+                  label: o.label,
+                  guest: o.guestId !== null,
+                  image: o.guestId !== null ? sharePortraits.get(o.guestId) : null,
+                }))}
+                period={summary ? { startsAt: summary.startsAt, endsAt: summary.endsAt } : null}
                 nickname={cardNickname || null}
               >
                 <form onSubmit={onGenerate} noValidate className="mt-4 mb-4">

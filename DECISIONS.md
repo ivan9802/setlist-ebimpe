@@ -56,3 +56,7 @@ Voir [`docs/adr/README.md`](docs/adr/README.md) pour ADR-001 à ADR-009 (socle d
 | DEF-30 | Portraits autorisés des guests affichés dans les défis, dans l'application seulement (options de vote, confirmation) ; les images partagées gardent les monogrammes (DEF-9, ADR-020 inchangés) (D2) | 15/12/2026 |
 | DEF-31 | Pas de QR code sur les cartes : l'adresse courte suffit (D3) | 15/12/2026 |
 | DEF-32 | Confirmation d'une set-list : aperçu du PNG partagé en tête, feuille de la set-list gardée en dessous, repliée (D4) | 15/12/2026 |
+| DEF-33 | Cartes partagées : tous les titres choisis apparaissent, sans « + N autres » ni titre coupé ; la carte se resserre selon le nombre de titres, et reste conçue pour 40 titres alors que le plafond reste à 30 (DEF-29) | 15/12/2026 |
+| DEF-34 | Portraits des guests sur les PNG des défis, seulement s'ils sont validés par l'admin (source et date de validation enregistrées) ; sinon le monogramme. Révise DEF-9, DEF-30, ADR-015 et ADR-020 sur ce point. La story « Mon casting » reste sans portrait | 15/12/2026 |
+| DEF-35 | Artistes en featuring et HIMRA : inventaire et statut « photo absente » seulement, sans table d'artistes | 15/12/2026 |
+| DEF-36 | Nouvelles sorties de HIMRA : recherche sur des sources officielles, puis proposition d'un CSV au format d'import, marqué « à confirmer ». L'import reste fait par le porteur | 15/12/2026 |

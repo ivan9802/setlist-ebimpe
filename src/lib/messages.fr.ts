@@ -550,6 +550,9 @@ export const t = {
     title: 'La set-list de',
     compose: 'Compose la tienne :',
     challenge: (title: string) => `Défi : ${title}`,
+    /** Nombre de titres et de guests de la set-list, sur la carte (DEF-33). */
+    counts: (tracks: number, guests: number) =>
+      `${tracks} titre${tracks > 1 ? 's' : ''}${guests > 0 ? ` · ${guests} guest${guests > 1 ? 's' : ''}` : ''}`,
     castingTitle: 'Le casting de',
     /** RG-GST-05, sur l'image elle-même : elle circule sans la page qui l'explique. */
     castingWish: 'Des souhaits de fans, pas une annonce de programmation.',
@@ -572,6 +575,13 @@ export const t = {
     /** DEF-18, sur la carte collective d'une question à plusieurs réponses. */
     multiple: 'plusieurs réponses par participation',
     versus: (other: string) => `contre ${other}`,
+    /** Cartes personnelles des défis (DEF-33, DEF-34). */
+    vs: 'VS',
+    choiceOf: 'Le choix de',
+    among: (n: number) => `parmi ${n} propositions`,
+    period: (from: string, to: string) => (from === to ? `le ${from}` : `du ${from} au ${to}`),
+    ctaWho: 'Et toi, tu choisis qui ?',
+    ctaWhat: 'Et toi, tu choisis quoi ?',
     results: 'Résultats du vote',
     participations: (count: string, n: number) =>
       `${count} ${n > 1 ? 'participations' : 'participation'}`,

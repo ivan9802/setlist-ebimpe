@@ -2,8 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { render } from '@testing-library/react'
 import {
-  CHOICES_SHOWN,
-  NICKNAME_MAX_PX,
+  OPTIONS_SHOWN,
   RESULTS_SHOWN,
   VoteCard,
   fitFontSize,
@@ -56,95 +55,8 @@ describe('VoteCard', () => {
     expect(inner.style.height).toBe('1350px')
   })
 
-  it('question personnelle : question rappelée, mes choix dans l’ordre, 6 au plus', () => {
-    const choices = ['Un', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six', 'Sept', 'Huit']
-    const { container } = render(
-      <VoteCard
-        {...common}
-        format="card"
-        kind="poll"
-        question="Choisis tes guests."
-        guests
-        variant="personal"
-        choices={choices}
-      />,
-    )
-    const text = container.textContent ?? ''
-    expect(text).toContain('Question des Ultras')
-    expect(text).toContain('Choisis tes guests.')
-    expect(text).toContain('Mes choix')
-    const items = [...container.querySelectorAll('li')].map((li) => li.textContent)
-    expect(items).toHaveLength(CHOICES_SHOWN)
-    expect(items[0]).toBe('1Un')
-    expect(text).toContain('+ 2 autres')
-    // Guests : souhaits de fans (RG-GST-05), aucune image (UC-14).
-    expect(text).toContain('des souhaits, pas une annonce')
-    expect(container.querySelector('img')).toBeNull()
-  })
-
   describe('pseudo sur la carte personnelle (DEF-27)', () => {
     const nickOf = (el: Element) => el.querySelector<HTMLElement>('[data-part="nickname"]')
-
-    it.each(['card', 'story', 'square'] as const)(
-      '%s : « Les choix de » et le pseudo, au-dessus des choix dans l’ordre',
-      (format) => {
-        const { container } = render(
-          <VoteCard
-            {...common}
-            format={format}
-            kind="poll"
-            question="Tes 3 sons ?"
-            variant="personal"
-            choices={['Trois', 'Un', 'Deux']}
-            nickname="Ultra_225"
-          />,
-        )
-        const nick = nickOf(container)
-        expect(nick?.textContent).toBe('Ultra_225')
-        expect(nick?.style.fontSize).toBe(`${NICKNAME_MAX_PX}px`)
-        expect(container.textContent).toContain('Les choix de')
-        expect(container.textContent).not.toContain('Mes choix')
-        const items = [...container.querySelectorAll('li')].map((li) => li.textContent)
-        expect(items).toEqual(['1Trois', '2Un', '3Deux'])
-      },
-    )
-
-    it('choix unique : le pseudo remplace « Mon choix » ; duel : monogramme gardé', () => {
-      const { container } = render(
-        <VoteCard
-          {...common}
-          format="card"
-          kind="guest_duel"
-          variant="personal"
-          choices={['Alpha']}
-          other="Bêta"
-          nickname="Fan d'Alpha"
-        />,
-      )
-      expect(nickOf(container)?.textContent).toBe("Fan d'Alpha")
-      expect(container.textContent).not.toContain('Mon choix')
-      expect(container.textContent).toContain('contre Bêta')
-    })
-
-    it('pseudo long : police réduite ; plus de 6 choix : « + N autres » ; liste resserrée', () => {
-      const choices = ['Un', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six', 'Sept', 'Huit', 'Neuf']
-      const { container } = render(
-        <VoteCard
-          {...common}
-          format="card"
-          kind="poll"
-          variant="personal"
-          choices={choices}
-          nickname="ÉlodieLaReineDesUltras24"
-        />,
-      )
-      const size = Number.parseInt(nickOf(container)?.style.fontSize ?? '', 10)
-      expect(size).toBeLessThan(NICKNAME_MAX_PX)
-      expect(size).toBeGreaterThanOrEqual(48)
-      expect(container.querySelectorAll('li')).toHaveLength(CHOICES_SHOWN)
-      expect(container.textContent).toContain('+ 3 autres')
-      expect(container.querySelector('ol')?.className).toContain('gap-[10px]')
-    })
 
     it('carte collective : le type refuse un pseudo, rien ne s’affiche', () => {
       const { container } = render(
@@ -178,7 +90,6 @@ describe('VoteCard', () => {
         )
         expect(nickOf(container)).toBeNull()
         expect(container.textContent).toContain('Mes choix')
-        expect(container.querySelector('ol')?.className).toContain('gap-[14px]')
         unmount()
       }
     })
@@ -199,42 +110,6 @@ describe('VoteCard', () => {
     )
     expect(container.textContent).toContain('plusieurs réponses par participation')
     expect(container.textContent).toContain('12 participations')
-  })
-
-  it('duel personnel : monogramme, choix, adversaire, souhait de fans, aucune image', () => {
-    const { container } = render(
-      <VoteCard
-        {...common}
-        format="card"
-        kind="guest_duel"
-        variant="personal"
-        choices={['Artiste Test Alpha']}
-        other="Artiste Test Bêta"
-      />,
-    )
-    const text = container.textContent ?? ''
-    expect(text).toContain('Mon choix')
-    expect(text).toContain('AR')
-    expect(text).toContain('contre Artiste Test Bêta')
-    expect(text).toContain('Duel de guests')
-    expect(text).toContain('des souhaits, pas une annonce')
-    expect(text).toContain('Vote aussi : hute.test/defis/4')
-    expect(container.querySelector('img')).toBeNull()
-  })
-
-  it('chanson d’entrée personnelle : libellé dédié, pas de monogramme', () => {
-    const { container } = render(
-      <VoteCard
-        {...common}
-        format="story"
-        kind="entrance_song"
-        variant="personal"
-        choices={['Éclaté']}
-      />,
-    )
-    expect(container.textContent).toContain("Ma chanson d'entrée")
-    expect(container.textContent).toContain('Éclaté')
-    expect(container.textContent).not.toContain('contre')
   })
 
   it('résultats d’une chanson d’entrée : classés, 6 au plus, total et date', () => {
@@ -258,6 +133,125 @@ describe('VoteCard', () => {
     expect(container.textContent).toContain('40 participations')
     expect(container.textContent).toContain('Mis à jour le')
     expect(container.textContent).toContain('Tous les résultats : hute.test/defis/4')
+  })
+})
+
+describe('carte personnelle d’un défi : contexte, options, choix (DEF-33, DEF-34)', () => {
+  const duelOptions = [
+    { label: 'Artiste Test Alpha', guest: true, image: '/images/guests/alpha.webp' },
+    { label: 'Artiste Test Bêta', guest: true },
+  ]
+  const period = { startsAt: '2026-12-15T08:00:00Z', endsAt: '2026-12-17T22:00:00Z' }
+
+  it('duel : campagne, type, période, question, les deux options en VS, mon choix marqué', () => {
+    const { container } = render(
+      <VoteCard
+        {...common}
+        format="card"
+        kind="guest_duel"
+        question="Quel artiste préfères-tu voir aux côtés de HIMRA ?"
+        guests
+        variant="personal"
+        options={duelOptions}
+        choices={['Artiste Test Bêta']}
+        period={period}
+      />,
+    )
+    const text = container.textContent ?? ''
+    expect(text).toContain("HIMRA ULTRA · 26.12 · Stade d'Ebimpé")
+    expect(text).toMatch(/Duel de guests · du 15\/12(\/2026)? au 17\/12/)
+    expect(text).toContain(common.title)
+    expect(text).toContain('« Quel artiste préfères-tu voir aux côtés de HIMRA ? »')
+    expect(text).toContain('VS')
+    const panels = container.querySelectorAll('[data-part="duel"] > div')
+    expect([...panels].map((p) => p.hasAttribute('data-mine'))).toEqual([false, true])
+    expect(panels[1]?.textContent).toContain('Mon choix')
+    // Portrait validé pour Alpha (DEF-34) ; Bêta sans portrait : monogramme.
+    expect(panels[0]?.querySelector('img')?.getAttribute('src')).toBe('/images/guests/alpha.webp')
+    expect(panels[1]?.querySelector('img')).toBeNull()
+    expect(panels[1]?.textContent).toContain('AR')
+    expect(text).toContain('Et toi, tu choisis qui ?')
+    expect(text).toContain('Vote aussi : hute.test/defis/4')
+    expect(text).toContain('des souhaits, pas une annonce')
+  })
+
+  it('pseudo : « Le choix de » suivi du pseudo et du choix', () => {
+    const { container } = render(
+      <VoteCard
+        {...common}
+        format="card"
+        kind="guest_duel"
+        variant="personal"
+        options={duelOptions}
+        choices={['Artiste Test Alpha']}
+        nickname="Fan d'Alpha"
+      />,
+    )
+    expect(container.textContent).toContain('Le choix de')
+    expect(container.querySelector('[data-part="nickname"]')?.textContent).toBe("Fan d'Alpha")
+    expect(container.querySelector('[data-part="choice"]')?.textContent).toContain(
+      'Artiste Test Alpha',
+    )
+  })
+
+  it(`jusqu’à ${OPTIONS_SHOWN} options : toutes présentées, chacun de mes choix marqué`, () => {
+    const options = ['Un', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six'].map((label) => ({ label }))
+    const { container } = render(
+      <VoteCard
+        {...common}
+        format="card"
+        kind="poll"
+        multiple
+        variant="personal"
+        options={options}
+        choices={['Cinq', 'Deux']}
+      />,
+    )
+    const items = [...container.querySelectorAll('[data-part="options"] li')]
+    expect(items.map((li) => li.textContent?.replace('Mon choix', ''))).toEqual(
+      options.map((o) => o.label),
+    )
+    expect(items.filter((li) => li.hasAttribute('data-mine')).map((li) => li.textContent)).toEqual([
+      'DeuxMon choix',
+      'CinqMon choix',
+    ])
+    expect(container.textContent).toContain('Et toi, tu choisis quoi ?')
+  })
+
+  it('plus de 6 options : tous mes choix, dans mon ordre, sans « + N autres »', () => {
+    const options = Array.from({ length: 20 }, (_, i) => ({ label: `Option ${i + 1}` }))
+    const choices = options
+      .slice(0, 12)
+      .map((o) => o.label)
+      .reverse()
+    const { container } = render(
+      <VoteCard
+        {...common}
+        format="card"
+        kind="poll"
+        variant="personal"
+        options={options}
+        choices={choices}
+      />,
+    )
+    const items = [...container.querySelectorAll('li')].map((li) => li.textContent)
+    expect(items).toEqual(choices.map((c, i) => `${i + 1}${c}`))
+    expect(container.textContent).toContain('parmi 20 propositions')
+    expect(container.textContent).not.toMatch(/\+ \d+ autres?/)
+  })
+
+  it('sans la liste des options : mes choix seuls, comme avant', () => {
+    const { container } = render(
+      <VoteCard
+        {...common}
+        format="story"
+        kind="entrance_song"
+        variant="personal"
+        choices={['Éclaté']}
+      />,
+    )
+    expect(container.textContent).toContain('Mon choix')
+    expect(container.textContent).toContain('Éclaté')
   })
 })
 

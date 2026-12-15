@@ -51,7 +51,7 @@ describe('carte 1 080 × 1 350 (maquette 09, RG-PAR-01)', () => {
     const { container } = render(
       <ShareCard nickname="Bintou_Yop" tracks={tracks(11)} guests={[]} link="x/t/K7QM2XH9PA" />,
     )
-    expect(container.querySelector('ol')?.className).toContain('grid-cols-2')
+    expect(container.querySelector('ol')?.className).toContain('columns-2')
     expect(screen.queryByText('Mon casting')).toBeNull()
   })
 
@@ -137,23 +137,39 @@ describe('story « Mon casting » 1 080 × 1 920 (sprint G4)', () => {
   })
 })
 
-describe('carte au-delà de 20 titres et 5 guests (DEF-29)', () => {
-  it('30 titres : les 20 premiers puis « + 10 autres titres », 10 guests sur 3 lignes', () => {
-    const ten = Array.from({ length: 10 }, (_, i) => `Guest ${i + 1}`)
-    render(<ShareCard nickname="ULTRA_225" tracks={tracks(30)} guests={ten} link="x/t/K" />)
-    expect(screen.getAllByRole('listitem')).toHaveLength(20)
-    expect(screen.getByText('Titre 20')).toBeTruthy()
-    expect(screen.queryByText('Titre 21')).toBeNull()
-    expect(screen.getByText('+ 10 autres titres')).toBeTruthy()
-    const casting = screen.getByText(ten.join(' · '))
-    expect(casting.className).toContain('line-clamp-3')
-  })
+describe('carte : tous les titres et tous les guests (DEF-33)', () => {
+  it.each([10, 20, 21, 30, 40])(
+    '%i titres : chacun écrit, numéroté dans l’ordre, aucun résumé',
+    (n) => {
+      const ten = Array.from({ length: 10 }, (_, i) => `Guest ${i + 1}`)
+      render(<ShareCard nickname="ULTRA_225" tracks={tracks(n)} guests={ten} link="x/t/K" />)
+      const items = screen.getAllByRole('listitem')
+      expect(items).toHaveLength(n)
+      items.forEach((item, i) => {
+        expect(item.textContent).toMatch(
+          new RegExp(`^${String(i + 1).padStart(2, '0')}Titre ${i + 1}( ·|$)`),
+        )
+      })
+      expect(screen.queryByText(/autres? titres?/)).toBeNull()
+      expect(screen.getByText(`${n} titres · 10 guests`)).toBeTruthy()
+      const casting = screen.getByText(ten.join(' · '))
+      expect(casting.className).not.toMatch(/line-clamp|truncate/)
+    },
+  )
 
-  it('20 titres et 5 guests : mise en page d’origine, rien de masqué', () => {
-    render(<ShareCard nickname="ULTRA_225" tracks={tracks(20)} guests={['A', 'B']} link="x/t/K" />)
-    expect(screen.getAllByRole('listitem')).toHaveLength(20)
-    expect(screen.queryByText(/autres? titres?/)).toBeNull()
-    expect(screen.getAllByRole('listitem')[0]?.className).toContain('h-[64px]')
+  it('titre et featuring longs : écrits en entier, à la ligne plutôt que coupés', () => {
+    const long = {
+      title: "Y'a pas drap",
+      featuredArtists: 'Le Couteau, Albinny, Famous Freaky, Ozaki, Blitza',
+    }
+    render(
+      <ShareCard nickname="ULTRA_225" tracks={[...tracks(29), long]} guests={[]} link="x/t/K" />,
+    )
+    const last = screen.getAllByRole('listitem').at(-1)
+    expect(last?.textContent).toContain(
+      "Y'a pas drap · feat. Le Couteau, Albinny, Famous Freaky, Ozaki, Blitza",
+    )
+    expect(last?.innerHTML).not.toMatch(/truncate|line-clamp/)
   })
 })
 

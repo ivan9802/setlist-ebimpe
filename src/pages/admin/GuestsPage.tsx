@@ -19,6 +19,7 @@ import {
   type GuestForm,
 } from '../../features/admin/catalog.ts'
 import type { AdminFailure } from '../../features/admin/data.ts'
+import { isImageUrl } from '../../../shared/image-url.ts'
 import { cx } from '../../lib/cx.ts'
 import { formatNumber } from '../../lib/format.ts'
 import { a } from './messages.fr.ts'
@@ -114,7 +115,9 @@ export function GuestsPage() {
                   )}
                 </td>
                 <td className={TD}>{g.category ?? a.none}</td>
-                <td className={TD}>{g.imageUrl ? t.portrait : t.monogram}</td>
+                <td className={TD}>
+                  {!g.imageUrl ? t.monogram : g.imageValidatedAt ? t.portraitValidated : t.portrait}
+                </td>
                 <td className={cx(TD, 'tabular-nums')}>
                   {a.selectionsCount(formatNumber(g.selections), g.selections)}
                 </td>
@@ -202,7 +205,7 @@ function GuestPanel({
   const save = async (e?: FormEvent) => {
     e?.preventDefault()
     if (pending) return
-    const { errors: found, row } = guestRow(form)
+    const { errors: found, row } = guestRow(form, guest)
     setErrors(found)
     if (!row) return
     setPending(true)
@@ -229,12 +232,17 @@ function GuestPanel({
     onSaved(t.deleted(guest.name))
   }
 
-  const text = (key: Exclude<keyof GuestForm, 'isActive'>) => {
+  const text = (key: Exclude<keyof GuestForm, 'isActive' | 'imageValidated'>) => {
     const found = errors[key]
     return {
       value: form[key],
       onChange: (e: { target: { value: string } }) => {
-        setForm((f) => ({ ...f, [key]: e.target.value }))
+        // Un autre portrait doit être validé de nouveau (DEF-34).
+        setForm((f) => ({
+          ...f,
+          [key]: e.target.value,
+          ...(key === 'imageUrl' ? { imageValidated: false } : {}),
+        }))
         setErrors((x) => ({ ...x, [key]: undefined }))
       },
       ...(found ? { error: a.fieldIssue[found] } : {}),
@@ -276,6 +284,37 @@ function GuestPanel({
         <Field label={t.fields.category} maxLength={40} {...text('category')} />
         <Field label={t.fields.description} maxLength={200} {...text('description')} />
         <Field label={t.fields.imageUrl} {...text('imageUrl')} />
+        {isImageUrl(form.imageUrl.trim()) && (
+          <img
+            src={form.imageUrl.trim()}
+            alt={t.fields.imagePreview(form.name || '…')}
+            className="size-32 rounded-paper object-cover"
+          />
+        )}
+        <Field
+          label={t.fields.imageSource}
+          help={t.fields.imageSourceHelp}
+          maxLength={300}
+          {...text('imageSource')}
+        />
+        <SwitchField
+          label={t.fields.imageValidated}
+          checked={form.imageValidated}
+          onChange={(v) => {
+            setForm((f) => ({ ...f, imageValidated: v }))
+            setErrors((x) => {
+              const next = { ...x }
+              delete next.imageValidated
+              return next
+            })
+          }}
+        />
+        <p className="-mt-2 text-[0.8125rem] text-muted">{t.fields.imageValidatedHelp}</p>
+        {errors.imageValidated && (
+          <p role="alert" className="text-[0.8125rem] text-warning">
+            {a.fieldIssue[errors.imageValidated]}
+          </p>
+        )}
         <Field label={t.fields.referenceUrl} type="url" {...text('referenceUrl')} />
         <SwitchField
           label={t.fields.isActive}

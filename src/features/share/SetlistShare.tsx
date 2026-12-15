@@ -48,6 +48,7 @@ export function SetlistShare({
     storyRef,
     castingRef,
     notify: toast.show,
+    trackCount: setlist.tracks.length,
   })
   const { prepare } = share
 

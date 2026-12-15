@@ -374,10 +374,11 @@ describe('cartes d’un vote (ADR-015)', () => {
     // Sans pseudo saisi : le choix, l'adversaire et la mention de souhait ; aucun pseudo, aucune image.
     const card = renderPng.mock.calls[0]?.[0]
     expect(card?.textContent).toContain('Artiste Test Bêta')
-    expect(card?.textContent).toContain('contre Artiste Test Alpha')
+    expect(card?.textContent).toContain('VS')
+    expect(card?.textContent).toContain('Artiste Test Alpha')
     expect(card?.textContent).toContain('des souhaits, pas une annonce')
     expect(card?.querySelector('img')).toBeNull()
-    expect(card?.textContent).not.toContain('Les choix de')
+    expect(card?.textContent).not.toContain('Le choix de')
   })
 
   it('mobile : « Partager l’image » envoie le PNG au partage natif, avec le lien du vote', async () => {
@@ -445,7 +446,7 @@ describe('carte avec pseudo (DEF-27)', () => {
     })
     expect(preview.getAttribute('src')).toMatch(/^data:image\/png/)
     // Apostrophe de téléphone normalisée, comme pour une set-list (RG-PSE-02).
-    expect(lastCard()?.textContent).toContain('Les choix de')
+    expect(lastCard()?.textContent).toContain('Le choix de')
     expect(lastCard()?.textContent).toContain(SHOWN)
     expect(lastCard()?.textContent).toContain('Artiste Test Bêta')
 
@@ -461,7 +462,7 @@ describe('carte avec pseudo (DEF-27)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'METTRE MON PSEUDO SUR LA CARTE' }))
     await waitFor(() => expect(renderPng).toHaveBeenCalled())
     expect(lastCard()?.textContent).toContain('Mon choix')
-    expect(lastCard()?.textContent).not.toContain('Les choix de')
+    expect(lastCard()?.textContent).not.toContain('Le choix de')
   })
 
   it.each([
@@ -477,7 +478,7 @@ describe('carte avec pseudo (DEF-27)', () => {
     expect(await screen.findByText(message)).toBeTruthy()
     expect(field().getAttribute('aria-invalid')).toBe('true')
     for (const [card] of renderPng.mock.calls) {
-      expect(card.textContent).not.toContain('Les choix de')
+      expect(card.textContent).not.toContain('Le choix de')
     }
   })
 
@@ -571,8 +572,16 @@ describe('carte avec pseudo (DEF-27)', () => {
     fireEvent.change(field(), { target: { value: 'Ultra Multi' } })
     fireEvent.click(screen.getByRole('button', { name: 'METTRE MON PSEUDO SUR LA CARTE' }))
     await waitFor(() => expect(renderPng).toHaveBeenCalled())
-    const items = [...(lastCard()?.querySelectorAll('ol li') ?? [])].map((li) => li.textContent)
-    expect(items).toEqual(['1Artiste Test Gamma', '2Artiste Test Alpha'])
+    // Toutes les options présentées, les miennes marquées ; mes choix dans mon ordre.
+    const mine = [...(lastCard()?.querySelectorAll('[data-mine]') ?? [])].map(
+      (li) => li.textContent,
+    )
+    expect(mine).toEqual(
+      ['Artiste Test AlphaMon choix', 'Artiste Test GammaMon choix'].map((x) => `AR${x}`),
+    )
+    expect(lastCard()?.querySelector('[data-part="choice"]')?.textContent).toContain(
+      'Artiste Test Gamma · Artiste Test Alpha',
+    )
     expect(lastCard()?.textContent).toContain('Ultra Multi')
   })
 })

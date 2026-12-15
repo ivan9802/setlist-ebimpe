@@ -418,12 +418,13 @@ test.describe('défis de vote', () => {
         return {
           format: card.dataset.format,
           text: nick.textContent,
-          gap: box('[data-part="footer"]').top - paper.bottom,
+          gap: box('[data-part="cta"]').top - paper.bottom,
           nickInside: nick.getBoundingClientRect().right <= paper.right,
           nickFits: nick.scrollWidth <= nick.clientWidth + 1,
           itemsInside: items.every((r) => r.right <= paper.right && r.bottom <= paper.bottom),
           shown: items.length,
-          rest: card.textContent?.includes('+ 2 autres'),
+          rest: /\+ \d+ autres?/.test(card.textContent ?? ''),
+          among: card.textContent?.includes('parmi 9 propositions'),
         }
       }),
     )
@@ -434,10 +435,12 @@ test.describe('défis de vote', () => {
         nickInside: true,
         nickFits: true,
         itemsInside: true,
-        shown: 6,
-        rest: true,
+        // Tous les choix, sans « + N autres » (mission cartes, T5).
+        shown: 8,
+        rest: false,
+        among: true,
       })
-      expect(l.gap, `${l.format} : la feuille ne touche pas le pied de carte`).toBeGreaterThan(0)
+      expect(l.gap, `${l.format} : la feuille ne touche pas l’appel à voter`).toBeGreaterThan(0)
     }
     for (const [button, size] of [
       ['Télécharger la carte de mon vote', [1080, 1350]],

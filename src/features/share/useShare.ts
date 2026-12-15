@@ -6,7 +6,7 @@
 import { useMemo, type RefObject } from 'react'
 import { t } from '../../lib/messages.fr.ts'
 import { publicUrl, whatsappHref } from './links.ts'
-import { CARD_HEIGHT, STORY_HEIGHT } from './ShareCard.tsx'
+import { cardHeightFor, STORY_HEIGHT } from './ShareCard.tsx'
 import { useImageShare } from './useImageShare.ts'
 
 export { canShareImages, type ImageStatus } from './useImageShare.ts'
@@ -17,12 +17,6 @@ export { canShareImages, type ImageStatus } from './useImageShare.ts'
  */
 export type ImageFormat = 'card' | 'story' | 'casting'
 
-const HEIGHTS: Record<ImageFormat, number> = {
-  card: CARD_HEIGHT,
-  story: STORY_HEIGHT,
-  casting: STORY_HEIGHT,
-}
-
 type Options = {
   code: string
   nickname: string
@@ -31,9 +25,24 @@ type Options = {
   castingRef?: RefObject<HTMLElement | null>
   /** Message court pour le fan (lien copié, échec), affiché par la page. */
   notify: (message: string) => void
+  /** Nombre de titres : au-delà de 30, la carte passe en 1 080 × 1 920 (DEF-33). */
+  trackCount?: number
 }
 
-export function useShare({ code, nickname, cardRef, storyRef, castingRef, notify }: Options) {
+export function useShare({
+  code,
+  nickname,
+  cardRef,
+  storyRef,
+  castingRef,
+  notify,
+  trackCount = 0,
+}: Options) {
+  const cardHeight = cardHeightFor(trackCount)
+  const heights = useMemo<Record<ImageFormat, number>>(
+    () => ({ card: cardHeight, story: STORY_HEIGHT, casting: STORY_HEIGHT }),
+    [cardHeight],
+  )
   const url = publicUrl(code)
   const fileNames = useMemo(
     () => ({
@@ -54,7 +63,7 @@ export function useShare({ code, nickname, cardRef, storyRef, castingRef, notify
   const core = useImageShare<ImageFormat>({
     primary: 'card',
     refs,
-    heights: HEIGHTS,
+    heights,
     fileNames,
     url,
     title: t.share.title(nickname),
