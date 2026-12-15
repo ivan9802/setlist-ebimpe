@@ -1,9 +1,10 @@
 // Confirmation et partage (/merci/:code ; maquette 06 ; DA §7.5 ; UC-07 ; RG-PAR-01 à 04).
 // Juste après un dépôt, la feuille vient de l'état de navigation (aucune attente). Sans cet état
 // (autre appareil, lien copié), la page se charge par le code, comme la page publique.
-// La carte PNG est rendue hors écran à sa taille réelle, puis préparée en arrière-plan.
+// La carte PNG est rendue hors écran à sa taille réelle, préparée en arrière-plan, puis montrée en
+// tête (DEF-32) ; dessous, les résultats des Ultras et « Composer une nouvelle set-list ».
 import { useCallback, useEffect, useMemo } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { IndependenceNote } from '../../components/layout/IndependenceNote.tsx'
 import { SetlistSheet } from '../../components/playlist/SetlistSheet.tsx'
 import { TicketStub } from '../../components/share/TicketStub.tsx'
@@ -14,6 +15,7 @@ import { Skeleton } from '../../components/ui/Skeleton.tsx'
 import { useToast } from '../../components/ui/Toast.tsx'
 import { useCatalog } from '../../features/catalog/useCatalog.ts'
 import { draftStore } from '../../features/draft/store.ts'
+import { ResultsSnapshot } from '../../features/results/ResultsSnapshot.tsx'
 import { copyText } from '../../features/share/links.ts'
 import { forgetSetlist } from '../../features/share/mySetlists.ts'
 import { SetlistShare, type ShareableSetlist } from '../../features/share/SetlistShare.tsx'
@@ -102,7 +104,7 @@ function Confirmation({ code, setlist }: { code: string; setlist: Setlist }) {
     toast.show((await copyText(code)) ? t.confirmation.codeCopied : t.share.copyFailed)
   }, [code, toast])
 
-  // « Recommencer une set-list » : brouillon vide et nouvelle clé d'idempotence (§5.8).
+  // Nouvelle set-list : brouillon vide et nouvelle clé d'idempotence (§5.8), donc un dépôt à part.
   const restart = () => {
     draftStore.reset()
     navigate('/composer/morceaux')
@@ -117,37 +119,43 @@ function Confirmation({ code, setlist }: { code: string; setlist: Setlist }) {
       <div className={cx(PAGE, 'relative')}>
         <Heading />
 
-        <div className="mx-auto mt-9 w-full max-w-[17rem] sm:max-w-sm">
-          <SetlistSheet
-            compact
-            heading={t.confirmation.sheetHeading(setlist.nickname)}
-            tracks={setlist.tracks}
-            guests={setlist.guests}
-            previewCount={PREVIEW_TRACKS}
-            className="confirm-sheet rotate-1"
-            tapeClassName="confirm-tape"
-          />
-          <TicketStub code={code} onCopy={() => void copyCode()} className="confirm-stub mt-4" />
+        {/* DEF-32 : la carte telle qu'elle sera partagée, puis les actions de partage. */}
+        <SetlistShare code={code} setlist={setlist} preview className="mx-auto mt-4 max-w-md" />
+
+        {/* La feuille en texte (lecteur d'écran, longue liste) et le code, repliés. */}
+        <details className="mx-auto mt-6 max-w-md rounded-paper border border-paper/20 px-4">
+          <summary className="min-h-12 cursor-pointer content-center text-[0.9375rem] font-semibold">
+            {t.confirmation.sheetToggle}
+          </summary>
+          <div className="mx-auto w-full max-w-[17rem] pt-2 pb-5 sm:max-w-sm">
+            <SetlistSheet
+              compact
+              heading={t.confirmation.sheetHeading(setlist.nickname)}
+              tracks={setlist.tracks}
+              guests={setlist.guests}
+              previewCount={PREVIEW_TRACKS}
+            />
+            <TicketStub code={code} onCopy={() => void copyCode()} className="mt-4" />
+          </div>
+        </details>
+
+        <ResultsSnapshot className="mx-auto mt-10 max-w-md" />
+
+        <div className="mx-auto mt-10 max-w-md">
+          <Button onClick={restart} fullWidth>
+            {/* Mots entiers : « SET-LIST » ne se coupe pas au trait d'union sur un écran étroit. */}
+            {t.confirmation.restart.split(' ').flatMap((word, i) => [
+              i > 0 ? ' ' : null,
+              <span key={i} className="whitespace-nowrap">
+                {word}
+              </span>,
+            ])}
+          </Button>
+          <p className="mt-2 text-center text-[0.8125rem] text-muted">
+            {t.confirmation.restartNote}
+          </p>
         </div>
-
-        <SetlistShare code={code} setlist={setlist} className="mx-auto mt-[4.5rem] max-w-md" />
-
-        <p className="mt-7 flex flex-wrap items-center justify-center gap-x-3 text-[0.875rem] font-semibold">
-          <Link to="/resultats" className="min-h-11 content-center text-paper/90 hover:underline">
-            {t.confirmation.results}
-          </Link>
-          <span aria-hidden="true" className="text-muted">
-            ·
-          </span>
-          <button
-            type="button"
-            onClick={restart}
-            className="min-h-11 text-paper/90 hover:underline"
-          >
-            {t.confirmation.restart}
-          </button>
-        </p>
-        <IndependenceNote short className="mt-4 text-center" />
+        <IndependenceNote short className="mt-8 text-center" />
       </div>
     </div>
   )

@@ -4,6 +4,11 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Modifié (après une set-list, DEF-32)
+
+- **Confirmation refaite** dans l'ordre demandé : aperçu du PNG réellement partagé, actions de partage (WhatsApp, partage natif, image, story, lien, story du casting), feuille en texte et code repliés, résultats des Ultras (nombre de set-lists, 5 premiers titres et guests, heure du calcul, seuil de publication respecté), puis « COMPOSER UNE NOUVELLE SET-LIST » (brouillon vide, nouvelle clé : un dépôt à part).
+- L'aperçu de carte est un composant commun aux votes et aux set-lists (`CardPreview`) ; l'image se prépare 300 ms après l'affichage au lieu de 1,2 s (l'animation d'arrivée de l'ancienne feuille est retirée).
+
 ### Modifié (plafonds de composition, DEF-29)
 
 - **Jusqu'à 30 titres et 10 guests par set-list**, réglables dans *Admin › Campagne* sans toucher au code. Les valeurs par défaut restent 20 et 5. La base, le Worker et le navigateur appliquent les mêmes plafonds (`shared/constants.ts`, migration `20261215000100_plafonds_composition`) ; une limite rabaissée ne touche pas les set-lists déjà déposées.

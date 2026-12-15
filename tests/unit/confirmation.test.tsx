@@ -5,7 +5,7 @@ import { ToastProvider } from '../../src/components/ui/Toast.tsx'
 import { draftStore } from '../../src/features/draft/store.ts'
 import { resetResourceCache } from '../../src/lib/useResource.ts'
 import { makeCatalog } from '../fixtures/catalog.ts'
-import { FIXTURE_CODE, publicPlaylist } from '../fixtures/stats.ts'
+import { FIXTURE_CODE, publicPlaylist, statsBelowThreshold, statsFull } from '../fixtures/stats.ts'
 
 const rpc = vi.fn()
 vi.mock('../../src/lib/api.ts', () => ({
@@ -193,15 +193,57 @@ describe('confirmation après un dépôt (maquette 06)', () => {
     expect(screen.queryByRole('button', { name: 'Télécharger la story de mon casting' })).toBeNull()
   })
 
-  it('« Recommencer une set-list » ouvre un brouillon vide avec une nouvelle clé', async () => {
+  it('« COMPOSER UNE NOUVELLE SET-LIST » ouvre un brouillon vide avec une nouvelle clé', async () => {
     draftStore.addTrack(1, 20)
     const key = draftStore.getSnapshot().idempotencyKey
     renderAt(fromSubmission)
     await screen.findByText('La set-list de ULTRA_225')
-    fireEvent.click(screen.getByRole('button', { name: 'Recommencer une set-list' }))
+    fireEvent.click(screen.getByRole('button', { name: 'COMPOSER UNE NOUVELLE SET-LIST' }))
     expect(screen.getByTestId('lieu').textContent).toBe('/composer/morceaux')
     expect(draftStore.getSnapshot().trackIds).toEqual([])
     expect(draftStore.getSnapshot().idempotencyKey).not.toBe(key)
+  })
+})
+
+describe('confirmation : carte, résultats, nouvelle set-list (DEF-32)', () => {
+  const withStats = (stats: unknown) =>
+    rpc.mockImplementation((fn: string) =>
+      Promise.resolve({
+        ok: true,
+        value: fn === 'get_catalog' ? makeCatalog() : fn === 'get_stats' ? stats : null,
+      }),
+    )
+
+  it('montre en tête le PNG qui sera partagé, la feuille en texte repliée dessous', async () => {
+    renderAt(fromSubmission)
+    const preview = await screen.findByRole('img', {
+      name: 'Aperçu de ta carte : la set-list de ULTRA_225, 7 titres et 2 guests.',
+    })
+    expect(preview.getAttribute('src')).toMatch(/^data:image\/png/)
+    const details = screen.getByText('Ma set-list en texte et son code').closest('details')
+    expect(details?.open).toBe(false)
+    expect(details?.textContent).toContain(FIXTURE_CODE)
+  })
+
+  it('sous la carte, les résultats publiés : set-lists, titres et guests, heure du calcul', async () => {
+    withStats(statsFull())
+    renderAt(fromSubmission)
+    const section = await screen.findByRole('region', { name: 'Les résultats des Ultras' })
+    await within(section).findByRole('list', { name: 'Titres les plus demandés' })
+    expect(within(section).getAllByRole('listitem').length).toBeLessThanOrEqual(10)
+    expect(within(section).getByRole('list', { name: 'Guests les plus demandés' })).toBeTruthy()
+    expect(within(section).getByText(/^Mis à jour à/)).toBeTruthy()
+    expect(
+      within(section).getByRole('link', { name: 'Voir tous les résultats' }).getAttribute('href'),
+    ).toBe('/resultats')
+  })
+
+  it('sous le seuil de publication, seulement le nombre de set-lists (RG-RES-04)', async () => {
+    withStats(statsBelowThreshold())
+    renderAt(fromSubmission)
+    const section = await screen.findByRole('region', { name: 'Les résultats des Ultras' })
+    expect(await within(section).findByText(/Le classement s'affiche dès la 10e\./)).toBeTruthy()
+    expect(within(section).queryByRole('list')).toBeNull()
   })
 })
 

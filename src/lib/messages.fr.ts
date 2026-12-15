@@ -409,7 +409,11 @@ export const t = {
     copyCodeLabel: (code: string) => `Copier le code ${code}`,
     codeCopied: 'Code copié.',
     results: 'Voir les résultats',
-    restart: 'Recommencer une set-list',
+    restart: 'COMPOSER UNE NOUVELLE SET-LIST',
+    restartNote: 'Une nouvelle set-list, comptée à part. Celle-ci reste déposée.',
+    sheetToggle: 'Ma set-list en texte et son code',
+    resultsTitle: 'Les résultats des Ultras',
+    allResults: 'Voir tous les résultats',
     loadError: 'Impossible de charger ta set-list.',
     unavailable: "Cette set-list n'est plus disponible.",
     /** Maquette 07b. */
@@ -506,6 +510,11 @@ export const t = {
   },
 
   share: {
+    previewPending: 'Ta carte se prépare…',
+    previewError: "L'aperçu n'a pas pu être créé. Les boutons ci-dessous réessaient.",
+    /** Aperçu de la carte d'une set-list (DEF-32) ; la feuille en texte suit, repliée. */
+    previewAlt: (nickname: string, tracks: number, guests: number) =>
+      `Aperçu de ta carte : la set-list de ${nickname}, ${tracks} ${plural(tracks, 'titre', 'titres')}${guests > 0 ? ` et ${guests} ${plural(guests, 'guest', 'guests')}` : ''}.`,
     whatsapp: 'Partager sur WhatsApp',
     native: 'Partager',
     /** Partage natif de l'image (statut WhatsApp, story), sur les téléphones qui le permettent. */
@@ -558,8 +567,6 @@ export const t = {
     generate: 'GÉNÉRER MA CARTE',
     regenerate: 'METTRE À JOUR MA CARTE',
     previewAlt: (choices: readonly string[]) => `Aperçu de ta carte : ${choices.join(', ')}`,
-    previewPending: 'Ta carte se prépare…',
-    previewError: "L'aperçu n'a pas pu être créé. Les boutons ci-dessous réessaient.",
     /** DEF-18, sur la carte collective d'une question à plusieurs réponses. */
     multiple: 'plusieurs réponses par participation',
     versus: (other: string) => `contre ${other}`,
