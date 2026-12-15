@@ -4,7 +4,7 @@ Rédigées et testées au sprint 3 (voir `docs/planning/sprints.md`, tâche 3.10
 
 | Procédure | Fichier | Statut |
 |---|---|---|
-| Rollback du Worker et migration corrective | `rollback.md` | À rédiger (S3) |
+| Rollback du Worker et migration corrective | `rollback.md` | Rédigée le 15/12 pour la mise en production develop → main ; à répéter en préproduction |
 | Sauvegarde et restauration (T-05) | `restauration.md` | Rédigée ; sauvegarde `backup.yml`, répétée en local le 30/11, à répéter en préproduction |
 | Exclusion et annulation d'une set-list | `exclusion.md` | Rédigée, testée par `supabase/tests/060_procedures.test.sql` |
 | Demande de retrait (D-5 : 7 jours) | `retrait.md` | Rédigée, testée par `supabase/tests/060_procedures.test.sql` |
