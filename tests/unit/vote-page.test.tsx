@@ -17,6 +17,7 @@ import {
   pollOptions,
   pollStatsFull,
 } from '../fixtures/challenges-public.ts'
+import { makeCatalog } from '../fixtures/catalog.ts'
 
 const read = vi.fn()
 const readStats = vi.fn()
@@ -107,6 +108,53 @@ describe('/defis/:id/voter', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Valider mon vote' }))
     await screen.findByText('Ton choix : Artiste Test Alpha')
     expect(post.mock.calls[1]?.[1].idempotencyKey).not.toBe(firstKey)
+  })
+
+  it('DEF-30 : portrait autorisé du catalogue dans les options et la confirmation, jamais sur le PNG', async () => {
+    read.mockImplementation((fn: string) =>
+      fn === 'get_challenges'
+        ? ok(challengesWithVotes())
+        : fn === 'get_catalog'
+          ? ok(
+              makeCatalog({
+                guests: [
+                  {
+                    id: 1,
+                    name: 'Artiste Test Alpha',
+                    category: null,
+                    description: null,
+                    imageUrl: null,
+                  },
+                  {
+                    id: 2,
+                    name: 'Artiste Test Bêta',
+                    category: null,
+                    description: null,
+                    imageUrl: '/images/guests/beta.webp',
+                  },
+                ],
+              }),
+            )
+          : ok(null),
+    )
+    const { container } = renderAt('/defis/4/voter')
+    await screen.findByRole('radio', { name: /Artiste Test Bêta/ })
+    // Bêta : portrait décoratif (le nom suit) ; Alpha, sans photo : monogramme.
+    await waitFor(() =>
+      expect(container.querySelector('img[src="/images/guests/beta.webp"]')).toBeTruthy(),
+    )
+    expect(container.querySelectorAll('fieldset img')).toHaveLength(1)
+    expect(container.querySelector('fieldset img')?.getAttribute('alt')).toBe('')
+    // Image introuvable : retour au monogramme.
+    fireEvent.error(container.querySelector('fieldset img') as HTMLImageElement)
+    expect(container.querySelectorAll('fieldset img')).toHaveLength(0)
+
+    fireEvent.click(screen.getByRole('radio', { name: /Artiste Test Bêta/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Valider mon vote' }))
+    await screen.findByRole('heading', { name: 'Vote enregistré' })
+    expect(container.querySelector('section img[src="/images/guests/beta.webp"]')).toBeTruthy()
+    await waitFor(() => expect(renderPng).toHaveBeenCalled())
+    for (const [card] of renderPng.mock.calls) expect(card.querySelector('img')).toBeNull()
   })
 
   it('sans choix : message, rien n’est envoyé', async () => {

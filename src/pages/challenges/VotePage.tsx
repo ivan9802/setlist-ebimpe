@@ -1,5 +1,5 @@
-// Page de vote (ADR-014 à ADR-018) : /defis/:id/voter. Un duel de guests (2 monogrammes, jamais de
-// portrait, UC-14), une chanson d'entrée ou une question des Ultras (titres ou guests, un ou
+// Page de vote (ADR-014 à ADR-018) : /defis/:id/voter. Un duel de guests (portrait autorisé du
+// catalogue ou monogramme, DEF-30 ; jamais sur les images partagées, UC-14), une chanson d'entrée ou une question des Ultras (titres ou guests, un ou
 // plusieurs choix entre un minimum et un maximum). Turnstile (action « vote »), puis la
 // confirmation : on peut revoter, chaque vote est une participation de plus. Après la confirmation
 // (mission phase 4B) : la carte tout de suite, le pseudo facultatif qui la met à jour (DEF-27, il
@@ -25,7 +25,8 @@ import {
   type Verifier,
 } from '../../features/submit/turnstile.ts'
 import { useVote } from '../../features/votes/useVote.ts'
-import { VoteOptions } from '../../features/votes/VoteOptions.tsx'
+import { GuestPortrait, VoteOptions } from '../../features/votes/VoteOptions.tsx'
+import { useCatalog } from '../../features/catalog/useCatalog.ts'
 import { VoteResultsSnapshot } from '../../features/votes/VoteResultsSnapshot.tsx'
 import { VoteShare } from '../../features/votes/VoteShare.tsx'
 import { readChallengeOptions, type ApiError } from '../../lib/api.ts'
@@ -116,6 +117,8 @@ function Vote({ id }: { id: number }) {
     if (status === 'done') doneRef.current?.focus()
   }, [status])
 
+  const { catalog } = useCatalog()
+
   if (data === null) return <NotFound />
 
   const state = summary
@@ -129,6 +132,12 @@ function Vote({ id }: { id: number }) {
   const max = data?.maxSelections ?? 1
   // RG-GST-05 : des guests sont toujours présentés comme des souhaits de fans.
   const aboutGuests = isDuel || data?.answerSource === 'guests'
+  // DEF-30 : portraits autorisés du catalogue (déjà en cache après l'accueil), vote sur des guests.
+  const portraits = new Map(
+    (aboutGuests ? (catalog?.guests ?? []) : []).flatMap((g) =>
+      g.imageUrl ? [[g.id, g.imageUrl] as const] : [],
+    ),
+  )
 
   // Pseudo facultatif : vide, la carte n'en porte pas ; sinon les règles de format des set-lists.
   // Les termes interdits restent vérifiés par la base seule (ADR-006) : ce pseudo n'y va jamais.
@@ -206,6 +215,22 @@ function Vote({ id }: { id: number }) {
           >
             {v.doneTitle}
           </h2>
+          {portraits.size > 0 && (
+            <p className="mt-4 flex gap-3">
+              {(recorded ?? []).map((optionId) => {
+                const option = options.find((o) => o.id === optionId)
+                return option?.guestId != null ? (
+                  <GuestPortrait
+                    key={optionId}
+                    src={portraits.get(option.guestId)}
+                    name={option.label}
+                    className="size-20"
+                    monogramClassName="grid size-20 place-items-center rounded-paper bg-stage font-display text-[2rem] font-black text-tape"
+                  />
+                ) : null
+              })}
+            </p>
+          )}
           <p className="mt-2 font-semibold">{v.doneChoice((recorded ?? []).map(label))}</p>
           {data && (
             <>
@@ -286,6 +311,7 @@ function Vote({ id }: { id: number }) {
             min={min}
             max={max}
             duel={isDuel}
+            portraits={portraits}
             describedBy={missing ? 'vote-missing' : undefined}
           />
           {missing && (

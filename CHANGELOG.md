@@ -4,6 +4,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (portraits dans les votes, DEF-30)
+
+- Les options d'un vote sur des guests et la confirmation montrent le portrait autorisé du catalogue (`guests.image_url`) ; sans photo, ou si l'image ne se charge pas, le monogramme reste. Les PNG partagés gardent les monogrammes (DEF-9, ADR-020).
+
 ### Modifié (après un vote, mission phase 4B)
 
 - **La carte tout de suite** : dès la confirmation, l'aperçu du PNG, puis le pseudo facultatif qui la met à jour (« METTRE MON PSEUDO SUR LA CARTE », toujours ni envoyé ni enregistré, DEF-27), puis le partage.
