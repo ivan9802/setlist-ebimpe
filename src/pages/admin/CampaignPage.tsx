@@ -1,6 +1,7 @@
 // Campagne (maquette A7, RG-CAM-01, UC-17) : état calculé comme par la base, paramètres, ouverture
 // et clôture manuelles avec confirmation. Les heures sont celles d'Abidjan (GMT, sans heure d'été),
 // qui sont aussi celles de la base : aucune conversion n'est nécessaire.
+import { MAX_GUESTS, MAX_TRACKS, MIN_TRACKS } from '../../../shared/constants.ts'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button.tsx'
 import { Dialog } from '../../components/ui/Dialog.tsx'
@@ -64,10 +65,10 @@ export function validate(form: Form): { errors: Errors; patch: CampaignPatch | n
   if (!NOTICE_PATTERN.test(form.noticeVersion.trim())) errors.noticeVersion = t.invalid.notice
   const tracks = Number(form.maxTracks)
   const guests = Number(form.maxGuests)
-  if (!Number.isInteger(tracks) || tracks < 1 || tracks > 20)
-    errors.maxTracks = t.invalid.range(1, 20)
-  if (!Number.isInteger(guests) || guests < 0 || guests > 5)
-    errors.maxGuests = t.invalid.range(0, 5)
+  if (!Number.isInteger(tracks) || tracks < MIN_TRACKS || tracks > MAX_TRACKS)
+    errors.maxTracks = t.invalid.range(MIN_TRACKS, MAX_TRACKS)
+  if (!Number.isInteger(guests) || guests < 0 || guests > MAX_GUESTS)
+    errors.maxGuests = t.invalid.range(0, MAX_GUESTS)
   const opensAt = fromLocalInput(form.opensAt)
   const closesAt = fromLocalInput(form.closesAt)
   if (opensAt && closesAt && Date.parse(closesAt) <= Date.parse(opensAt))
@@ -246,8 +247,8 @@ function CampaignEditor({
         <Field
           label={t.fields.maxTracks}
           type="number"
-          min={1}
-          max={20}
+          min={MIN_TRACKS}
+          max={MAX_TRACKS}
           inputMode="numeric"
           {...field('maxTracks')}
         />
@@ -255,7 +256,7 @@ function CampaignEditor({
           label={t.fields.maxGuests}
           type="number"
           min={0}
-          max={5}
+          max={MAX_GUESTS}
           inputMode="numeric"
           {...field('maxGuests')}
         />

@@ -1,5 +1,5 @@
 // Étape 2 · Guests (maquettes 04 et 04b ; DA §7.3 ; UC-05 ; RG-GST-01 à 05).
-// Grille de cartes (2 colonnes sur mobile, 3 sur tablette, 4 sur ordinateur), compteur n / 5,
+// Grille de cartes (2 colonnes sur mobile, 3 sur tablette, 4 sur ordinateur), compteur n / limite de la campagne,
 // barre d'action collante « Passer cette étape » / « Continuer ». Étape facultative (CA-07).
 // La limite est appliquée avant l'action (architecture §4.7) : au-delà, les cartes non choisies
 // sont désactivées avec la raison écrite (CA-06).

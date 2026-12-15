@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Env } from '../../worker/env.ts'
 import worker from '../../worker/index.ts'
 import { MAX_BODY_BYTES } from '../../worker/guards.ts'
+import { MAX_GUESTS, MAX_TRACKS, NICKNAME_MAX } from '../../shared/constants.ts'
+import { COMPOSE_DURATION_ACCEPTED_MAX_S } from '../../shared/schemas.ts'
 import { SITEVERIFY_URL } from '../../worker/turnstile.ts'
 
 const ORIGIN = 'https://hute.test'
@@ -191,6 +193,24 @@ describe('POST /api/submit : gardes', () => {
     expect(res.status).toBe(400)
   })
 
+  it('accepte la plus grosse soumission valide sous 4 Ko : 30 titres, 10 guests et duos (DEF-29)', async () => {
+    const trackIds = Array.from({ length: MAX_TRACKS }, (_, i) => 32_767 - i)
+    const guestIds = Array.from({ length: MAX_GUESTS }, (_, i) => 32_000 - i)
+    const body = {
+      ...validBody(),
+      nickname: 'É'.repeat(NICKNAME_MAX),
+      trackIds,
+      guestIds,
+      duos: guestIds.map((guestId, i) => ({ guestId, trackId: trackIds[i] ?? 1 })),
+      challengeId: 32_767,
+      composeDurationS: COMPOSE_DURATION_ACCEPTED_MAX_S,
+      turnstileToken: 'x'.repeat(2048),
+    }
+    expect(new TextEncoder().encode(JSON.stringify(body)).length).toBeLessThan(MAX_BODY_BYTES)
+    const res = await post(body)
+    expect(res.status).toBe(201)
+  })
+
   it('refuse un corps de plus de 4 Ko, même sans Content-Length fiable (413)', async () => {
     const big = JSON.stringify({ ...validBody(), padding: 'x'.repeat(MAX_BODY_BYTES) })
     const res = await post(null, { raw: big })
@@ -278,18 +298,21 @@ describe('POST /api/submit : schéma partagé', () => {
     expect(dbCalls()).toHaveLength(0)
   })
 
-  it('21 titres ou titre en double : 400 sur trackIds', async () => {
+  it('31 titres ou titre en double : 400 sur trackIds', async () => {
     const many = await post({
       ...validBody(),
-      trackIds: Array.from({ length: 21 }, (_, i) => i + 1),
+      trackIds: Array.from({ length: MAX_TRACKS + 1 }, (_, i) => i + 1),
     })
     expect((await errorOf(many)).fields).toEqual({ trackIds: 'invalid' })
     const duplicate = await post({ ...validBody(), trackIds: [1, 1] })
     expect((await errorOf(duplicate)).fields).toEqual({ trackIds: 'invalid' })
   })
 
-  it('6 guests : 400 sur guestIds', async () => {
-    const res = await post({ ...validBody(), guestIds: [1, 2, 3, 4, 5, 6] })
+  it('11 guests : 400 sur guestIds', async () => {
+    const res = await post({
+      ...validBody(),
+      guestIds: Array.from({ length: MAX_GUESTS + 1 }, (_, i) => i + 1),
+    })
     expect((await errorOf(res)).fields).toEqual({ guestIds: 'invalid' })
   })
 

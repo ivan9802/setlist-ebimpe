@@ -4,9 +4,12 @@
 // Elle est rendue hors écran à sa taille réelle, en pixels CSS, puis exportée en PNG
 // (renderPng) : les tailles sont donc en px, indépendantes du réglage de police du téléphone.
 // Jusqu'à 10 titres sur 1 colonne, au-delà sur 2 colonnes (décision des maquettes, n° 3).
+// DEF-29 : au-delà de 20 titres, les 20 premiers puis « + N autres titres » ; au-delà de 5 guests,
+// les noms sur 3 lignes plus petites, et les rangées de titres se resserrent pour faire la place.
 import type { Ref } from 'react'
 import { guestMonogram } from '../../components/guests/GuestCard.tsx'
 import { Tape } from '../../components/ui/Tape.tsx'
+import { MAX_GUESTS } from '../../../shared/constants.ts'
 import { cx } from '../../lib/cx.ts'
 import { t } from '../../lib/messages.fr.ts'
 
@@ -21,6 +24,10 @@ export const STORY_HEIGHT = 1920
 export const STORY_OFFSET = (STORY_HEIGHT - CARD_HEIGHT) / 2
 /** Au-delà, la feuille passe sur 2 colonnes. */
 export const ONE_COLUMN_MAX = 10
+/** Titres écrits sur la carte : 2 colonnes de 10. */
+export const CARD_TRACKS_MAX = 20
+/** Jusqu'à 5 guests, leurs noms tiennent sur 2 lignes en grand (maquette 18). */
+const ROOMY_GUESTS = 5
 
 export type CardTrack = { title: string; featuredArtists: string | null }
 
@@ -79,6 +86,10 @@ export function ShareCard({
   challengeTitle = null,
 }: ShareCardProps) {
   const twoColumns = !hasHalo(tracks)
+  const shown = tracks.slice(0, CARD_TRACKS_MAX)
+  const hidden = tracks.length - shown.length
+  const manyGuests = guests.length > ROOMY_GUESTS
+  const compact = twoColumns && (hidden > 0 || manyGuests)
   const titleLine = `${t.card.title} ${nickname}`
   return (
     <div
@@ -145,13 +156,13 @@ export function ShareCard({
         <ol
           className={twoColumns ? 'grid grid-flow-col grid-cols-2 grid-rows-10' : 'flex flex-col'}
         >
-          {tracks.map((track, i) => (
+          {shown.map((track, i) => (
             <li
               key={`${i}-${track.title}`}
               className={cx(
                 'grid items-baseline',
                 twoColumns
-                  ? 'h-[64px] grid-cols-[64px_1fr] pr-[24px]'
+                  ? cx('grid-cols-[64px_1fr] pr-[24px]', compact ? 'h-[56px]' : 'h-[64px]')
                   : 'h-[48px] grid-cols-[56px_1fr]',
               )}
             >
@@ -181,6 +192,11 @@ export function ShareCard({
             </li>
           ))}
         </ol>
+        {hidden > 0 && (
+          <p className="mt-[10px] text-[26px] leading-none font-semibold text-signal-ink">
+            {t.confirmation.moreTracks(hidden)}
+          </p>
+        )}
         {guests.length > 0 && (
           <div className="mt-[12px] border-t border-ink/40 pt-[14px]">
             <p
@@ -191,11 +207,13 @@ export function ShareCard({
             >
               {t.playlist.castingLabel}
             </p>
-            {/* Les 5 guests tiennent sur 2 lignes au plus (règle de la maquette 18). */}
+            {/* 5 guests tiennent sur 2 lignes (maquette 18) ; 10 sur 3 lignes plus petites (DEF-29). */}
             <p
               className={cx(
-                'mt-[20px] line-clamp-2 font-display leading-[1.05] font-black uppercase',
-                twoColumns ? 'text-[46px]' : 'text-[44px]',
+                'mt-[20px] font-display leading-[1.05] font-black uppercase',
+                manyGuests
+                  ? 'line-clamp-3 text-[32px]'
+                  : cx('line-clamp-2', twoColumns ? 'text-[46px]' : 'text-[44px]'),
               )}
             >
               {guests.join(' · ')}
@@ -242,8 +260,9 @@ export function StoryCard({ ref, ...card }: ShareCardProps) {
   )
 }
 
-/** Au plus 5 guests (MAX_GUESTS) : une rangée de 160 px chacun. */
+/** Jusqu'à 5 guests, une rangée de 160 px ; jusqu'à 10 (MAX_GUESTS), une rangée de 80 px. */
 const CASTING_ROW = 160
+const CASTING_ROW_COMPACT = 80
 
 /**
  * Story « Mon casting » 1 080 × 1 920 (sprint G4) : le casting seul, pour un statut WhatsApp.
@@ -260,6 +279,7 @@ export function CastingStoryCard({
   challengeTitle = null,
 }: Pick<ShareCardProps, 'ref' | 'nickname' | 'guests' | 'link' | 'challengeTitle'>) {
   const top = STORY_OFFSET
+  const compact = guests.length > ROOMY_GUESTS
   return (
     <div
       ref={ref}
@@ -294,21 +314,30 @@ export function CastingStoryCard({
       </p>
 
       <ol className="absolute left-[72px] w-[936px]" style={{ top: top + 340 }}>
-        {guests.slice(0, 5).map((name, i) => (
+        {guests.slice(0, MAX_GUESTS).map((name, i) => (
           <li
             key={`${i}-${name}`}
-            className="grid grid-cols-[136px_1fr] items-center gap-[36px]"
-            style={{ height: CASTING_ROW }}
+            className={cx(
+              'grid items-center',
+              compact ? 'grid-cols-[64px_1fr] gap-[28px]' : 'grid-cols-[136px_1fr] gap-[36px]',
+            )}
+            style={{ height: compact ? CASTING_ROW_COMPACT : CASTING_ROW }}
           >
             <span
               className={cx(
-                'grid size-[136px] place-items-center rounded-[10px] font-display text-[76px] leading-none font-black',
+                'grid place-items-center rounded-[10px] font-display leading-none font-black',
+                compact ? 'size-[64px] text-[36px]' : 'size-[136px] text-[76px]',
                 i === 0 ? 'bg-signal text-night' : 'bg-stage text-paper',
               )}
             >
               {guestMonogram(name)}
             </span>
-            <span className="truncate font-display text-[64px] leading-none font-black uppercase">
+            <span
+              className={cx(
+                'truncate font-display leading-none font-black uppercase',
+                compact ? 'text-[44px]' : 'text-[64px]',
+              )}
+            >
               {name}
             </span>
           </li>

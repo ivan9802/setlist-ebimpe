@@ -1,6 +1,6 @@
 // Schéma de la soumission (architecture §4.7 et §5.6), compilé dans le navigateur ET le Worker.
 // Zod mini : mêmes règles que Zod, découpable, pour tenir le budget du chunk du parcours.
-// Les limites sont les plafonds absolus (20 et 5) ; la base vérifie les limites réglées par
+// Les limites sont les plafonds absolus (MAX_TRACKS et MAX_GUESTS, DEF-29) ; la base vérifie les limites réglées par
 // l'admin, les éléments actifs, la campagne ouverte et la version de notice (RG-VAL-01).
 import * as z from 'zod/mini'
 import type { SubmitRequest, VoteRequest } from './api-types.ts'

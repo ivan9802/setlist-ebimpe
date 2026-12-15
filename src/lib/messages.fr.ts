@@ -129,7 +129,10 @@ export const t = {
     sheetEyebrow: 'Le principe',
     sheetTitle: ['TA FEUILLE.', 'TON ORDRE.'] as const,
     sheetLabel: 'EXEMPLE',
-    sheetNote: "Jusqu'à 20 titres, dans l'ordre où tu veux les entendre. Jusqu'à 5 guests rêvés.",
+    sheetNote: (tracks: number, guests: number) =>
+      guests > 0
+        ? `Jusqu'à ${tracks} titres, dans l'ordre où tu veux les entendre. Jusqu'à ${guests} guests rêvés.`
+        : `Jusqu'à ${tracks} titres, dans l'ordre où tu veux les entendre.`,
     // Séquence 3 · La tribune
     tribuneEyebrow: 'La tribune',
     tribuneTitle: 'CE QUE LES ULTRA RÉCLAMENT',

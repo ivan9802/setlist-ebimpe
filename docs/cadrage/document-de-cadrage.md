@@ -393,7 +393,7 @@ Chaque règle a un identifiant stable, réutilisé dans les tests et les critèr
 | ID | Règle |
 |---|---|
 | RG-TRK-01 | Une tracklist contient au minimum 1 morceau. |
-| RG-TRK-02 | Une tracklist contient au maximum 20 morceaux (valeur réglable par l'admin, 20 par défaut). |
+| RG-TRK-02 | Une tracklist contient au maximum 20 morceaux (valeur réglable par l'admin, 20 par défaut). Plafond porté à 30 le 15/12/2026 (DEF-29). |
 | RG-TRK-03 | Un morceau apparaît au plus une fois dans une tracklist. |
 | RG-TRK-04 | Un nouveau morceau est ajouté en dernière position. |
 | RG-TRK-05 | Le retrait d'un morceau renumérote les suivants sans trou. |
@@ -403,7 +403,7 @@ Chaque règle a un identifiant stable, réutilisé dans les tests et les critèr
 
 | ID | Règle |
 |---|---|
-| RG-GST-01 | La sélection des guests est facultative : de 0 à 5 (valeur réglable, 5 par défaut). |
+| RG-GST-01 | La sélection des guests est facultative : de 0 à 5 (valeur réglable, 5 par défaut). Plafond porté à 10 le 15/12/2026 (DEF-29). |
 | RG-GST-02 | Un guest apparaît au plus une fois par tracklist. |
 | RG-GST-03 | Les guests ne consomment aucune place parmi les morceaux. |
 | RG-GST-04 | Seuls les guests actifs sont sélectionnables. La liste ne comprend que des artistes vérifiés par le porteur. |

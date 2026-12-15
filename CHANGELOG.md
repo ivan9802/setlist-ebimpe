@@ -4,6 +4,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Modifié (plafonds de composition, DEF-29)
+
+- **Jusqu'à 30 titres et 10 guests par set-list**, réglables dans *Admin › Campagne* sans toucher au code. Les valeurs par défaut restent 20 et 5. La base, le Worker et le navigateur appliquent les mêmes plafonds (`shared/constants.ts`, migration `20261215000100_plafonds_composition`) ; une limite rabaissée ne touche pas les set-lists déjà déposées.
+- **Cartes au-delà de 20 titres et 5 guests** : les 20 premiers titres puis « + N autres titres », les guests sur 3 lignes plus petites ; la story « Mon casting » resserre ses rangées jusqu'à 10 guests.
+- Texte de l'accueil et export CSV alignés sur les limites réelles (30 colonnes de titres, 10 de guests).
+
 ### Modifié (images rapatriées dans le dépôt)
 
 - **101 images encore servies par le Storage Supabase** (préproduction et production) copiées sous `public/images/` : 37 portraits de guests (400 × 400), 9 nouvelles pochettes de titres, les autres y étaient déjà. `supabase/restauration/pochettes.sql` fait pointer le catalogue vers ces chemins ; il s'exécute après la release (procédure `images.md`).
