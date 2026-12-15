@@ -11,7 +11,13 @@ import { useToast } from '../../components/ui/Toast.tsx'
 import { t } from '../../lib/messages.fr.ts'
 import { CARD_HEIGHT, STORY_HEIGHT } from '../share/ShareCard.tsx'
 import { useImageShare } from '../share/useImageShare.ts'
-import { SQUARE_SIZE, VoteCard, type VoteCardFormat, type VoteResultLine } from './VoteCard.tsx'
+import {
+  SQUARE_SIZE,
+  VoteCard,
+  type VoteCardFormat,
+  type VoteCardOption,
+  type VoteResultLine,
+} from './VoteCard.tsx'
 
 const c = t.voteCard
 const HEIGHTS = { card: CARD_HEIGHT, story: STORY_HEIGHT, square: SQUARE_SIZE } as const
@@ -33,7 +39,9 @@ export type VoteShareProps = {
   | {
       variant: 'personal'
       choices: readonly string[]
-      other?: string | null
+      /** Toutes les options, pour les présenter sur la carte (portraits validés, DEF-34). */
+      options?: readonly VoteCardOption[] | undefined
+      period?: { startsAt: string; endsAt: string } | null | undefined
       /** Pseudo validé, affiché sur la carte seulement ; jamais envoyé (DEF-27). */
       nickname?: string | null
     }
@@ -91,7 +99,8 @@ export function VoteShare(props: VoteShareProps) {
     ? ({
         variant: 'personal',
         choices: props.choices,
-        other: props.other ?? null,
+        options: props.options,
+        period: props.period ?? null,
         nickname: props.nickname ?? null,
       } as const)
     : ({

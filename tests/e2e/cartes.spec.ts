@@ -72,3 +72,80 @@ test.describe('cartes de set-list : tout est écrit et lisible (DEF-33)', () => 
     })
   }
 })
+
+const VOTES = [
+  {
+    id: 'vote-duel',
+    height: 1350,
+    badges: 1,
+    texts: ['Albinny', 'Philipayne', 'VS', 'Le choix de', 'ULTRA_225'],
+  },
+  { id: 'vote-duel-story', height: 1920, badges: 1, texts: ['VS'] },
+  { id: 'vote-duel-square', height: 1080, badges: 1, texts: ['VS'] },
+  { id: 'vote-duel-sans-portrait', height: 1350, badges: 1, texts: ['Mon choix'] },
+  {
+    id: 'vote-entree',
+    height: 1350,
+    badges: 1,
+    texts: ["Y'a pas drap", 'Et toi, tu choisis quoi ?'],
+  },
+  { id: 'vote-question-guests', height: 1350, badges: 3, texts: ['Guest sans portrait'] },
+  {
+    id: 'vote-question-longue',
+    height: 1350,
+    badges: 0,
+    texts: ['parmi 20 propositions', 'Guest proposé numéro 10'],
+  },
+]
+
+test.describe('cartes de défi : contexte, options et choix lisibles (DEF-33, DEF-34)', () => {
+  test.skip(({ isMobile }) => isMobile)
+
+  for (const card of VOTES) {
+    test(`${card.id} : question, options et choix sans débordement`, async ({ page }, info) => {
+      await page.goto(`/__cartes?carte=${card.id}`)
+      const root = page.locator(`[data-card="${card.id}"]`)
+      await expect(root.locator('[data-part="body"]')).toBeAttached()
+      await page.evaluate(() => document.fonts.ready)
+      // Les portraits du duel sont chargés avant la mesure et le rendu.
+      await root.evaluate((el) =>
+        Promise.all([...el.querySelectorAll('img')].map((img) => img.decode().catch(() => null))),
+      )
+      for (const text of card.texts)
+        await expect(root.getByText(text, { exact: false }).first()).toBeAttached()
+      await expect(root.locator('[data-part="badge"]')).toHaveCount(card.badges)
+
+      const layout = await root.evaluate((el) => {
+        const frame = el.querySelector('[data-part="body"]')?.parentElement as HTMLElement
+        const body = el.querySelector('[data-part="body"]') as HTMLElement
+        const cta = el.querySelector('[data-part="cta"]') as HTMLElement
+        return {
+          bodyBottom: body.offsetTop + body.offsetHeight,
+          ctaTop: cta.offsetTop,
+          clipped: [...body.querySelectorAll('p, span, li')].filter(
+            (n) => (n as HTMLElement).scrollWidth > (n as HTMLElement).clientWidth + 1,
+          ).length,
+          frame: frame.offsetHeight,
+          images: [...el.querySelectorAll('img')].map((img) => img.naturalWidth),
+        }
+      })
+      info.annotations.push({ type: 'mise en page', description: JSON.stringify(layout) })
+      expect(layout.clipped).toBe(0)
+      expect(layout.bodyBottom).toBeLessThanOrEqual(layout.ctaTop)
+      expect(layout.images.every((w) => w > 0)).toBe(true)
+
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', { name: `PNG ${card.id}` }).click(),
+      ])
+      const png = await readFile(await download.path())
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, card.height])
+      await writeFile(info.outputPath(`${card.id}.png`), png)
+      const out = process.env.CARTES_OUT
+      if (out) {
+        await mkdir(out, { recursive: true })
+        await writeFile(path.join(out, `${card.id}.png`), png)
+      }
+    })
+  }
+})

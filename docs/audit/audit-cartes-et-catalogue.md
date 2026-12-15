@@ -60,3 +60,31 @@ Gestion des visuels : l'admin saisit une URL de portrait (*Admin › Guests*) ou
 2. **Plafond de 40 titres.** Il est aujourd'hui de 30 (DEF-29). La carte peut être conçue pour 40 sans changer ce plafond.
 3. **Photos des artistes en featuring.** Elles demandent une table `artists`, une correspondance avec les titres et une gestion dans l'admin.
 4. **Nouvelles sorties de HIMRA.** Une recherche en ligne peut proposer des titres ; leur import en production reste une écriture de données soumise à l'accord du porteur.
+
+## Résultat (15/12/2026)
+
+| Troncature | Correction |
+|---|---|
+| T1 à T3 | tous les titres et tous les guests sont écrits ; le texte passe à la ligne et se resserre (16 px au moins) ; au-delà de 30 titres, carte 1080 × 1920 (DEF-33) |
+| T4 | titre du défi ajusté à la largeur, jamais coupé |
+| T5 | jusqu'à 6 options, toutes présentées et « Mon choix » marqué ; au-delà, tous les choix de l'Ultra, avec « parmi N propositions » |
+| T6 | question complète, pour tous les types de défis |
+| T7 | duel : les deux guests face à face, « VS », mon choix encadré et badgé ; portrait seulement s'il est validé (DEF-34), monogramme sinon |
+| T8 | campagne, type de défi et période en tête de carte ; appel « Et toi, tu choisis qui ? » ou « quoi ? » |
+
+Les résultats collectifs gardent leur propre carte, sans pseudo ni badge.
+
+### Exemples PNG
+
+Les exemples ne sont pas versionnés (environ 8 Mo). Pour les régénérer :
+
+```bash
+npm run build:mock
+CARTES_OUT=/chemin/vers/exemples ~/.local/bin/hute-e2e tests/e2e/cartes.spec.ts
+```
+
+On obtient 13 cartes : set-lists de 10, 20, 21, 30 (carte et story) et 40 titres ; duel en carte, story et carré ; duel sans portrait ; chanson d'entrée ; question à plusieurs guests ; question longue à 20 propositions. Elles sont aussi visibles une par une sur `/__cartes?carte=<id>` dans le build de démonstration (absent du build de production).
+
+### Partage
+
+Le téléchargement et le partage natif sont couverts par les tests E2E (`share.spec.ts`, `votes.spec.ts`). L'envoi réel vers WhatsApp, Facebook, Instagram et X dépend du téléphone et du compte : il fait partie de la recette manuelle en préproduction (`docs/procedures/`).

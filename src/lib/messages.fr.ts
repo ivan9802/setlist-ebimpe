@@ -575,6 +575,13 @@ export const t = {
     /** DEF-18, sur la carte collective d'une question à plusieurs réponses. */
     multiple: 'plusieurs réponses par participation',
     versus: (other: string) => `contre ${other}`,
+    /** Cartes personnelles des défis (DEF-33, DEF-34). */
+    vs: 'VS',
+    choiceOf: 'Le choix de',
+    among: (n: number) => `parmi ${n} propositions`,
+    period: (from: string, to: string) => (from === to ? `le ${from}` : `du ${from} au ${to}`),
+    ctaWho: 'Et toi, tu choisis qui ?',
+    ctaWhat: 'Et toi, tu choisis quoi ?',
     results: 'Résultats du vote',
     participations: (count: string, n: number) =>
       `${count} ${n > 1 ? 'participations' : 'participation'}`,

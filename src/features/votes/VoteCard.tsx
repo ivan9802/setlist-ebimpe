@@ -4,9 +4,10 @@
 // écran à leur taille réelle puis exportées en PNG (renderPng). 100 % typographiques : guests en
 // monogrammes (UC-14). La carte personnelle peut porter un pseudo saisi par le fan, affiché
 // seulement (ADR-020, DEF-27) ; la carte collective n'en porte jamais et n'existe qu'au-dessus du seuil.
-import type { Ref } from 'react'
+import { Fragment, useRef, type Ref } from 'react'
 import type { VoteChallengeKind } from '../../../shared/api-types.ts'
 import { guestMonogram } from '../../components/guests/GuestCard.tsx'
+import { GuestPortrait } from '../../components/guests/GuestPortrait.tsx'
 import { Tape } from '../../components/ui/Tape.tsx'
 import {
   CARD_HEIGHT,
@@ -15,6 +16,7 @@ import {
   STORY_HEIGHT,
   STORY_OFFSET,
 } from '../share/ShareCard.tsx'
+import { useFitDown } from '../share/useFitDown.ts'
 import { cx } from '../../lib/cx.ts'
 import { formatDate, formatNumber, formatPercent, formatTime } from '../../lib/format.ts'
 import { t } from '../../lib/messages.fr.ts'
@@ -28,8 +30,6 @@ export const CHOICES_SHOWN = 6
 /** Le carré est la carte réduite à 80 % : 1 350 × 0,8 = 1 080. */
 export const SQUARE_SIZE = 1080
 const SQUARE_SCALE = SQUARE_SIZE / CARD_HEIGHT
-/** Haut de la feuille de papier ; plus bas quand la question est rappelée, pour que l'adhésif ne la cache pas. */
-const paperTop = (p: Common) => (p.kind === 'poll' && p.question ? 430 : 400)
 
 export type VoteCardFormat = 'card' | 'story' | 'square'
 
@@ -50,17 +50,29 @@ type Common = {
   link: string
 }
 
+/** Une option du défi telle que la carte la présente. */
+export type VoteCardOption = {
+  label: string
+  /** Réponse tirée des guests : portrait ou monogramme. */
+  guest?: boolean | undefined
+  /** Portrait validé pour les images partagées (DEF-34) ; absent : monogramme. */
+  image?: string | null | undefined
+}
+
+type PersonalProps = {
+  /** Dans l'ordre du fan. */
+  choices: readonly string[]
+  /** Toutes les options du défi, dans l'ordre de l'admin ; absentes : mes choix seuls. */
+  options?: readonly VoteCardOption[] | undefined
+  /** Période du défi, rappelée sous son type. */
+  period?: { startsAt: string; endsAt: string } | null | undefined
+  /** Pseudo saisi après le vote, déjà validé ; absent ou vide : carte sans pseudo (DEF-27). */
+  nickname?: string | null | undefined
+}
+
 export type VoteCardProps = Common &
   (
-    | {
-        variant: 'personal'
-        /** Dans l'ordre du fan. */
-        choices: readonly string[]
-        /** Duel : l'autre guest. */
-        other?: string | null
-        /** Pseudo saisi après le vote, déjà validé ; absent ou vide : carte sans pseudo (DEF-27). */
-        nickname?: string | null
-      }
+    | ({ variant: 'personal' } & PersonalProps)
     | { variant: 'results'; results: VoteResultLine[]; participations: number; computedAt: string }
   )
 
@@ -103,8 +115,14 @@ export function VoteCard(props: VoteCardProps) {
           ...(square ? { transform: `scale(${SQUARE_SCALE})`, transformOrigin: 'top center' } : {}),
         }}
       >
-        <Header {...props} />
-        {props.variant === 'personal' ? <Personal {...props} /> : <Results {...props} />}
+        {props.variant === 'personal' ? (
+          <Personal {...props} />
+        ) : (
+          <>
+            <Header {...props} />
+            <Results {...props} />
+          </>
+        )}
         <Footer {...props} />
       </div>
     </div>
@@ -159,100 +177,262 @@ function PaperLabel({ label, nickname }: { label: string; nickname: string | nul
 
 /** Le pseudo, au plus grand : 72 px (24 caractères : environ 58 px, sur une ligne). */
 export const NICKNAME_MAX_PX = 72
+/** Jusqu'à 6 options, toutes sont présentées, mon choix mis en évidence ; au-delà, mes choix seuls. */
+export const OPTIONS_SHOWN = 6
+/** Bas du contenu : au-dessus de l'appel à voter et du pied de carte. */
+const BODY_LIMIT = CARD_HEIGHT - 290
 
-function Personal(
-  props: Common & {
-    choices: readonly string[]
-    other?: string | null | undefined
-    nickname?: string | null | undefined
-  },
-) {
-  const { kind, choices, other } = props
+/**
+ * Carte personnelle (mission cartes, DEF-33, DEF-34) : compréhensible sans le message qui
+ * l'accompagne. Campagne, type et période du défi, titre, question complète, options proposées
+ * (portraits validés ou monogrammes), choix de l'Ultra signalé « Mon choix », pseudo s'il en a
+ * saisi un. Rien n'est coupé : le texte se resserre (useFitDown) tant que le contenu déborde.
+ */
+function Personal(props: Common & PersonalProps) {
+  const { kind, title, question, choices, period } = props
+  const options = props.options ?? []
   const nickname = props.nickname || null
-  const top = paperTop(props)
-  if (choices.length > 1) return <PersonalList choices={choices} top={top} nickname={nickname} />
-  const choice = choices[0] ?? ''
-  const duel = kind === 'guest_duel'
+  const chosen = new Set(choices)
+  const duel = kind === 'guest_duel' && options.length === 2
+  const listAll = !duel && options.length >= 2 && options.length <= OPTIONS_SHOWN
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const step = useFitDown(
+    bodyRef,
+    BODY_LIMIT,
+    10,
+    `${choices.join('|')}#${nickname ?? ''}#${options.map((o) => o.label).join('|')}#${question ?? ''}`,
+  )
+  // La liste se resserre la première ; le titre et la question gardent un corps lisible.
+  const k = Math.max(0.5, 1 - 0.07 * step)
+  const kh = Math.max(0.75, 1 - 0.03 * step)
   return (
     <div
-      data-part="paper"
-      className="paper absolute left-[86px] w-[896px] rotate-[1deg] px-[56px] pt-[52px] pb-[56px] text-ink"
-      style={{ top }}
+      ref={bodyRef}
+      data-part="body"
+      className="absolute top-[72px] left-[72px] flex flex-col"
+      style={{ width: INNER }}
     >
-      <Tape
-        variant={0}
-        className="absolute -top-[22px] left-[52px] h-[54px] w-[154px] rotate-[5deg]"
-      />
-      <PaperLabel
-        label={kind === 'entrance_song' ? c.myEntrance : c.myChoice}
-        nickname={nickname}
-      />
-      {duel && (
+      <p className="text-[28px] leading-none font-semibold tracking-[0.08em] text-signal uppercase">
+        {t.card.eyebrow}
+      </p>
+      <p className="mt-[18px] text-[26px] leading-none font-semibold tracking-[0.06em] uppercase">
+        {t.vote.kind[kind]}
+        {period && ` · ${c.period(formatDate(period.startsAt), formatDate(period.endsAt))}`}
+      </p>
+      <p
+        data-part="title"
+        className="mt-[16px] font-display leading-[0.95] font-black uppercase [overflow-wrap:anywhere]"
+        style={{ fontSize: Math.round(fitFontSize(title, 84, INNER * 2, 0.5) * kh) }}
+      >
+        {title}
+      </p>
+      {question && (
         <p
-          aria-hidden="true"
-          className="mt-[28px] font-display text-[220px] leading-[0.8] font-black text-signal-ink"
+          data-part="question"
+          className="mt-[14px] leading-[1.2] text-paper/85 [overflow-wrap:anywhere]"
+          style={{ fontSize: Math.max(24, Math.round(30 * kh)) }}
         >
-          {guestMonogram(choice)}
+          « {question} »
         </p>
       )}
-      <p
-        className="mt-[28px] font-display leading-[0.95] font-black whitespace-nowrap uppercase"
-        style={{ fontSize: fitFontSize(choice, duel ? 96 : 110, 784) }}
-      >
-        {choice}
-      </p>
-      {duel && other && (
-        <p className="mt-[20px] truncate text-[30px] leading-none font-semibold uppercase">
-          {c.versus(other)}
-        </p>
+      {duel ? (
+        <Duel options={options} chosen={chosen} k={k} />
+      ) : listAll ? (
+        <OptionList options={options} chosen={chosen} k={k} />
+      ) : (
+        <ChoiceList choices={choices} total={options.length} nickname={nickname} k={k} />
+      )}
+      {(duel || listAll) && (
+        <div data-part="choice" className="mt-[28px]">
+          <p className="text-[24px] leading-none font-semibold tracking-[0.08em] text-signal uppercase">
+            {nickname
+              ? choices.length > 1
+                ? c.choicesOf
+                : c.choiceOf
+              : choices.length > 1
+                ? c.myChoices
+                : c.myChoice}
+          </p>
+          {nickname && (
+            <p
+              data-part="nickname"
+              className="mt-[8px] font-display leading-[0.95] font-black whitespace-nowrap text-signal uppercase"
+              style={{ fontSize: Math.round(fitFontSize(nickname, 56, INNER) * k) }}
+            >
+              {nickname}
+            </p>
+          )}
+          <p
+            className="mt-[10px] font-display leading-[0.95] font-black uppercase [overflow-wrap:anywhere]"
+            style={{ fontSize: Math.round(fitFontSize(choices.join(' · '), 72, INNER) * k) }}
+          >
+            {choices.join(' · ')}
+          </p>
+        </div>
       )}
     </div>
   )
 }
 
-/** Plusieurs choix : la liste, 6 au plus, dans l'ordre du fan. Avec un pseudo, plus serrée. */
-function PersonalList({
+/** Badge « Mon choix » sur l'option retenue : on ne le confond pas avec un résultat collectif. */
+function ChoiceBadge({ className }: { className?: string }) {
+  return (
+    <span
+      data-part="badge"
+      className={cx(
+        'rounded-control bg-signal px-[14px] py-[6px] text-[22px] leading-none font-semibold tracking-[0.08em] text-night uppercase',
+        className,
+      )}
+    >
+      {c.myChoice}
+    </span>
+  )
+}
+
+/** Duel : les deux guests face à face, à égalité, « VS » entre eux ; mon choix encadré. */
+function Duel({
+  options,
+  chosen,
+  k,
+}: {
+  options: readonly VoteCardOption[]
+  chosen: Set<string>
+  k: number
+}) {
+  const portrait = Math.round(300 * k)
+  return (
+    <div data-part="duel" className="mt-[40px] flex items-center justify-between">
+      {options.map((option, i) => {
+        const mine = chosen.has(option.label)
+        return (
+          <Fragment key={option.label}>
+            {i === 1 && (
+              <span
+                className="font-display leading-none font-black text-signal"
+                style={{ fontSize: Math.round(88 * k) }}
+              >
+                {c.vs}
+              </span>
+            )}
+            <div
+              data-mine={mine || undefined}
+              className={cx(
+                'relative flex w-[380px] flex-col items-center rounded-paper border-[6px] px-[16px] pt-[28px] pb-[20px]',
+                mine ? 'border-signal bg-signal/10' : 'border-paper/25',
+              )}
+            >
+              {mine && <ChoiceBadge className="absolute -top-[20px]" />}
+              <GuestPortrait
+                src={option.image}
+                name={option.label}
+                className=""
+                monogramClassName="grid place-items-center rounded-paper bg-stage font-display leading-none font-black text-tape"
+                style={{ width: portrait, height: portrait, fontSize: Math.round(150 * k) }}
+              />
+              <p
+                className="mt-[16px] text-center font-display leading-[0.95] font-black uppercase [overflow-wrap:anywhere]"
+                style={{ fontSize: Math.round(fitFontSize(option.label, 52, 340) * k) }}
+              >
+                {option.label}
+              </p>
+            </div>
+          </Fragment>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Jusqu'à 6 options : toutes, dans l'ordre de l'admin ; les miennes sur fond clair, badge à droite. */
+function OptionList({
+  options,
+  chosen,
+  k,
+}: {
+  options: readonly VoteCardOption[]
+  chosen: Set<string>
+  k: number
+}) {
+  const thumb = Math.round(72 * k)
+  return (
+    <ul data-part="options" className="mt-[32px] flex flex-col" style={{ gap: Math.round(12 * k) }}>
+      {options.map((option) => {
+        const mine = chosen.has(option.label)
+        return (
+          <li
+            key={option.label}
+            data-mine={mine || undefined}
+            className={cx(
+              'flex items-center gap-[20px] rounded-paper px-[20px]',
+              mine ? 'bg-paper text-ink' : 'border-2 border-paper/25 text-paper/85',
+            )}
+            style={{ paddingBlock: Math.round(12 * k) }}
+          >
+            {option.guest && (
+              <GuestPortrait
+                src={option.image}
+                name={option.label}
+                className=""
+                monogramClassName="grid shrink-0 place-items-center rounded-paper bg-stage font-display leading-none font-black text-tape"
+                style={{ width: thumb, height: thumb, fontSize: Math.round(32 * k) }}
+              />
+            )}
+            <span
+              className="min-w-0 flex-1 font-display leading-[1] font-black uppercase [overflow-wrap:anywhere]"
+              style={{ fontSize: Math.round(fitFontSize(option.label, 44, 560) * k) }}
+            >
+              {option.label}
+            </span>
+            {mine && <ChoiceBadge className="shrink-0" />}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/** Plus de 6 options : mes choix seuls, tous, dans mon ordre, rappel du nombre de propositions. */
+function ChoiceList({
   choices,
-  top,
+  total,
   nickname,
+  k,
 }: {
   choices: readonly string[]
-  top: number
+  total: number
   nickname: string | null
+  k: number
 }) {
-  const shown = choices.slice(0, CHOICES_SHOWN)
-  const rest = choices.length - shown.length
   return (
     <div
       data-part="paper"
-      className="paper absolute left-[86px] w-[896px] rotate-[1deg] px-[56px] pt-[52px] pb-[56px] text-ink"
-      style={{ top }}
+      className="paper relative mt-[48px] ml-[14px] w-[896px] rotate-[1deg] px-[56px] pt-[44px] pb-[44px] text-ink"
     >
       <Tape
         variant={0}
         className="absolute -top-[22px] left-[52px] h-[54px] w-[154px] rotate-[5deg]"
       />
-      <PaperLabel label={c.myChoices} nickname={nickname} />
-      <ol
-        className={cx('flex flex-col', nickname ? 'mt-[20px] gap-[10px]' : 'mt-[24px] gap-[14px]')}
-      >
-        {shown.map((label, i) => (
+      <PaperLabel label={choices.length > 1 ? c.myChoices : c.myChoice} nickname={nickname} />
+      {total > 0 && (
+        <p className="mt-[10px] text-[24px] leading-none font-semibold text-ink/70">
+          {c.among(total)}
+        </p>
+      )}
+      <ol className="mt-[20px] flex flex-col" style={{ gap: Math.round(12 * k) }}>
+        {choices.map((label, i) => (
           <li key={label} className="flex items-baseline gap-[20px]">
             <span className="w-[44px] shrink-0 font-display text-[40px] leading-none font-black text-signal-ink">
               {i + 1}
             </span>
             <span
-              className="min-w-0 truncate font-display leading-[1.05] font-black uppercase"
-              style={{ fontSize: fitFontSize(label, 60, 720) }}
+              className="min-w-0 font-display leading-[1.05] font-black uppercase [overflow-wrap:anywhere]"
+              style={{ fontSize: Math.round(fitFontSize(label, 60, 720) * k) }}
             >
               {label}
             </span>
           </li>
         ))}
       </ol>
-      {rest > 0 && (
-        <p className="mt-[18px] text-[28px] leading-none font-semibold">{c.others(rest)}</p>
-      )}
     </div>
   )
 }
@@ -331,6 +511,15 @@ function Footer(props: VoteCardProps) {
   const wish = props.kind === 'guest_duel' || props.guests ? c.duelWish : c.entranceWish
   return (
     <>
+      {props.variant === 'personal' && (
+        <p
+          data-part="cta"
+          className="absolute left-[72px] font-display text-[56px] leading-none font-black text-signal uppercase"
+          style={{ top: CARD_HEIGHT - 262 }}
+        >
+          {props.kind === 'guest_duel' || props.guests ? c.ctaWho : c.ctaWhat}
+        </p>
+      )}
       <p
         data-part="footer"
         className="absolute left-[72px] w-[936px] text-[24px] leading-tight text-paper/80"

@@ -4,6 +4,15 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Modifié (cartes de défi lisibles seules)
+
+- Carte personnelle d'un vote : campagne, type et période du défi, titre, question complète ; duel en face à face avec « VS », portrait validé ou monogramme, choix encadré et badge « Mon choix » ; jusqu'à 6 options, toutes présentées ; au-delà, tous les choix de l'Ultra, sans « + N autres » ; pseudo, puis « Et toi, tu choisis qui ? » (ou « quoi ? »).
+- Galerie `/__cartes` (build de démonstration) et `tests/e2e/cartes.spec.ts` : 7 cartes de défi vérifiées (rien de coupé, rien ne déborde, PNG à la bonne taille).
+
+### Ajouté (audit du catalogue)
+
+- `docs/catalogue/` : audit des artistes, des titres et des pochettes, inventaires CSV, titre proposé à confirmer (inactif, à importer par le porteur).
+
 ### Ajouté (portraits validés pour les images partagées, DEF-34)
 
 - Migration `20261216000100_portraits_valides` (additive) : `guests.image_source` (origine et autorisation, 300 caractères au plus) et `guests.image_validated_at`. Un portrait remplacé ou retiré perd sa validation (déclencheur), sauf si la même écriture la redonne. `get_catalog` renvoie `imageShareable` pour chaque guest.
