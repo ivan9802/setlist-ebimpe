@@ -346,6 +346,26 @@ export const t = {
       `${percent}, ${count} ${plural(n, 'participation', 'participations')}`,
   },
 
+  /** /casting : guests et pseudo, carte faite sur le téléphone, rien n'est envoyé. */
+  casting: {
+    title: 'Ma carte casting',
+    intro: (max: number) =>
+      `Choisis jusqu'à ${max} guests, signe avec ton pseudo : ta story est prête à partager. Rien n'est envoyé ni compté.`,
+    nickname: 'Ton pseudo',
+    nicknameHelp: 'Écrit seulement sur ta carte : il reste sur ton téléphone.',
+    nicknameRequired: 'Choisis un pseudo pour signer ta carte.',
+    needGuest: 'Choisis au moins un guest.',
+    create: 'Créer ma carte',
+    readyTitle: 'Ta carte est prête',
+    download: 'Télécharger ma story',
+    edit: 'Modifier mon casting',
+    fullSetlist: 'Composer une set-list complète',
+    shareText: (url: string) =>
+      `Mon casting rêvé pour HIMRA au stade d'Ebimpé. Fais le tien : ${url}`,
+    fileName: 'mon-casting-himra.png',
+    homeLink: 'Juste ma carte casting, sans set-list',
+  },
+
   recap: {
     title: 'Signe ta set-list',
     sheetLabel: 'Ta set-list',
