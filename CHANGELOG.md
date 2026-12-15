@@ -4,6 +4,11 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Modifié (images rapatriées dans le dépôt)
+
+- **101 images encore servies par le Storage Supabase** (préproduction et production) copiées sous `public/images/` : 37 portraits de guests (400 × 400), 9 nouvelles pochettes de titres, les autres y étaient déjà. `supabase/restauration/pochettes.sql` fait pointer le catalogue vers ces chemins ; il s'exécute après la release (procédure `images.md`).
+- `npm run images:import` traite aussi les portraits de guests (400 × 400, colonne `guests.image_url`).
+
 ### Ajouté (carte casting sans set-list)
 
 - **Page `/casting`** : choisir jusqu'à 5 guests et signer de son pseudo, sans composer de set-list, pour obtenir la story « Mon casting » (1 080 × 1 920), à partager ou télécharger. Rien n'est envoyé ni compté ; le pseudo n'est écrit que sur l'image et suit les règles de format des set-lists (DEF-28). Lien « Juste ma carte casting, sans set-list » sous le casting de l'accueil.
