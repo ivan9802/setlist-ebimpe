@@ -89,7 +89,7 @@ export function VoteOptions({
                 data-checked={checked || undefined}
                 className={cx(
                   'group relative flex min-h-16 cursor-pointer items-center gap-3 rounded-paper border-2 px-3 py-3',
-                  'motion-safe:transition-[background-color,border-color,color,transform] motion-safe:duration-150',
+                  'motion-safe:transition-[border-color,transform] motion-safe:duration-150',
                   'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-signal',
                   'has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50',
                   // Choisie : la feuille crème des cartes, impossible à confondre avec les autres.
