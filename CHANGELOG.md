@@ -4,6 +4,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (production alignée sur la préproduction)
+
+- `supabase/restauration/aligner-production.sql` : 51 guests (portraits validés) et réglages de campagne de la préproduction, exécuté en production le 16/12/2026 ; titres, albums et participations inchangés.
+
 ### Ajouté (portraits des guests)
 
 - Portraits de 10 guests à partir des fichiers fournis par le porteur (3xdavs & JR, AsapJo, DMC SOUTH, døpelym, Dehmo & Hache-P, Jeune Morty, KAGE & Lamoula$, LEVELSANTANA, Saamou, SLAI) et d'Aya Nakamura, ajoutée comme guest ; WebP 400 × 400.
