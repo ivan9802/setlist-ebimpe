@@ -9,10 +9,9 @@
 // lignes, et si la feuille déborde encore sur le pied de carte, le texte descend d'un cran
 // (useFitDown) jusqu'à ce que tout tienne.
 import { useRef, type Ref } from 'react'
-import { guestMonogram } from '../../components/guests/GuestCard.tsx'
-import { Tape } from '../../components/ui/Tape.tsx'
 import { MAX_GUESTS } from '../../../shared/constants.ts'
 import { cx } from '../../lib/cx.ts'
+import { cardHalo, pad2, PaperSheet } from './CardPaper.tsx'
 import { useFitDown } from './useFitDown.ts'
 import { t } from '../../lib/messages.fr.ts'
 
@@ -74,11 +73,8 @@ export function titleLineFontSize(title: string): number {
   )
 }
 
-const pad = (n: number) => String(n).padStart(2, '0')
-
-/** Halo de scène en haut à droite (maquette 09), à 22 % du rouge Signal au plus fort. */
-const halo = (top: number) =>
-  `radial-gradient(circle 760px at 960px ${330 + top}px, rgb(255 77 61 / 0.22), rgb(255 77 61 / 0.08) 55%, transparent)`
+const pad = pad2
+const halo = cardHalo
 
 /** Jusqu'à 10 titres : maquette 09. De 11 à 20 : maquette 18 (2 colonnes, sans halo). */
 const hasHalo = (tracks: CardTrack[]) => tracks.length <= ONE_COLUMN_MAX
@@ -176,24 +172,15 @@ export function ShareCard({
         </p>
       )}
 
-      <div
+      <PaperSheet
         ref={paperRef}
-        data-part="paper"
         className={cx(
-          'paper absolute',
+          'absolute',
           twoColumns
             ? 'top-[255px] left-[66px] w-[936px] rotate-[0.5deg] px-[46px] pt-[30px] pb-[34px]'
             : 'top-[404px] left-[86px] w-[896px] rotate-[1deg] px-[46px] pt-[44px] pb-[46px]',
         )}
       >
-        <Tape
-          variant={0}
-          className="absolute -top-[22px] left-[52px] h-[54px] w-[154px] rotate-[5deg]"
-        />
-        <Tape
-          variant={1}
-          className="absolute -top-[34px] right-[110px] h-[52px] w-[152px] -rotate-3"
-        />
         <p
           data-part="counts"
           className="mb-[10px] text-right text-[18px] leading-none font-semibold tracking-[0.08em] text-signal-ink uppercase"
@@ -261,7 +248,7 @@ export function ShareCard({
             </p>
           </div>
         )}
-      </div>
+      </PaperSheet>
 
       <p
         className="absolute left-[72px] text-[28px] leading-none font-semibold"
@@ -311,16 +298,16 @@ export function StoryCard({ ref, ...card }: ShareCardProps) {
   )
 }
 
-/** Jusqu'à 5 guests, une rangée de 160 px ; jusqu'à 10 (MAX_GUESTS), une rangée de 80 px. */
-const CASTING_ROW = 160
-const CASTING_ROW_COMPACT = 80
+/** Bas de la feuille du casting : au-dessus de l'appel « Et toi… » et du pied de story. */
+const CASTING_PAPER_LIMIT = STORY_HEIGHT - STORY_OFFSET - 300
 
 /**
- * Story « Mon casting » 1 080 × 1 920 (sprint G4) : le casting seul, pour un statut WhatsApp.
- * Monogrammes typographiques, jamais de portrait : l'image circule sans contrôle, et seuls des
- * visuels autorisés peuvent sortir (UC-14). Le texte utile reste entre 285 px du haut et du bas,
- * hors de l'en-tête et de la barre de réponse des stories. Rappel du souhait sur l'image même
- * (RG-GST-05).
+ * Story « Mon casting » 1 080 × 1 920 (sprint G4, refonte des cartes) : une affiche personnelle
+ * dans le langage de la set-list. Pseudo en très grand, feuille crème scotchée, guests numérotés
+ * dans l'ordre du fan, le premier mis en avant. Jamais de portrait : l'image circule sans contrôle
+ * (UC-14). Rien n'est coupé : un nom long passe à la ligne et la liste se resserre (useFitDown).
+ * Le texte utile reste à 285 px du haut et du bas, hors de l'en-tête et de la barre de réponse des
+ * stories. Rappel du souhait sur l'image même (RG-GST-05).
  */
 export function CastingStoryCard({
   ref,
@@ -330,7 +317,18 @@ export function CastingStoryCard({
   challengeTitle = null,
 }: Pick<ShareCardProps, 'ref' | 'nickname' | 'guests' | 'link' | 'challengeTitle'>) {
   const top = STORY_OFFSET
-  const compact = guests.length > ROOMY_GUESTS
+  const shown = guests.slice(0, MAX_GUESTS)
+  const compact = shown.length > ROOMY_GUESTS
+  const paperRef = useRef<HTMLDivElement>(null)
+  const step = useFitDown(
+    paperRef,
+    CASTING_PAPER_LIMIT,
+    FIT_STEPS,
+    `${shown.join('|')}#${challengeTitle ?? ''}`,
+  )
+  const k = Math.max(0.55, 1 - 0.06 * step)
+  const nameMax = compact ? 64 : 96
+  const numberPx = Math.round((compact ? 44 : 64) * k)
   return (
     <div
       ref={ref}
@@ -345,8 +343,11 @@ export function CastingStoryCard({
       </p>
       {challengeTitle && (
         <p
-          className="absolute left-[72px] w-[936px] truncate text-[30px] leading-none font-semibold uppercase"
-          style={{ top: top + 44 }}
+          className="absolute left-[72px] leading-none font-semibold whitespace-nowrap uppercase"
+          style={{
+            top: top + 44,
+            fontSize: fitFontSize(t.card.challenge(challengeTitle), 30, 936, 0.62),
+          }}
         >
           {t.card.challenge(challengeTitle)}
         </p>
@@ -357,6 +358,7 @@ export function CastingStoryCard({
       >
         <span className="block text-[76px]">{t.card.castingTitle}</span>
         <span
+          data-part="nickname"
           className="block pt-[14px] whitespace-nowrap"
           style={{ fontSize: nicknameFontSize(nickname) }}
         >
@@ -364,40 +366,66 @@ export function CastingStoryCard({
         </span>
       </p>
 
-      <ol className="absolute left-[72px] w-[936px]" style={{ top: top + 340 }}>
-        {guests.slice(0, MAX_GUESTS).map((name, i) => (
-          <li
-            key={`${i}-${name}`}
-            className={cx(
-              'grid items-center',
-              compact ? 'grid-cols-[64px_1fr] gap-[28px]' : 'grid-cols-[136px_1fr] gap-[36px]',
-            )}
-            style={{ height: compact ? CASTING_ROW_COMPACT : CASTING_ROW }}
-          >
-            <span
-              className={cx(
-                'grid place-items-center rounded-[10px] font-display leading-none font-black',
-                compact ? 'size-[64px] text-[36px]' : 'size-[136px] text-[76px]',
-                i === 0 ? 'bg-signal text-night' : 'bg-stage text-paper',
-              )}
+      <PaperSheet
+        ref={paperRef}
+        className="absolute left-[78px] w-[912px] -rotate-[1deg] px-[52px] pt-[48px] pb-[40px]"
+        style={{ top: top + 360 }}
+      >
+        <ol className="flex flex-col" style={{ gap: Math.round((compact ? 10 : 22) * k) }}>
+          {shown.map((name, i) => (
+            <li
+              key={`${i}-${name}`}
+              className="grid grid-cols-[auto_1fr] items-center"
+              style={{ columnGap: Math.round((compact ? 24 : 32) * k) }}
             >
-              {guestMonogram(name)}
-            </span>
-            <span
-              className={cx(
-                'truncate font-display leading-none font-black uppercase',
-                compact ? 'text-[44px]' : 'text-[64px]',
-              )}
-            >
-              {name}
-            </span>
-          </li>
-        ))}
-      </ol>
+              <span
+                className={cx(
+                  'grid place-items-center font-display leading-none font-black',
+                  // Le premier choix, sur fond rouge : la tête d'affiche du fan.
+                  i === 0 ? 'bg-signal text-paper' : 'text-signal-ink',
+                )}
+                style={{
+                  fontSize: numberPx,
+                  width: Math.round(numberPx * 1.5),
+                  height: Math.round(numberPx * 1.25),
+                }}
+              >
+                {pad(i + 1)}
+              </span>
+              <span
+                className="font-display leading-[0.95] font-black uppercase [overflow-wrap:anywhere]"
+                style={{
+                  fontSize: Math.round(
+                    Math.max(
+                      compact ? 42 : 56,
+                      fitFontSize(name, i === 0 ? nameMax * 1.1 : nameMax, 640),
+                    ) * k,
+                  ),
+                }}
+              >
+                {name}
+              </span>
+            </li>
+          ))}
+        </ol>
+        <p
+          data-part="counts"
+          className="mt-[28px] border-t-2 border-ink pt-[16px] text-[24px] leading-none font-semibold tracking-[0.08em] text-signal-ink uppercase"
+        >
+          {t.card.castingCount(shown.length)}
+        </p>
+      </PaperSheet>
 
       <p
-        className="absolute left-[72px] w-[936px] text-[30px] leading-[1.25] font-semibold"
-        style={{ top: STORY_HEIGHT - STORY_OFFSET - 190 }}
+        data-part="cta"
+        className="absolute left-[72px] w-[936px] font-display text-[56px] leading-[0.95] font-black text-signal uppercase"
+        style={{ top: STORY_HEIGHT - STORY_OFFSET - 270 }}
+      >
+        {t.card.castingCta}
+      </p>
+      <p
+        className="absolute left-[72px] w-[936px] text-[26px] leading-[1.25] font-semibold"
+        style={{ top: STORY_HEIGHT - STORY_OFFSET - 166 }}
       >
         {t.card.castingWish}
       </p>

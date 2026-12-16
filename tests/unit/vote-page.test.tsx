@@ -572,15 +572,13 @@ describe('carte avec pseudo (DEF-27)', () => {
     fireEvent.change(field(), { target: { value: 'Ultra Multi' } })
     fireEvent.click(screen.getByRole('button', { name: 'METTRE MON PSEUDO SUR LA CARTE' }))
     await waitFor(() => expect(renderPng).toHaveBeenCalled())
-    // Toutes les options présentées, les miennes marquées ; mes choix dans mon ordre.
-    const mine = [...(lastCard()?.querySelectorAll('[data-mine]') ?? [])].map(
+    // Mes choix numérotés dans mon ordre, les autres propositions rappelées.
+    const mine = [...(lastCard()?.querySelectorAll('[data-part="choices"] li') ?? [])].map(
       (li) => li.textContent,
     )
-    expect(mine).toEqual(
-      ['Artiste Test AlphaMon choix', 'Artiste Test GammaMon choix'].map((x) => `AR${x}`),
-    )
-    expect(lastCard()?.querySelector('[data-part="choice"]')?.textContent).toContain(
-      'Artiste Test Gamma · Artiste Test Alpha',
+    expect(mine).toEqual(['01Artiste Test Gamma', '02Artiste Test Alpha'])
+    expect(lastCard()?.querySelector('[data-part="others"]')?.textContent).toMatch(
+      /^parmi \d+ propositions/,
     )
     expect(lastCard()?.textContent).toContain('Ultra Multi')
   })

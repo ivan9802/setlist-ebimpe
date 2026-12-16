@@ -109,7 +109,10 @@ describe('VoteCard', () => {
       />,
     )
     expect(container.textContent).toContain('plusieurs réponses par participation')
-    expect(container.textContent).toContain('12 participations')
+    // Carte collective : un tableau d'affichage, total en très grand, sans feuille de papier.
+    expect(container.querySelector('[data-part="total"]')?.textContent).toBe('12participations')
+    expect(container.textContent).toContain('Les résultats des Ultras')
+    expect(container.querySelector('[data-part="paper"]')).toBeNull()
   })
 
   it('résultats d’une chanson d’entrée : classés, 6 au plus, total et date', () => {
@@ -127,10 +130,10 @@ describe('VoteCard', () => {
     )
     const items = [...container.querySelectorAll('li')].map((li) => li.textContent)
     expect(items).toHaveLength(RESULTS_SHOWN)
-    expect(items[0]).toMatch(/^B2\s*22,5\s%$/)
-    expect(items[1]).toMatch(/^D4/)
+    expect(items[0]).toMatch(/^01B2\s*22,5\s%$/)
+    expect(items[1]).toMatch(/^02D4/)
     expect(container.textContent).toContain('+ 2 autres')
-    expect(container.textContent).toContain('40 participations')
+    expect(container.querySelector('[data-part="total"]')?.textContent).toBe('40participations')
     expect(container.textContent).toContain('Mis à jour le')
     expect(container.textContent).toContain('Tous les résultats : hute.test/defis/4')
   })
@@ -161,7 +164,11 @@ describe('carte personnelle d’un défi : contexte, options, choix (DEF-33, DEF
     expect(text).toContain("HIMRA ULTRA · 26.12 · Stade d'Ebimpé")
     expect(text).toMatch(/Duel de guests · du 15\/12(\/2026)? au 17\/12/)
     expect(text).toContain(common.title)
-    expect(text).toContain('« Quel artiste préfères-tu voir aux côtés de HIMRA ? »')
+    expect(container.querySelector('[data-part="question"]')?.textContent).toBe(
+      'Quel artiste préfères-tu voir aux côtés de HIMRA ?',
+    )
+    // La carte personnelle porte la feuille crème scotchée de la set-list.
+    expect(container.querySelector('[data-part="paper"]')).not.toBeNull()
     expect(text).toContain('VS')
     const panels = container.querySelectorAll('[data-part="duel"] > div')
     expect([...panels].map((p) => p.hasAttribute('data-mine'))).toEqual([false, true])
@@ -189,12 +196,11 @@ describe('carte personnelle d’un défi : contexte, options, choix (DEF-33, DEF
     )
     expect(container.textContent).toContain('Le choix de')
     expect(container.querySelector('[data-part="nickname"]')?.textContent).toBe("Fan d'Alpha")
-    expect(container.querySelector('[data-part="choice"]')?.textContent).toContain(
-      'Artiste Test Alpha',
-    )
+    const mine = container.querySelector('[data-part="duel"] [data-mine]')
+    expect(mine?.textContent).toContain('Artiste Test Alpha')
   })
 
-  it(`jusqu’à ${OPTIONS_SHOWN} options : toutes présentées, chacun de mes choix marqué`, () => {
+  it(`jusqu’à ${OPTIONS_SHOWN} options : mes choix numérotés, les autres propositions rappelées`, () => {
     const options = ['Un', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six'].map((label) => ({ label }))
     const { container } = render(
       <VoteCard
@@ -207,14 +213,12 @@ describe('carte personnelle d’un défi : contexte, options, choix (DEF-33, DEF
         choices={['Cinq', 'Deux']}
       />,
     )
-    const items = [...container.querySelectorAll('[data-part="options"] li')]
-    expect(items.map((li) => li.textContent?.replace('Mon choix', ''))).toEqual(
-      options.map((o) => o.label),
+    const items = [...container.querySelectorAll('[data-part="choices"] li')]
+    expect(items.map((li) => li.textContent)).toEqual(['01Cinq', '02Deux'])
+    expect(container.querySelector('[data-part="others"]')?.textContent).toBe(
+      'parmi 6 propositions · les autres : Un · Trois · Quatre · Six',
     )
-    expect(items.filter((li) => li.hasAttribute('data-mine')).map((li) => li.textContent)).toEqual([
-      'DeuxMon choix',
-      'CinqMon choix',
-    ])
+    expect(container.textContent).toContain('Mes choix')
     expect(container.textContent).toContain('Et toi, tu choisis quoi ?')
   })
 
@@ -235,8 +239,11 @@ describe('carte personnelle d’un défi : contexte, options, choix (DEF-33, DEF
       />,
     )
     const items = [...container.querySelectorAll('li')].map((li) => li.textContent)
-    expect(items).toEqual(choices.map((c, i) => `${i + 1}${c}`))
-    expect(container.textContent).toContain('parmi 20 propositions')
+    expect(items).toEqual(choices.map((c, i) => `${String(i + 1).padStart(2, '0')}${c}`))
+    // Au-delà de 6 options, le nombre seulement : la liste des 8 autres chargerait la feuille.
+    expect(container.querySelector('[data-part="others"]')?.textContent).toBe(
+      'parmi 20 propositions',
+    )
     expect(container.textContent).not.toMatch(/\+ \d+ autres?/)
   })
 

@@ -176,7 +176,10 @@ function Vote({ id }: { id: number }) {
       </h1>
       {summary && (
         <>
-          <p className="mt-3 text-[0.9375rem]">{summary.description}</p>
+          {/* La question d'abord : c'est elle qu'on vient trancher. */}
+          <p className="mt-4 border-l-4 border-signal pl-4 text-[1.125rem] leading-snug font-semibold">
+            {summary.description}
+          </p>
           <p className="mt-2 text-caption text-muted">
             {v.until(formatDate(summary.endsAt), formatTime(summary.endsAt))}
           </p>
@@ -357,10 +360,17 @@ function Vote({ id }: { id: number }) {
             </label>
           </div>
           <div ref={turnstileRef} className="mt-4 empty:hidden" />
+          {choice.length > 0 && (
+            <p className="mt-5 font-display text-[1.125rem] leading-tight font-black uppercase [overflow-wrap:anywhere]">
+              {v.myPick(
+                choice.map((cid) => options.find((o) => o.id === cid)?.label ?? '').join(' · '),
+              )}
+            </p>
+          )}
           <Button
             type="submit"
             fullWidth
-            className="mt-5"
+            className="mt-3"
             loading={status === 'sending'}
             loadingLabel={v.sending}
           >

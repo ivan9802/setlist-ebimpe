@@ -8,6 +8,7 @@ import {
   CARD_HEIGHT,
   cardHeightFor,
   CARD_WIDTH,
+  CastingStoryCard,
   ShareCard,
   STORY_HEIGHT,
   StoryCard,
@@ -111,7 +112,49 @@ const manyGuests = Array.from({ length: 20 }, (_, i) => ({
   guest: true,
 }))
 
+/** Le plus long nom de guest du catalogue (44 signes) figure dans le casting de 10. */
+const CASTING_TEN = ['M24', "Kwaku DMC, Reggie, O'Kenneth & Beeztrap KOTM", ...TEN_GUESTS.slice(2)]
+const casting = (n: number, nickname: string): Variant => ({
+  id: `casting-${n}`,
+  width: CARD_WIDTH,
+  height: STORY_HEIGHT,
+  render: (ref) => (
+    <CastingStoryCard
+      ref={ref}
+      nickname={nickname}
+      guests={CASTING_TEN.slice(0, n)}
+      link="hute.example/casting"
+    />
+  ),
+})
+
+const results = (
+  id: string,
+  format: VoteCardFormat,
+  props: Omit<
+    Extract<VoteCardProps, { variant: 'results' }>,
+    'format' | 'link' | 'variant' | 'computedAt'
+  >,
+): Variant => ({
+  id: `${id}${format === 'card' ? '' : `-${format}`}`,
+  width: CARD_WIDTH,
+  height: voteSize(format),
+  render: (ref) => (
+    <VoteCard
+      ref={ref}
+      format={format}
+      variant="results"
+      link={VOTE_LINK}
+      computedAt="2026-12-17T21:30:00Z"
+      {...props}
+    />
+  ),
+})
+
 export const VARIANTS: Variant[] = [
+  casting(3, 'ZAZA'),
+  casting(5, 'ULTRA_225'),
+  casting(10, LONG_NICKNAME),
   setlist(10, 2),
   setlist(20, 5),
   setlist(21, 10),
@@ -140,6 +183,33 @@ export const VARIANTS: Variant[] = [
     ...duel,
     options: DUEL.map(({ label }) => ({ label, guest: true })),
     choices: ['Albinny'],
+  }),
+  results('resultats-duel', 'card', {
+    ...duel,
+    results: [
+      { optionId: 1, label: 'Albinny', responses: 525, percent: 42 },
+      { optionId: 2, label: 'Philipayne', responses: 725, percent: 58 },
+    ],
+    participations: 1250,
+  }),
+  results('resultats-question', 'story', {
+    kind: 'poll',
+    title: 'La grande question des Ultras pour la soirée du 26 décembre au stade',
+    question:
+      'Quels guests veux-tu voir monter sur scène avec HIMRA ? Plusieurs réponses possibles.',
+    guests: true,
+    multiple: true,
+    results: [
+      "Kwaku DMC, Reggie, O'Kenneth & Beeztrap KOTM",
+      'Albinny',
+      'Philipayne',
+      'Enfant Noir',
+      'Ismaël Isaac',
+      'Guest sans portrait',
+      'Septième guest',
+      'Huitième guest',
+    ].map((label, i) => ({ optionId: i + 1, label, responses: 80 - i * 9, percent: 64 - i * 7.5 })),
+    participations: 125,
   }),
   vote('vote-entree', 'card', {
     kind: 'entrance_song',

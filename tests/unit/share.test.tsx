@@ -91,10 +91,10 @@ describe('carte 1 080 × 1 350 (maquette 09, RG-PAR-01)', () => {
   })
 })
 
-describe('story « Mon casting » 1 080 × 1 920 (sprint G4)', () => {
+describe('story « Mon casting » 1 080 × 1 920 (sprint G4, refonte des cartes)', () => {
   const six = ['Alpha', 'Bêta', 'Gamma', 'Delta', 'Epsilon', 'Zêta'].map((n) => `Artiste ${n}`)
 
-  it('pseudo, guests en monogrammes, rappel du souhait, lien et mention', () => {
+  it('pseudo, feuille scotchée, guests numérotés dans l’ordre, souhait, appel, lien et mention', () => {
     const { container } = render(
       <CastingStoryCard
         nickname="ULTRA_225"
@@ -107,33 +107,40 @@ describe('story « Mon casting » 1 080 × 1 920 (sprint G4)', () => {
     expect(root.style.width).toBe('1080px')
     expect(root.style.height).toBe('1920px')
     expect(screen.getByText('Le casting de')).toBeTruthy()
-    expect(screen.getByText('ULTRA_225')).toBeTruthy()
+    expect(container.querySelector('[data-part="nickname"]')?.textContent).toBe('ULTRA_225')
     expect(screen.getByText('Défi : Un seul guest, lequel ?')).toBeTruthy()
+    expect(container.querySelector('[data-part="paper"]')).not.toBeNull()
     const items = screen.getAllByRole('listitem')
     expect(items.map((li) => li.textContent)).toEqual([
-      'ARArtiste Alpha',
-      'ARArtiste Bêta',
-      'ARArtiste Gamma',
+      '01Artiste Alpha',
+      '02Artiste Bêta',
+      '03Artiste Gamma',
     ])
+    expect(screen.getByText('Mon casting · 3 artistes')).toBeTruthy()
+    expect(screen.getByText('Et toi, qui veux-tu voir sur scène ?')).toBeTruthy()
     expect(screen.getByText('Des souhaits de fans, pas une annonce de programmation.')).toBeTruthy()
     expect(screen.getByText('Compose la tienne : hute.example/t/K7QM2XH9PA')).toBeTruthy()
     expect(screen.getByText(/Initiative indépendante de fans/)).toBeTruthy()
-    // Aucun visuel : rien qui ne soit pas typographique (UC-14).
+    // Aucun portrait : rien qui ne soit pas typographique (UC-14).
     expect(container.querySelector('img')).toBeNull()
   })
 
-  it('au-delà de 5 guests, rangées resserrées ; 10 au plus (DEF-29) ; sans défi, pas de ligne', () => {
-    const eleven = Array.from({ length: 11 }, (_, i) => `Artiste ${i + 1}`)
+  it('10 guests au plus (DEF-29), noms jamais coupés ; sans défi, pas de ligne', () => {
+    const eleven = Array.from(
+      { length: 11 },
+      (_, i) => `Artiste au nom vraiment très long ${i + 1}`,
+    )
     render(<CastingStoryCard nickname="Bintou_Yop" guests={eleven} link="x/t/K7QM2XH9PA" />)
     const items = screen.getAllByRole('listitem')
     expect(items).toHaveLength(10)
-    expect(items.every((li) => li.style.height === '80px')).toBe(true)
+    expect(screen.getByText('Mon casting · 10 artistes')).toBeTruthy()
+    for (const li of items) expect(li.innerHTML).not.toMatch(/truncate|line-clamp|…/)
     expect(screen.queryByText(/^Défi :/)).toBeNull()
   })
 
-  it('jusqu’à 5 guests, rangées de 160 px', () => {
-    render(<CastingStoryCard nickname="Bintou_Yop" guests={six.slice(0, 5)} link="x/t/K" />)
-    expect(screen.getAllByRole('listitem').every((li) => li.style.height === '160px')).toBe(true)
+  it('un seul guest : « 1 artiste », au singulier', () => {
+    render(<CastingStoryCard nickname="Bintou_Yop" guests={six.slice(0, 1)} link="x/t/K" />)
+    expect(screen.getByText('Mon casting · 1 artiste')).toBeTruthy()
   })
 })
 
