@@ -33,7 +33,7 @@ select private.refresh_stats();
 
 select is(
   public.get_stats() -> 'totals',
-  '{"participations": 3, "trackSelections": 6}'::jsonb,
+  '{"participations": 3, "trackSelections": 6, "castings": 0}'::jsonb,
   'totaux : participations valides seulement (RG-RES-01)'
 );
 select ok(

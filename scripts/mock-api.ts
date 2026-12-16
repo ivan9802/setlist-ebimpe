@@ -10,7 +10,7 @@ import type { PublicPlaylist, SubmitRequest } from '../shared/api-types.ts'
 import type { ApiErrorBody, ErrorCode } from '../shared/errors.ts'
 import { HTTP_STATUS } from '../shared/errors.ts'
 import { nicknameIssue } from '../shared/nickname.ts'
-import { SubmissionSchema } from '../shared/schemas.ts'
+import { CastingSchema, SubmissionSchema } from '../shared/schemas.ts'
 import { catalogClosed, catalogWithoutGuests, makeCatalog } from '../tests/fixtures/catalog.ts'
 import {
   FIXTURE_CODE,
@@ -164,6 +164,22 @@ export function mockApi(): Plugin {
           res.statusCode = known === undefined ? 201 : 200
           res.setHeader('content-type', 'application/json')
           res.end(JSON.stringify({ optionIds, optionId: optionIds[0] }))
+        })()
+      })
+      // Casting sans set-list (DEF-36) : accepté ; même clé, 200. Aucun pseudo n'est attendu.
+      const castings = new Set<string>()
+      server.middlewares.use('/api/casting', (req: IncomingMessage, res: ServerResponse) => {
+        void (async () => {
+          const parsed = CastingSchema.safeParse(await readBody(req))
+          res.setHeader('content-type', 'application/json')
+          if (!parsed.success) {
+            res.statusCode = 400
+            return res.end(JSON.stringify({ error: { code: 'validation', requestId: 'mock' } }))
+          }
+          const known = castings.has(parsed.data.idempotencyKey)
+          castings.add(parsed.data.idempotencyKey)
+          res.statusCode = known ? 200 : 201
+          res.end(JSON.stringify({ counted: true }))
         })()
       })
       server.middlewares.use('/api/submit', (req: IncomingMessage, res: ServerResponse) => {

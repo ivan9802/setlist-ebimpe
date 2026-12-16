@@ -3,7 +3,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { FIXTURE_CODE } from '../fixtures/stats.ts'
-import { expect, mockSubmit, seedDraft, test } from './fixtures.ts'
+import { expect, mockCasting, mockSubmit, seedDraft, test } from './fixtures.ts'
 
 async function seriousViolations(page: Page): Promise<string[]> {
   const { violations } = await new AxeBuilder({ page }).analyze()
@@ -15,14 +15,15 @@ async function seriousViolations(page: Page): Promise<string[]> {
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 
-test('accueil → carte casting : guests, pseudo, story PNG, aucun dépôt (320 px, axe)', async ({
+test('accueil → casting compté : guests, pseudo, story PNG, sans le pseudo envoyé (320 px, axe)', async ({
   page,
 }) => {
   // Trois analyses axe et un vrai PNG : plus long que la moyenne quand les suites tournent ensemble.
   test.slow()
+  const casting = await mockCasting(page)
   const writes: string[] = []
   page.on('request', (r) => {
-    if (r.method() === 'POST' && !r.url().endsWith('/api/share')) writes.push(r.url())
+    if (r.method() === 'POST' && !/\/api\/(share|casting)$/.test(r.url())) writes.push(r.url())
   })
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/')
@@ -55,9 +56,9 @@ test('accueil → carte casting : guests, pseudo, story PNG, aucun dépôt (320 
   )
   await page.getByLabel('Ton pseudo').fill('ULTRA_225')
   expect(await seriousViolations(page)).toEqual([])
-  await page.getByRole('button', { name: 'Créer ma carte casting' }).click()
+  await page.getByRole('button', { name: 'Valider mon casting' }).click()
 
-  await expect(page.getByRole('heading', { name: 'TON CASTING EST PRÊT.' })).toBeFocused()
+  await expect(page.getByRole('heading', { name: 'TON CASTING EST ENREGISTRÉ.' })).toBeFocused()
   await expect(
     page.getByRole('img', { name: /^Aperçu de ta carte : le casting de ULTRA_225, 2 guests/ }),
   ).toBeVisible()
@@ -75,8 +76,12 @@ test('accueil → carte casting : guests, pseudo, story PNG, aucun dépôt (320 
   )
   expect(await seriousViolations(page)).toEqual([])
   expect(await overflow(page)).toBeLessThanOrEqual(0)
-  // Aucune écriture : ni set-list, ni vote, ni pseudo envoyé.
+  // Une seule écriture : le casting, avec les guests dans l'ordre et sans le pseudo (DEF-36).
   expect(writes).toEqual([])
+  const [body] = casting.bodies()
+  expect(casting.bodies()).toHaveLength(1)
+  expect(body?.guestIds).toEqual([2, 1])
+  expect(JSON.stringify(body)).not.toContain('ULTRA')
 })
 
 test('« Casting » dans l’en-tête et depuis le choix des titres, à 320 px', async ({ page }) => {
@@ -99,6 +104,7 @@ test('set-list sans guest, puis casting : deux participations, deux cartes qui n
   // Scénario 1 : la set-list se dépose sans aucun guest.
   await seedDraft(page, { trackIds: [1, 2], nickname: 'ULTRA_225' })
   const submit = await mockSubmit(page, [{ status: 201, code: FIXTURE_CODE }])
+  const casting = await mockCasting(page)
   await page.goto('/composer/recap')
   await page.locator('form button[type="submit"]').click()
   await expect(page).toHaveURL(new RegExp(`/merci/${FIXTURE_CODE}$`))
@@ -111,7 +117,7 @@ test('set-list sans guest, puis casting : deux participations, deux cartes qui n
   await page.getByRole('button', { name: /^Artiste Test Gamma/ }).click()
   await page.getByRole('button', { name: 'Voir mon casting' }).click()
   await page.getByLabel('Ton pseudo').fill('ULTRA_225')
-  await page.getByRole('button', { name: 'Créer ma carte casting' }).click()
+  await page.getByRole('button', { name: 'Valider mon casting' }).click()
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Télécharger ma story' }).click()
   expect((await download).suggestedFilename()).toBe('mon-casting-himra.png')
@@ -119,6 +125,8 @@ test('set-list sans guest, puis casting : deux participations, deux cartes qui n
   const story = page.locator('[data-card="casting-story"], [data-part="paper"]').last()
   await expect(story).toContainText('Artiste Test Gamma')
   await expect(story).not.toContainText('Nuit de stade')
-  // Une seule écriture en tout : la set-list. Le casting n'envoie rien.
+  // Deux participations distinctes : la set-list (titres, sans guest) et le casting (guests seuls).
   expect(submit.bodies()).toHaveLength(1)
+  expect(casting.bodies()).toHaveLength(1)
+  expect(casting.bodies()[0]).not.toHaveProperty('trackIds')
 })

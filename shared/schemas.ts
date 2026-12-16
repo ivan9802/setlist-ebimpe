@@ -3,7 +3,7 @@
 // Les limites sont les plafonds absolus (MAX_TRACKS et MAX_GUESTS, DEF-29) ; la base vérifie les limites réglées par
 // l'admin, les éléments actifs, la campagne ouverte et la version de notice (RG-VAL-01).
 import * as z from 'zod/mini'
-import type { SubmitRequest, VoteRequest } from './api-types.ts'
+import type { CastingRequest, SubmitRequest, VoteRequest } from './api-types.ts'
 import { MAX_GUESTS, MAX_SELECTIONS, MAX_TRACKS, MIN_TRACKS } from './constants.ts'
 import { nicknameIssue } from './nickname.ts'
 
@@ -90,3 +90,18 @@ export const voteOptionIds = (v: z.infer<typeof VoteSchema>): number[] =>
   v.optionIds ?? (v.optionId === undefined ? [] : [v.optionId])
 
 export const VOTE_SCHEMA_MATCHES_CONTRACT: Same<z.infer<typeof VoteSchema>, VoteRequest> = true
+
+/** Corps de `POST /api/casting` (DEF-36) : de 1 à MAX_GUESTS guests sans doublon ; la base vérifie le reste. */
+export const CastingSchema = z.strictObject({
+  guestIds: z
+    .array(id)
+    .check(z.minLength(1), z.maxLength(MAX_GUESTS), z.refine(unique, 'guestIds')),
+  idempotencyKey: z.uuidv4(),
+  turnstileToken: z.string().check(z.minLength(1), z.maxLength(2048)),
+  website: z.string().check(z.maxLength(0)),
+})
+
+export const CASTING_SCHEMA_MATCHES_CONTRACT: Same<
+  z.infer<typeof CastingSchema>,
+  CastingRequest
+> = true

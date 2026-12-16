@@ -4,7 +4,7 @@
 // Le script Turnstile est remplacé par un widget factice, et /api/submit (Worker, pas encore
 // écrit) répond un code fictif ; `mockSubmit(page, …)` change cette réponse.
 import { test as base, expect, type Page, type Request } from '@playwright/test'
-import type { SubmitRequest, VoteRequest } from '../../shared/api-types.ts'
+import type { CastingRequest, SubmitRequest, VoteRequest } from '../../shared/api-types.ts'
 import type { ApiErrorBody } from '../../shared/errors.ts'
 import { FakeSupabase } from '../fixtures/admin.ts'
 import { makeCatalog } from '../fixtures/catalog.ts'
@@ -132,6 +132,27 @@ export async function mockSubmit(
   return { bodies: () => requests.map((r) => r.postDataJSON() as SubmitRequest) }
 }
 
+/** POST /api/casting (DEF-36) : succès, ou l'erreur donnée ; corps reçus. */
+export async function mockCasting(
+  page: Page,
+  answer:
+    { status: 200 | 201 } | { status: number; error: Omit<ApiErrorBody['error'], 'requestId'> } = {
+    status: 201,
+  },
+): Promise<{ bodies: () => CastingRequest[] }> {
+  const requests: Request[] = []
+  await page.route('**/api/casting', async (route) => {
+    requests.push(route.request())
+    if ('error' in answer)
+      return route.fulfill({
+        status: answer.status,
+        json: { error: { ...answer.error, requestId: 'e2e' } },
+      })
+    return route.fulfill({ status: answer.status, json: { counted: true } })
+  })
+  return { bodies: () => requests.map((r) => r.postDataJSON() as CastingRequest) }
+}
+
 export type VoteAnswer =
   | { status: 200 | 201 }
   | { status: number; error: Omit<ApiErrorBody['error'], 'requestId'> }
@@ -226,6 +247,7 @@ export const test = base.extend<{ api: undefined }>({
       )
       await mockApi(page)
       await mockSubmit(page)
+      await mockCasting(page)
       await use(undefined)
       expect(violations, 'aucune ressource bloquée par la CSP').toEqual([])
     },

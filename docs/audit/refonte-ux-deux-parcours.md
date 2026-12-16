@@ -4,15 +4,11 @@ Branche `feat/refonte-ux-deux-parcours`, 16/12/2026. Audit fait sur la préprodu
 
 ## 1. Ce que le backend permet réellement
 
-| Participation | Enregistrée ? | Règle |
-|---|---|---|
-| Set-list sans guest | oui | `trackIds` de 1 à `maxTracks` ; l'étape Guests se passe (DEF-6) |
-| Guests sans set-list (`/casting`) | **non** | DEF-28 : la carte se fait sur le téléphone, rien n'est envoyé ni compté |
-| Vote d'un défi | oui | ADR-014 à 019 |
+**Mis à jour le 16/12/2026 (DEF-36)** : le casting fait sans set-list est désormais compté (table `castings`, `POST /api/casting`, `submit_casting`), sans pseudo ni donnée personnelle. Le top guests additionne set-lists et castings. Le texte ci-dessous décrit l'état avant DEF-36.
 
-Le contrat d'écriture (`shared/schemas.ts`) exige au moins un titre (`MIN_TRACKS = 1`). Un « casting enregistré » demanderait une nouvelle migration, une fonction SQL, une route Worker (avec Turnstile, limitation de débit, idempotence, termes interdits) et une décision qui remplace DEF-28. **Rien de cela n'a été fait** : c'est une décision du porteur. En attendant, les textes ne disent jamais « enregistré » pour le casting.
+Avant DEF-36, le contrat d'écriture (`shared/schemas.ts`) exigeait au moins un titre (`MIN_TRACKS = 1`) et `/casting` n'envoyait rien (DEF-28).
 
-Les limites affichées viennent du catalogue : en préproduction `maxTracks = 30`, `maxGuests = 10` (la mission parlait de 20 titres : c'est la valeur par défaut, pas celle de la campagne).
+Les limites affichées viennent du catalogue : en préproduction `maxTracks = 30`, `maxGuests = 10`.
 
 ## 2. Audit avant refonte (préproduction)
 

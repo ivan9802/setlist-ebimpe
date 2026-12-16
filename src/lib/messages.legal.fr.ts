@@ -65,6 +65,51 @@ export const legal = {
           ],
         },
         {
+          // CC BY et CC BY-SA : auteur, licence et lien ; les recadrages restent sous la même licence.
+          title: 'Crédits photo',
+          body: [
+            [
+              'Portraits sous licence libre, recadrés et redimensionnés, diffusés sous la même licence : ',
+            ],
+            [
+              'Kodes : photo de VL., ',
+              { href: 'https://creativecommons.org/licenses/by/3.0/deed.fr', text: 'CC BY 3.0' },
+              ', ',
+              {
+                href: 'https://commons.wikimedia.org/wiki/File:Kodes_en_2019.png',
+                text: 'Wikimedia Commons',
+              },
+              '.',
+            ],
+            [
+              'Ninho : photo de Fab_Photo_29, ',
+              {
+                href: 'https://creativecommons.org/licenses/by-sa/2.0/deed.fr',
+                text: 'CC BY-SA 2.0',
+              },
+              ', ',
+              {
+                href: 'https://commons.wikimedia.org/wiki/File:Festival_des_Vieilles_Charrues_2022_-_Ninho_-_004.jpg',
+                text: 'Wikimedia Commons',
+              },
+              '.',
+            ],
+            [
+              'Suspect 95 : photo d’Aman ADO, ',
+              {
+                href: 'https://creativecommons.org/licenses/by-sa/4.0/deed.fr',
+                text: 'CC BY-SA 4.0',
+              },
+              ', ',
+              {
+                href: 'https://commons.wikimedia.org/wiki/File:Suspect_95_-_5.jpg',
+                text: 'Wikimedia Commons',
+              },
+              '.',
+            ],
+          ],
+        },
+        {
           title: 'Contact',
           body: [
             [
@@ -87,6 +132,9 @@ export const legal = {
           body: [
             [
               "Ton pseudo, que tu choisis et qui est public sur ta carte, tes titres dans l'ordre, tes guests, la date de dépôt et une durée de composition arrondie et anonyme.",
+            ],
+            [
+              "Pour un casting fait sans set-list : seulement les guests choisis, dans l'ordre, et la date. Ton pseudo n'est pas envoyé : il reste écrit sur ta carte, sur ton téléphone.",
             ],
           ],
         },
@@ -178,7 +226,7 @@ export const legal = {
           title: 'Les classements',
           body: [
             [
-              "Ils reflètent les set-lists déposées ici, pas l'avis de tous les fans. Ils n'engagent ni l'artiste ni l'organisation.",
+              "Ils reflètent les set-lists et les castings déposés ici, pas l'avis de tous les fans. Le classement des guests additionne les deux. Ils n'engagent ni l'artiste ni l'organisation.",
             ],
           ],
         },
