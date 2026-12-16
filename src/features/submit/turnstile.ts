@@ -11,6 +11,8 @@ export const TURNSTILE_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api
 export const TURNSTILE_ACTION = 'submit'
 /** ADR-016 : action d'un vote, vérifiée par le Worker (worker/routes/vote.ts). */
 export const TURNSTILE_VOTE_ACTION = 'vote'
+/** DEF-36 : casting sans set-list. */
+export const TURNSTILE_CASTING_ACTION = 'casting'
 const LOAD_TIMEOUT_MS = 10_000
 const TOKEN_TIMEOUT_MS = 30_000
 

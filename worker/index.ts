@@ -10,14 +10,23 @@ import {
   type PublicReadName,
 } from './routes/public-read.ts'
 import { share } from './routes/share.ts'
+import { casting } from './routes/casting.ts'
 import { submit } from './routes/submit.ts'
 import { vote, voteChallengeId } from './routes/vote.ts'
 
 type Route =
-  'submit' | 'share' | 'vote' | PublicReadName | 'challenge-stats' | 'challenge-options' | 'unknown'
+  | 'submit'
+  | 'casting'
+  | 'share'
+  | 'vote'
+  | PublicReadName
+  | 'challenge-stats'
+  | 'challenge-options'
+  | 'unknown'
 
 function routeOf(pathname: string): Route {
   if (pathname === '/api/submit') return 'submit'
+  if (pathname === '/api/casting') return 'casting'
   if (pathname === '/api/share') return 'share'
   if (pathname === '/api/catalog') return 'catalog'
   if (pathname === '/api/stats') return 'stats'
@@ -98,6 +107,19 @@ export default {
         if (route === 'submit') {
           if (request.method !== 'POST') return methodNotAllowed('POST', requestId)
           const { response, created } = await submit(request, env, requestId)
+          logRequest({
+            requestId,
+            method: request.method,
+            route,
+            status: response.status,
+            durationMs: Date.now() - started,
+            created,
+          })
+          return response
+        }
+        if (route === 'casting') {
+          if (request.method !== 'POST') return methodNotAllowed('POST', requestId)
+          const { response, created } = await casting(request, env, requestId)
           logRequest({
             requestId,
             method: request.method,

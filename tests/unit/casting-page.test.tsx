@@ -1,4 +1,5 @@
-// /casting : guests et pseudo sans set-list, story « Mon casting » faite sur le téléphone.
+// /casting : guests et pseudo sans set-list. Les guests sont comptés (DEF-36), le pseudo reste
+// sur la carte, sur le téléphone.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
@@ -19,6 +20,12 @@ const renderPng = vi.fn((_node: HTMLElement, width: number, height: number) =>
 vi.mock('../../src/features/share/renderPng.ts', () => ({
   renderPng: (node: HTMLElement, width: number, height: number) => renderPng(node, width, height),
 }))
+vi.mock('../../src/lib/env.ts', () => ({ env: { turnstileSiteKey: 'cle' } }))
+vi.mock('../../src/features/submit/turnstile.ts', () => ({
+  TURNSTILE_CASTING_ACTION: 'casting',
+  loadTurnstile: () => Promise.resolve({}),
+  createVerifier: () => ({ token: () => Promise.resolve('jeton'), dispose: () => {} }),
+}))
 const { CastingPage } = await import('../../src/pages/casting/CastingPage.tsx')
 
 const card = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) })
@@ -34,7 +41,9 @@ function renderPage() {
 }
 
 beforeEach(() => {
-  post.mockImplementation(() => Promise.resolve({ ok: true, value: null }))
+  post.mockImplementation((path: string) =>
+    Promise.resolve({ ok: true, value: path === '/api/casting' ? { counted: true } : null }),
+  )
   rpc.mockImplementation(() => Promise.resolve({ ok: true, value: makeCatalog() }))
 })
 
@@ -46,7 +55,7 @@ afterEach(() => {
 })
 
 const next = () => fireEvent.click(screen.getByRole('button', { name: 'Voir mon casting' }))
-const create = () => fireEvent.click(screen.getByRole('button', { name: 'Créer ma carte casting' }))
+const create = () => fireEvent.click(screen.getByRole('button', { name: 'Valider mon casting' }))
 
 describe('/casting', () => {
   it('sans guest : message, pas de récapitulatif ; sans pseudo : message, aucune carte', async () => {
@@ -61,7 +70,7 @@ describe('/casting', () => {
     expect(screen.getByRole('heading', { name: 'TON CASTING EST PRÊT ?' })).toBeTruthy()
     create()
     expect(screen.getByText('Choisis un pseudo pour signer ta carte.')).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: 'TON CASTING EST PRÊT.' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'TON CASTING EST ENREGISTRÉ.' })).toBeNull()
   })
 
   it('pseudo au mauvais format : même règle que la set-list (RG-PSE-07)', async () => {
@@ -71,7 +80,7 @@ describe('/casting', () => {
     next()
     fireEvent.change(screen.getByLabelText('Ton pseudo'), { target: { value: '0707070707' } })
     create()
-    expect(screen.queryByRole('heading', { name: 'TON CASTING EST PRÊT.' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'TON CASTING EST ENREGISTRÉ.' })).toBeNull()
   })
 
   it('recherche sans accents, et un nom introuvable le dit', async () => {
@@ -102,7 +111,7 @@ describe('/casting', () => {
     expect(JSON.stringify(localStorage)).not.toContain('pseudo')
   })
 
-  it('5 guests au plus, récapitulatif dans l’ordre, puis la story porte le pseudo et les guests, sans rien envoyer', async () => {
+  it('5 guests au plus, récapitulatif dans l’ordre, casting compté sans le pseudo, puis la story', async () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     URL.createObjectURL = vi.fn(() => 'blob:casting')
     URL.revokeObjectURL = vi.fn()
@@ -122,7 +131,7 @@ describe('/casting', () => {
     fireEvent.change(screen.getByLabelText('Ton pseudo'), { target: { value: '  ULTRA  225 ' } })
     create()
 
-    expect(await screen.findByRole('heading', { name: 'TON CASTING EST PRÊT.' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'TON CASTING EST ENREGISTRÉ.' })).toBeTruthy()
     expect(
       await screen.findByRole('img', {
         name: /^Aperçu de ta carte : le casting de ULTRA 225, 5 guests/,
@@ -140,8 +149,17 @@ describe('/casting', () => {
     expect(text).not.toContain('Artiste Test Zêta')
     expect(text).toContain('Des souhaits de fans')
     expect(story?.querySelector('img')).toBeNull()
-    // Rien n'est envoyé : seul le compteur anonyme de partages (/api/share), sans le pseudo.
-    expect(post.mock.calls.every(([path]) => path === '/api/share')).toBe(true)
+    // Un seul envoi compté : les guests dans l'ordre, jamais le pseudo (DEF-36).
+    const sent = post.mock.calls.filter(([path]) => path === '/api/casting')
+    expect(sent).toHaveLength(1)
+    expect(sent[0]?.[1]).toMatchObject({
+      guestIds: [3, 1, 2, 5, 4],
+      turnstileToken: 'jeton',
+      website: '',
+    })
+    expect(
+      post.mock.calls.every(([path]) => path === '/api/casting' || path === '/api/share'),
+    ).toBe(true)
     expect(JSON.stringify(post.mock.calls)).not.toContain('ULTRA')
     // La set-list reste proposée, facultative.
     expect(screen.getByRole('link', { name: 'Composer ma set-list' }).getAttribute('href')).toBe(
@@ -151,5 +169,41 @@ describe('/casting', () => {
     // Modifier : retour au choix, casting gardé.
     fireEvent.click(screen.getByRole('button', { name: 'Modifier mon casting' }))
     expect(screen.getByText('Casting complet', { selector: 'p' })).toBeTruthy()
+  })
+
+  it('envoi refusé (campagne close) : message, pas de carte ; un nouvel essai réussit', async () => {
+    post.mockImplementationOnce(() =>
+      Promise.resolve({ ok: false, error: { code: 'closed', status: 409 } }),
+    )
+    renderPage()
+    await screen.findByRole('list', { name: /guests/i })
+    fireEvent.click(card('Artiste Test Alpha'))
+    next()
+    fireEvent.change(screen.getByLabelText('Ton pseudo'), { target: { value: 'ULTRA_225' } })
+    create()
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'TON CASTING EST ENREGISTRÉ.' })).toBeNull()
+    create()
+    expect(await screen.findByRole('heading', { name: 'TON CASTING EST ENREGISTRÉ.' })).toBeTruthy()
+  })
+
+  it('panne réseau : le nouvel essai garde la même clé (compté une seule fois)', async () => {
+    post.mockImplementationOnce(() =>
+      Promise.resolve({ ok: false, error: { code: 'network', status: null } }),
+    )
+    renderPage()
+    await screen.findByRole('list', { name: /guests/i })
+    fireEvent.click(card('Artiste Test Alpha'))
+    next()
+    fireEvent.change(screen.getByLabelText('Ton pseudo'), { target: { value: 'ULTRA_225' } })
+    create()
+    await screen.findByRole('alert')
+    create()
+    await screen.findByRole('heading', { name: 'TON CASTING EST ENREGISTRÉ.' })
+    const keys = post.mock.calls
+      .filter(([path]) => path === '/api/casting')
+      .map(([, body]) => (body as { idempotencyKey: string }).idempotencyKey)
+    expect(keys).toHaveLength(2)
+    expect(keys[1]).toBe(keys[0])
   })
 })

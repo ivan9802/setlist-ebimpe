@@ -33,7 +33,7 @@ export function guestItems(stats: Stats): RankItem[] {
       id: guest.guestId,
       label: guest.name,
       value: t.results.line(count, percent),
-      valueSr: t.results.lineSr(count, guest.selections, percent),
+      valueSr: t.results.guestLineSr(count, guest.selections, percent),
       amount: guest.selections,
     }
   })

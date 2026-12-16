@@ -7,6 +7,8 @@ export const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/si
 export const TURNSTILE_ACTION = 'submit'
 /** ADR-016 : un jeton obtenu pour un vote ne sert pas à déposer une set-list, et inversement. */
 export const TURNSTILE_VOTE_ACTION = 'vote'
+/** DEF-36 : casting sans set-list. */
+export const TURNSTILE_CASTING_ACTION = 'casting'
 export const TURNSTILE_TIMEOUT_MS = 3000
 
 type SiteverifyResponse = {

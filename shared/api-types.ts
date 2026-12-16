@@ -251,6 +251,22 @@ export type VoteRequest = {
  */
 export type VoteResponse = { optionIds: number[]; optionId: number }
 
+/**
+ * `POST /api/casting` (DEF-36) : un casting fait sans set-list, compté dans le top guests. Ni pseudo
+ * ni autre donnée personnelle : seulement les guests, dans l'ordre de choix.
+ */
+export type CastingRequest = {
+  guestIds: number[]
+  /** UUID v4 ; réutilisé seulement pour renvoyer une requête restée sans réponse. */
+  idempotencyKey: string
+  turnstileToken: string
+  /** Champ piège : doit rester vide. */
+  website: string
+}
+
+/** 201 pour un casting compté, 200 pour une répétition de la même clé. */
+export type CastingResponse = { counted: true }
+
 /** Résultat d'une option, dans l'ordre des options (`position`), pas du classement. */
 export type ChallengeOptionResult = {
   optionId: number

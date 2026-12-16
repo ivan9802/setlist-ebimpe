@@ -4,6 +4,13 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (casting compté, DEF-36)
+
+- Migration `20261217000100_castings.sql` : table `castings` (guests, clé d'idempotence, sans pseudo), fonction `submit_casting` (campagne ouverte, 1 à `max_guests`, guests actifs, sans doublon), instantané des statistiques avec `totals.castings` et un top guests qui additionne set-lists et castings.
+- Worker : `POST /api/casting` (origine, débit, champ piège, Turnstile action « casting », schéma partagé `CastingSchema`).
+- `/casting` : « Valider mon casting » envoie les guests (jamais le pseudo) ; « TON CASTING EST ENREGISTRÉ. » ; erreur affichée, nouvel essai avec la même clé après une panne.
+- Portraits sous licence libre de Kodes, Ninho et Suspect 95 (Wikimedia Commons), crédités dans les mentions légales ; script `supabase/restauration/portraits-licence-libre.sql` pour les renseigner dans le catalogue.
+
 ### Modifié (deux participations indépendantes : set-list et guests)
 
 - Accueil : « EBIMPÉ VA TREMBLER. » ; deux blocs côte à côte, de même poids, « Je compose ma set-list » et « Je choisis mes guests », visibles sans défiler dès 320 px. Ordre : défi du jour, tribune, autres défis, set-list à partager, principe, casting, rappel (deux boutons).

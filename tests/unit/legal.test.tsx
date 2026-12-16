@@ -30,6 +30,7 @@ describe('pages légales (maquettes 14, 15 et 16, CA-NF-11)', () => {
       'Directeur de la publication',
       'Hébergement',
       'Marques et contenus',
+      'Crédits photo',
       'Contact',
       'Réalisation',
     ])

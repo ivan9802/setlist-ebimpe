@@ -1,9 +1,9 @@
 // /casting : choisir ses guests et signer de son pseudo, sans composer de set-list, pour obtenir
-// la story « Mon casting ». Tout se passe sur le téléphone : rien n'est envoyé ni compté, le
-// pseudo n'est écrit que sur l'image. Il suit donc les règles de format (RG-PSE-02, 03 et 07) ;
-// les termes interdits restent vérifiés par la base seule, à chaque écriture publique (ADR-006).
+// la story « Mon casting ». Les guests sont envoyés et comptés dans le top guests (DEF-36), par le
+// Worker (Turnstile, débit, idempotence). Le pseudo, lui, n'est écrit que sur l'image et ne quitte
+// pas le téléphone : il suit les règles de format (RG-PSE-02, 03 et 07) côté navigateur seulement.
 // Guests en monogrammes sur l'image, souhaits de fans (UC-14, RG-GST-05).
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { nicknameIssue, normalizeNickname } from '../../../shared/nickname.ts'
 import { GuestCard, GuestCardSkeleton } from '../../components/guests/GuestCard.tsx'
@@ -16,6 +16,7 @@ import { SearchField } from '../../components/ui/SearchField.tsx'
 import { Counter } from '../../components/ui/Counter.tsx'
 import { Field } from '../../components/ui/Field.tsx'
 import { useToast } from '../../components/ui/Toast.tsx'
+import { useCastingSubmit } from '../../features/casting/useCastingSubmit.ts'
 import { normalizeSearch } from '../../features/catalog/search.ts'
 import { useCatalog } from '../../features/catalog/useCatalog.ts'
 import { sessionSeed, SHUFFLE_GUESTS, shuffledBySeed } from '../../features/guests/order.ts'
@@ -23,6 +24,13 @@ import { CardPreview } from '../../features/share/CardPreview.tsx'
 import { PREPARE_DELAY_MS } from '../../features/share/SetlistShare.tsx'
 import { CastingStoryCard, STORY_HEIGHT } from '../../features/share/ShareCard.tsx'
 import { useImageShare } from '../../features/share/useImageShare.ts'
+import {
+  createVerifier,
+  loadTurnstile,
+  TURNSTILE_CASTING_ACTION,
+  type Verifier,
+} from '../../features/submit/turnstile.ts'
+import { env } from '../../lib/env.ts'
 import { cx } from '../../lib/cx.ts'
 import { messageFor, t } from '../../lib/messages.fr.ts'
 import { safeStorage } from '../../lib/storage.ts'
@@ -73,6 +81,27 @@ export function CastingPage() {
   const [step, setStep] = useState<Step>('choose')
   const stepRef = useRef<HTMLHeadingElement>(null)
 
+  // Turnstile (action « casting ») et champ piège, montés avec le récapitulatif.
+  const turnstileRef = useRef<HTMLDivElement>(null)
+  const verifierRef = useRef<Verifier | null>(null)
+  const honeypotRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    const container = turnstileRef.current
+    if (step !== 'recap' || !container || !env.turnstileSiteKey) return
+    loadTurnstile().catch(() => {})
+    const verifier = createVerifier(container, env.turnstileSiteKey, TURNSTILE_CASTING_ACTION)
+    verifierRef.current = verifier
+    return () => {
+      verifier.dispose()
+      verifierRef.current = null
+    }
+  }, [step])
+  const getToken = useCallback(
+    () => verifierRef.current?.token() ?? Promise.reject(new Error('turnstile_absent')),
+    [],
+  )
+  const submission = useCastingSubmit(getToken)
+
   const full = ids.length >= limits.maxGuests
   const toggle = (id: number) => {
     setErrors((e) => ({ ...e, guests: undefined }))
@@ -98,7 +127,11 @@ export function CastingPage() {
       ...(issue ? { nickname: issue === 'required' ? c.nicknameRequired : t.nickname[issue] } : {}),
     }
     setErrors(found)
-    if (Object.keys(found).length === 0) setStep('ready')
+    if (Object.keys(found).length > 0) return
+    // Seuls les guests partent : le pseudo reste sur la carte, sur le téléphone.
+    void submission
+      .send(ids, honeypotRef.current?.value ?? '')
+      .then((counted) => counted && setStep('ready'))
   }
 
   useEffect(() => {
@@ -222,7 +255,29 @@ export function CastingPage() {
               }}
               {...(errors.nickname ? { error: errors.nickname } : {})}
             />
-            <Button type="submit" fullWidth>
+            {submission.status === 'error' && submission.error && (
+              <Banner blocking>{messageFor(submission.error.code)}</Banner>
+            )}
+            {/* Champ piège : hors de l'écran, hors du parcours clavier, ignoré par les lecteurs. */}
+            <div aria-hidden="true" className="absolute -left-[9999px] size-px overflow-hidden">
+              <label>
+                {t.recap.honeypot}
+                <input
+                  ref={honeypotRef}
+                  name="website"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                />
+              </label>
+            </div>
+            <div ref={turnstileRef} className="empty:hidden" />
+            <Button
+              type="submit"
+              fullWidth
+              loading={submission.status === 'sending'}
+              loadingLabel={c.sending}
+            >
               {c.create}
             </Button>
             <p className="text-[0.8125rem] text-muted">{c.local}</p>

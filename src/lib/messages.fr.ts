@@ -375,13 +375,14 @@ export const t = {
       `${percent}, ${count} ${plural(n, 'participation', 'participations')}`,
   },
 
-  /** /casting : guests et pseudo, carte faite sur le téléphone, rien n'est envoyé. */
+  /** /casting : guests comptés (DEF-36), pseudo seulement sur la carte, sur le téléphone. */
   casting: {
     eyebrow: 'Ton casting rêvé',
     title: 'QUI VEUX-TU VOIR SUR SCÈNE ?',
     intro:
       'Si tu pouvais choisir les artistes aux côtés de HIMRA à Ebimpé, qui inviterais-tu ? Pas besoin de set-list.',
-    local: "Ta carte se fait sur ton téléphone : rien n'est envoyé ni compté.",
+    local: 'Tes guests comptent dans le top des Ultras. Ton pseudo, lui, reste sur ton téléphone.',
+    sending: 'Envoi…',
     search: 'Chercher un artiste',
     searchPlaceholder: 'Nom de l’artiste',
     noMatch: (q: string) => `Aucun artiste ne correspond à « ${q} ».`,
@@ -398,9 +399,9 @@ export const t = {
     nicknameHelp: 'Écrit seulement sur ta carte : il reste sur ton téléphone.',
     nicknameRequired: 'Choisis un pseudo pour signer ta carte.',
     needGuest: 'Choisis au moins un guest.',
-    create: 'Créer ma carte casting',
+    create: 'Valider mon casting',
     readyEyebrow: 'Ta carte casting',
-    readyTitle: 'TON CASTING EST PRÊT.',
+    readyTitle: 'TON CASTING EST ENREGISTRÉ.',
     previewAlt: (nickname: string, n: number) =>
       `Aperçu de ta carte : le casting de ${nickname}, ${n} ${plural(n, 'guest', 'guests')}.`,
     download: 'Télécharger ma story',
@@ -485,6 +486,9 @@ export const t = {
     line: (selections: string, percent: string) => `${selections} · ${percent}`,
     lineSr: (selections: string, n: number, percent: string) =>
       `${selections} ${plural(n, 'set-list', 'set-lists')}, ${percent}`,
+    /** DEF-36 : un guest est choisi dans une set-list ou dans un casting. */
+    guestLineSr: (selections: string, n: number, percent: string) =>
+      `${selections} ${plural(n, 'choix', 'choix')}, ${percent}`,
     updated: (time: string) => `Mis à jour à ${time}`,
     refresh: 'Actualiser',
     offline: (time: string) => `Hors connexion · mis à jour à ${time}`,
@@ -492,14 +496,14 @@ export const t = {
     stale: 'Les derniers chiffres restent affichés.',
     /** RG-RES-07. */
     transparency:
-      "Ces classements reflètent les set-lists déposées ici, pas l'avis de tous les fans.",
+      "Ces classements reflètent les set-lists et les castings déposés ici, pas l'avis de tous les fans.",
     openers: "Titres d'ouverture · top 5 en position 1",
     openerSr: (title: string, count: string) => `${title}, ${count} fois en ouverture`,
     byProject: 'Par projet',
     projectSelections: (count: string, n: number) =>
       `${count} ${plural(n, 'sélection', 'sélections')}`,
     guestsNote:
-      'Pourcentage des set-lists qui ont choisi ce guest. Ce sont des souhaits de fans, pas une annonce de programmation.',
+      'Pourcentage des participations (set-lists et castings) qui ont choisi ce guest. Ce sont des souhaits de fans, pas une annonce de programmation.',
     waitingTitle: 'Les premiers résultats arrivent bientôt.',
     waitingText: (count: string, n: number) =>
       `${count} ${plural(n, 'set-list déposée', 'set-lists déposées')}. Le classement s'affiche dès la 10e.`,
