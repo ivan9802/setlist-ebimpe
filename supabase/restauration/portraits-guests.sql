@@ -30,7 +30,18 @@ insert into public.guests (artist_name, image_url, image_source)
 select 'Aya Nakamura', '/images/guests/aya-nakamura.webp', 'Fichier fourni par le porteur du projet, 16/12/2026'
 where not exists (select 1 from public.guests where artist_name = 'Aya Nakamura');
 
--- Contrôle : 14 lignes attendues, puis la liste des guests actifs encore en monogramme.
+-- Guests sans portrait : retirés du catalogue public (désactivés, pas supprimés : la base refuse
+-- de supprimer un guest déjà choisi, et les castings gardent ses identifiants). Réactivables dans
+-- l'admin dès qu'un portrait autorisé est fourni.
+update public.guests
+set is_active = false
+where image_url is null
+  and artist_name in (
+    'Booskap', 'Izi Life', 'Joe Young', 'Liim''s', 'OZAKI & Blitza', 'Zlatan & BabyDaiz',
+    'Kwaku DMC, Reggie, O''Kenneth & Beeztrap KOTM'
+  );
+
+-- Contrôle : 14 lignes attendues, puis les guests actifs encore en monogramme (0 attendu).
 select artist_name, image_url from public.guests
 where image_url in (
   '/images/guests/3xdavs-jr.webp', '/images/guests/asapjo.webp', '/images/guests/dmc-south.webp',
