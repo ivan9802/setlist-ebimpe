@@ -317,6 +317,10 @@ export const t = {
     until: (date: string, time: string) => `Jusqu'au ${date} à ${time}`,
     legend: 'Ton choix',
     versus: 'contre',
+    vs: 'VS',
+    rank: (n: number) => `Choix ${n}`,
+    picked: 'Mon choix',
+    myPick: (labels: string) => `Ta sélection : ${labels}`,
     submit: 'Valider mon vote',
     sending: 'Envoi…',
     choose: 'Choisis une option avant de valider.',
@@ -556,6 +560,8 @@ export const t = {
     castingTitle: 'Le casting de',
     /** RG-GST-05, sur l'image elle-même : elle circule sans la page qui l'explique. */
     castingWish: 'Des souhaits de fans, pas une annonce de programmation.',
+    castingCount: (n: number) => `Mon casting · ${n} artiste${n > 1 ? 's' : ''}`,
+    castingCta: 'Et toi, qui veux-tu voir sur scène ?',
   },
 
   /** Cartes d'un vote (ADR-015) : personnelle (mon choix) et collective (résultats). */
@@ -582,6 +588,9 @@ export const t = {
     period: (from: string, to: string) => (from === to ? `le ${from}` : `du ${from} au ${to}`),
     ctaWho: 'Et toi, tu choisis qui ?',
     ctaWhat: 'Et toi, tu choisis quoi ?',
+    othersWere: 'les autres :',
+    resultsKicker: 'Les résultats des Ultras',
+    participationsLabel: (n: number) => (n > 1 ? 'participations' : 'participation'),
     results: 'Résultats du vote',
     participations: (count: string, n: number) =>
       `${count} ${n > 1 ? 'participations' : 'participation'}`,

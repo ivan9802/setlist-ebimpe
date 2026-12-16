@@ -1,14 +1,13 @@
-// Cartes d'un vote (ADR-015, ADR-020) : deux modèles génériques, personnelle (mes choix, 6 au plus)
-// ou collective (résultats, 6 premiers), pour un duel, une chanson d'entrée ou une question. Trois
-// formats : carte 1 080 × 1 350, story 1 080 × 1 920 et carré 1 080 × 1 080 (DEF-20). Rendues hors
-// écran à leur taille réelle puis exportées en PNG (renderPng). 100 % typographiques : guests en
-// monogrammes (UC-14). La carte personnelle peut porter un pseudo saisi par le fan, affiché
-// seulement (ADR-020, DEF-27) ; la carte collective n'en porte jamais et n'existe qu'au-dessus du seuil.
+// Cartes d'un vote (ADR-015, ADR-020), refondues dans le langage de la set-list : deux modèles
+// bien distincts. Personnelle : en-tête sur le fond de scène, puis la feuille crème scotchée qui
+// porte le choix de l'Ultra, numéroté dans son ordre. Collective : un tableau d'affichage sans
+// feuille, total des participations, classement et barres sur 100 %, au-dessus du seuil seulement.
+// Trois formats : carte 1 080 × 1 350, story 1 080 × 1 920 et carré 1 080 × 1 080 (DEF-20), rendus
+// hors écran à leur taille réelle puis exportés en PNG (renderPng). Guests : portrait validé pour
+// les images partagées (DEF-34), monogramme sinon. Le pseudo est affiché, jamais envoyé (ADR-020).
 import { Fragment, useRef, type Ref } from 'react'
 import type { VoteChallengeKind } from '../../../shared/api-types.ts'
-import { guestMonogram } from '../../components/guests/GuestCard.tsx'
 import { GuestPortrait } from '../../components/guests/GuestPortrait.tsx'
-import { Tape } from '../../components/ui/Tape.tsx'
 import {
   CARD_HEIGHT,
   CARD_WIDTH,
@@ -16,6 +15,7 @@ import {
   STORY_HEIGHT,
   STORY_OFFSET,
 } from '../share/ShareCard.tsx'
+import { cardHalo, pad2, PaperSheet } from '../share/CardPaper.tsx'
 import { useFitDown } from '../share/useFitDown.ts'
 import { cx } from '../../lib/cx.ts'
 import { formatDate, formatNumber, formatPercent, formatTime } from '../../lib/format.ts'
@@ -24,9 +24,8 @@ import { t } from '../../lib/messages.fr.ts'
 const c = t.voteCard
 const MARGIN = 72
 const INNER = CARD_WIDTH - 2 * MARGIN
-/** Sur la carte collective, les 6 premiers ; la suite est résumée. Idem pour mes choix. */
+/** Sur la carte collective, les 6 premières réponses ; la suite est résumée. */
 export const RESULTS_SHOWN = 6
-export const CHOICES_SHOWN = 6
 /** Le carré est la carte réduite à 80 % : 1 350 × 0,8 = 1 080. */
 export const SQUARE_SIZE = 1080
 const SQUARE_SCALE = SQUARE_SIZE / CARD_HEIGHT
@@ -86,8 +85,7 @@ export function rankResults<T extends { responses: number }>(lines: readonly T[]
     .map((x) => x.line)
 }
 
-const halo = (top: number) =>
-  `radial-gradient(circle 760px at 960px ${330 + top}px, rgb(255 77 61 / 0.22), rgb(255 77 61 / 0.08) 55%, transparent)`
+const halo = cardHalo
 
 export function VoteCard(props: VoteCardProps) {
   const { ref, format } = props
@@ -115,39 +113,63 @@ export function VoteCard(props: VoteCardProps) {
           ...(square ? { transform: `scale(${SQUARE_SCALE})`, transformOrigin: 'top center' } : {}),
         }}
       >
-        {props.variant === 'personal' ? (
-          <Personal {...props} />
-        ) : (
-          <>
-            <Header {...props} />
-            <Results {...props} />
-          </>
-        )}
+        {props.variant === 'personal' ? <Personal {...props} /> : <Results {...props} />}
         <Footer {...props} />
       </div>
     </div>
   )
 }
 
-function Header({ kind, title, question }: Common) {
+/**
+ * En-tête commun aux deux modèles : campagne, type et période du défi, titre, question complète.
+ * `k` resserre le titre et la question quand le contenu déborde, sans descendre sous 75 %.
+ */
+function CardHead({
+  kind,
+  title,
+  question,
+  period,
+  k,
+  kicker,
+}: Pick<Common, 'kind' | 'title' | 'question'> & {
+  period?: PersonalProps['period']
+  k: number
+  /** Grande ligne rouge au-dessus du titre (carte collective : « Les résultats des Ultras »). */
+  kicker?: string | undefined
+}) {
   return (
     <>
-      <p className="absolute top-[72px] left-[72px] text-[28px] leading-none font-semibold tracking-[0.08em] text-signal uppercase">
+      <p className="text-[28px] leading-none font-semibold tracking-[0.08em] text-signal uppercase">
         {t.card.eyebrow}
       </p>
-      <p className="absolute top-[118px] left-[72px] text-[30px] leading-none font-semibold tracking-[0.06em] uppercase">
+      <p className="mt-[18px] text-[26px] leading-none font-semibold tracking-[0.06em] text-paper/85 uppercase">
         {t.vote.kind[kind]}
+        {period && ` · ${c.period(formatDate(period.startsAt), formatDate(period.endsAt))}`}
       </p>
+      {kicker && (
+        <p
+          data-part="kicker"
+          className="mt-[22px] font-display leading-[0.9] font-black text-signal uppercase"
+          style={{ fontSize: Math.round(64 * k) }}
+        >
+          {kicker}
+        </p>
+      )}
       <p
-        className="absolute top-[168px] left-[72px] line-clamp-2 font-display leading-[0.92] font-black uppercase"
-        style={{ width: INNER, fontSize: fitFontSize(title, 84, INNER * 2, 0.5) }}
+        data-part="title"
+        className={cx(
+          'font-display leading-[0.95] font-black uppercase [overflow-wrap:anywhere]',
+          kicker ? 'mt-[10px]' : 'mt-[16px]',
+        )}
+        style={{ fontSize: Math.round(fitFontSize(title, kicker ? 64 : 84, INNER * 2, 0.5) * k) }}
       >
         {title}
       </p>
-      {kind === 'poll' && question && (
+      {question && (
         <p
-          className="absolute top-[340px] left-[72px] truncate text-[26px] leading-none text-paper/80"
-          style={{ width: INNER }}
+          data-part="question"
+          className="mt-[16px] border-l-[6px] border-signal pl-[20px] leading-[1.2] font-semibold text-paper/90 [overflow-wrap:anywhere]"
+          style={{ fontSize: Math.max(24, Math.round(30 * k)) }}
         >
           {question}
         </p>
@@ -156,37 +178,22 @@ function Header({ kind, title, question }: Common) {
   )
 }
 
-/** En-tête de la feuille : « Mon choix », ou « Les choix de » suivi du pseudo en grand. */
-function PaperLabel({ label, nickname }: { label: string; nickname: string | null }) {
-  const labelClass =
-    'text-[24px] leading-none font-semibold tracking-[0.08em] text-signal-ink uppercase'
-  if (!nickname) return <p className={labelClass}>{label}</p>
-  return (
-    <>
-      <p className={labelClass}>{c.choicesOf}</p>
-      <p
-        data-part="nickname"
-        className="mt-[10px] font-display leading-[0.9] font-black whitespace-nowrap uppercase"
-        style={{ fontSize: fitFontSize(nickname, NICKNAME_MAX_PX, 784) }}
-      >
-        {nickname}
-      </p>
-    </>
-  )
-}
-
 /** Le pseudo, au plus grand : 72 px (24 caractères : environ 58 px, sur une ligne). */
 export const NICKNAME_MAX_PX = 72
-/** Jusqu'à 6 options, toutes sont présentées, mon choix mis en évidence ; au-delà, mes choix seuls. */
+/** Jusqu'à 6 options, les autres propositions sont rappelées en toutes lettres sous mes choix. */
 export const OPTIONS_SHOWN = 6
 /** Bas du contenu : au-dessus de l'appel à voter et du pied de carte. */
 const BODY_LIMIT = CARD_HEIGHT - 290
+/** Carte collective : au-dessus du rappel du souhait et du lien. */
+const RESULTS_LIMIT = CARD_HEIGHT - 214
 
 /**
- * Carte personnelle (mission cartes, DEF-33, DEF-34) : compréhensible sans le message qui
- * l'accompagne. Campagne, type et période du défi, titre, question complète, options proposées
- * (portraits validés ou monogrammes), choix de l'Ultra signalé « Mon choix », pseudo s'il en a
- * saisi un. Rien n'est coupé : le texte se resserre (useFitDown) tant que le contenu déborde.
+ * Carte personnelle (refonte des cartes, DEF-33, DEF-34) : une affiche dans le langage de la
+ * set-list. En-tête sur le fond de scène, puis la feuille crème scotchée qui porte le choix de
+ * l'Ultra : « Le choix de » et son pseudo (ADR-020 : affiché, jamais envoyé), ses réponses
+ * numérotées dans son ordre, les autres propositions rappelées. Duel : les deux guests face à face
+ * sur la feuille, portrait validé ou monogramme, mon choix encadré. Rien n'est coupé : le texte se
+ * resserre (useFitDown) tant que le contenu déborde.
  */
 function Personal(props: Common & PersonalProps) {
   const { kind, title, question, choices, period } = props
@@ -194,7 +201,8 @@ function Personal(props: Common & PersonalProps) {
   const nickname = props.nickname || null
   const chosen = new Set(choices)
   const duel = kind === 'guest_duel' && options.length === 2
-  const listAll = !duel && options.length >= 2 && options.length <= OPTIONS_SHOWN
+  const others = options.filter((o) => !chosen.has(o.label))
+  const images = new Map(options.map((o) => [o.label, o.image]))
   const bodyRef = useRef<HTMLDivElement>(null)
   const step = useFitDown(
     bodyRef,
@@ -202,9 +210,10 @@ function Personal(props: Common & PersonalProps) {
     10,
     `${choices.join('|')}#${nickname ?? ''}#${options.map((o) => o.label).join('|')}#${question ?? ''}`,
   )
-  // La liste se resserre la première ; le titre et la question gardent un corps lisible.
+  // La feuille se resserre la première ; l'en-tête garde un corps lisible.
   const k = Math.max(0.5, 1 - 0.07 * step)
   const kh = Math.max(0.75, 1 - 0.03 * step)
+  const label = choices.length > 1 ? c.myChoices : c.myChoice
   return (
     <div
       ref={bodyRef}
@@ -212,75 +221,91 @@ function Personal(props: Common & PersonalProps) {
       className="absolute top-[72px] left-[72px] flex flex-col"
       style={{ width: INNER }}
     >
-      <p className="text-[28px] leading-none font-semibold tracking-[0.08em] text-signal uppercase">
-        {t.card.eyebrow}
-      </p>
-      <p className="mt-[18px] text-[26px] leading-none font-semibold tracking-[0.06em] uppercase">
-        {t.vote.kind[kind]}
-        {period && ` · ${c.period(formatDate(period.startsAt), formatDate(period.endsAt))}`}
-      </p>
-      <p
-        data-part="title"
-        className="mt-[16px] font-display leading-[0.95] font-black uppercase [overflow-wrap:anywhere]"
-        style={{ fontSize: Math.round(fitFontSize(title, 84, INNER * 2, 0.5) * kh) }}
-      >
-        {title}
-      </p>
-      {question && (
-        <p
-          data-part="question"
-          className="mt-[14px] leading-[1.2] text-paper/85 [overflow-wrap:anywhere]"
-          style={{ fontSize: Math.max(24, Math.round(30 * kh)) }}
-        >
-          « {question} »
+      <CardHead kind={kind} title={title} question={question} period={period} k={kh} />
+      <PaperSheet className="relative mt-[56px] ml-[8px] w-[920px] rotate-[1deg] px-[48px] pt-[40px] pb-[36px] text-ink">
+        <p className="text-[24px] leading-none font-semibold tracking-[0.08em] text-signal-ink uppercase">
+          {nickname ? c.choiceOf : label}
         </p>
-      )}
-      {duel ? (
-        <Duel options={options} chosen={chosen} k={k} />
-      ) : listAll ? (
-        <OptionList options={options} chosen={chosen} k={k} />
-      ) : (
-        <ChoiceList choices={choices} total={options.length} nickname={nickname} k={k} />
-      )}
-      {(duel || listAll) && (
-        <div data-part="choice" className="mt-[28px]">
-          <p className="text-[24px] leading-none font-semibold tracking-[0.08em] text-signal uppercase">
-            {nickname
-              ? choices.length > 1
-                ? c.choicesOf
-                : c.choiceOf
-              : choices.length > 1
-                ? c.myChoices
-                : c.myChoice}
-          </p>
-          {nickname && (
-            <p
-              data-part="nickname"
-              className="mt-[8px] font-display leading-[0.95] font-black whitespace-nowrap text-signal uppercase"
-              style={{ fontSize: Math.round(fitFontSize(nickname, 56, INNER) * k) }}
-            >
-              {nickname}
-            </p>
-          )}
+        {nickname && (
           <p
-            className="mt-[10px] font-display leading-[0.95] font-black uppercase [overflow-wrap:anywhere]"
-            style={{ fontSize: Math.round(fitFontSize(choices.join(' · '), 72, INNER) * k) }}
+            data-part="nickname"
+            className="mt-[8px] font-display leading-[0.9] font-black whitespace-nowrap uppercase"
+            style={{
+              fontSize: Math.round(fitFontSize(nickname, NICKNAME_MAX_PX, 800) * Math.max(k, 0.8)),
+            }}
           >
-            {choices.join(' · ')}
+            {nickname}
           </p>
-        </div>
-      )}
+        )}
+        {duel ? (
+          <Duel options={options} chosen={chosen} k={k} />
+        ) : (
+          <ol
+            data-part="choices"
+            className="mt-[22px] flex flex-col"
+            style={{ gap: Math.round(14 * k) }}
+          >
+            {choices.map((choice, i) => {
+              const image = images.get(choice)
+              return (
+                <li key={choice} className="flex items-center gap-[20px]">
+                  <span
+                    className="w-[84px] shrink-0 font-display leading-none font-black text-signal-ink"
+                    style={{ fontSize: Math.round(52 * k) }}
+                  >
+                    {pad2(i + 1)}
+                  </span>
+                  {image && (
+                    <GuestPortrait
+                      src={image}
+                      name={choice}
+                      className=""
+                      monogramClassName="hidden"
+                      style={{ width: Math.round(76 * k), height: Math.round(76 * k) }}
+                    />
+                  )}
+                  <span
+                    className="min-w-0 font-display leading-[1] font-black uppercase [overflow-wrap:anywhere]"
+                    style={{
+                      fontSize: Math.round(Math.max(40, fitFontSize(choice, 72, 640)) * k),
+                    }}
+                  >
+                    {choice}
+                  </span>
+                </li>
+              )
+            })}
+          </ol>
+        )}
+        {!duel && options.length > choices.length && (
+          <p
+            data-part="others"
+            className="mt-[22px] border-t-2 border-ink/80 pt-[14px] leading-[1.25] text-ink/70 [overflow-wrap:anywhere]"
+            style={{ fontSize: Math.max(22, Math.round(26 * k)) }}
+          >
+            <span className="font-semibold tracking-[0.06em] text-signal-ink uppercase">
+              {c.among(options.length)}
+            </span>
+            {options.length <= OPTIONS_SHOWN && (
+              <>
+                {' · '}
+                {c.othersWere} {others.map((o) => o.label).join(' · ')}
+              </>
+            )}
+          </p>
+        )}
+      </PaperSheet>
     </div>
   )
 }
 
-/** Badge « Mon choix » sur l'option retenue : on ne le confond pas avec un résultat collectif. */
+/** Badge « Mon choix » sur le guest retenu d'un duel. */
 function ChoiceBadge({ className }: { className?: string }) {
   return (
     <span
       data-part="badge"
       className={cx(
-        'rounded-control bg-signal px-[14px] py-[6px] text-[22px] leading-none font-semibold tracking-[0.08em] text-night uppercase',
+        'bg-signal-ink px-[14px] py-[7px] text-[22px] leading-none font-semibold tracking-[0.08em] text-paper uppercase',
         className,
       )}
     >
@@ -289,7 +314,7 @@ function ChoiceBadge({ className }: { className?: string }) {
   )
 }
 
-/** Duel : les deux guests face à face, à égalité, « VS » entre eux ; mon choix encadré. */
+/** Duel : les deux guests face à face, « VS » entre eux ; mon choix encadré de rouge, l'autre en retrait. */
 function Duel({
   options,
   chosen,
@@ -299,17 +324,17 @@ function Duel({
   chosen: Set<string>
   k: number
 }) {
-  const portrait = Math.round(300 * k)
+  const portrait = Math.round(264 * k)
   return (
-    <div data-part="duel" className="mt-[40px] flex items-center justify-between">
+    <div data-part="duel" className="mt-[34px] flex items-center justify-between">
       {options.map((option, i) => {
         const mine = chosen.has(option.label)
         return (
           <Fragment key={option.label}>
             {i === 1 && (
               <span
-                className="font-display leading-none font-black text-signal"
-                style={{ fontSize: Math.round(88 * k) }}
+                className="font-display leading-none font-black text-signal-ink"
+                style={{ fontSize: Math.round(80 * k) }}
               >
                 {c.vs}
               </span>
@@ -317,8 +342,8 @@ function Duel({
             <div
               data-mine={mine || undefined}
               className={cx(
-                'relative flex w-[380px] flex-col items-center rounded-paper border-[6px] px-[16px] pt-[28px] pb-[20px]',
-                mine ? 'border-signal bg-signal/10' : 'border-paper/25',
+                'relative flex w-[330px] flex-col items-center border-[6px] px-[14px] pt-[26px] pb-[18px]',
+                mine ? 'border-signal-ink bg-signal/10' : 'border-ink/15 opacity-75',
               )}
             >
               {mine && <ChoiceBadge className="absolute -top-[20px]" />}
@@ -326,12 +351,14 @@ function Duel({
                 src={option.image}
                 name={option.label}
                 className=""
-                monogramClassName="grid place-items-center rounded-paper bg-stage font-display leading-none font-black text-tape"
-                style={{ width: portrait, height: portrait, fontSize: Math.round(150 * k) }}
+                monogramClassName="grid place-items-center bg-ink font-display leading-none font-black text-paper"
+                style={{ width: portrait, height: portrait, fontSize: Math.round(132 * k) }}
               />
               <p
-                className="mt-[16px] text-center font-display leading-[0.95] font-black uppercase [overflow-wrap:anywhere]"
-                style={{ fontSize: Math.round(fitFontSize(option.label, 52, 340) * k) }}
+                className="mt-[14px] text-center font-display leading-[0.95] font-black uppercase [overflow-wrap:anywhere]"
+                style={{
+                  fontSize: Math.round(Math.max(30, fitFontSize(option.label, 50, 290)) * k),
+                }}
               >
                 {option.label}
               </p>
@@ -343,102 +370,16 @@ function Duel({
   )
 }
 
-/** Jusqu'à 6 options : toutes, dans l'ordre de l'admin ; les miennes sur fond clair, badge à droite. */
-function OptionList({
-  options,
-  chosen,
-  k,
-}: {
-  options: readonly VoteCardOption[]
-  chosen: Set<string>
-  k: number
-}) {
-  const thumb = Math.round(72 * k)
-  return (
-    <ul data-part="options" className="mt-[32px] flex flex-col" style={{ gap: Math.round(12 * k) }}>
-      {options.map((option) => {
-        const mine = chosen.has(option.label)
-        return (
-          <li
-            key={option.label}
-            data-mine={mine || undefined}
-            className={cx(
-              'flex items-center gap-[20px] rounded-paper px-[20px]',
-              mine ? 'bg-paper text-ink' : 'border-2 border-paper/25 text-paper/85',
-            )}
-            style={{ paddingBlock: Math.round(12 * k) }}
-          >
-            {option.guest && (
-              <GuestPortrait
-                src={option.image}
-                name={option.label}
-                className=""
-                monogramClassName="grid shrink-0 place-items-center rounded-paper bg-stage font-display leading-none font-black text-tape"
-                style={{ width: thumb, height: thumb, fontSize: Math.round(32 * k) }}
-              />
-            )}
-            <span
-              className="min-w-0 flex-1 font-display leading-[1] font-black uppercase [overflow-wrap:anywhere]"
-              style={{ fontSize: Math.round(fitFontSize(option.label, 44, 560) * k) }}
-            >
-              {option.label}
-            </span>
-            {mine && <ChoiceBadge className="shrink-0" />}
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
-/** Plus de 6 options : mes choix seuls, tous, dans mon ordre, rappel du nombre de propositions. */
-function ChoiceList({
-  choices,
-  total,
-  nickname,
-  k,
-}: {
-  choices: readonly string[]
-  total: number
-  nickname: string | null
-  k: number
-}) {
-  return (
-    <div
-      data-part="paper"
-      className="paper relative mt-[48px] ml-[14px] w-[896px] rotate-[1deg] px-[56px] pt-[44px] pb-[44px] text-ink"
-    >
-      <Tape
-        variant={0}
-        className="absolute -top-[22px] left-[52px] h-[54px] w-[154px] rotate-[5deg]"
-      />
-      <PaperLabel label={choices.length > 1 ? c.myChoices : c.myChoice} nickname={nickname} />
-      {total > 0 && (
-        <p className="mt-[10px] text-[24px] leading-none font-semibold text-ink/70">
-          {c.among(total)}
-        </p>
-      )}
-      <ol className="mt-[20px] flex flex-col" style={{ gap: Math.round(12 * k) }}>
-        {choices.map((label, i) => (
-          <li key={label} className="flex items-baseline gap-[20px]">
-            <span className="w-[44px] shrink-0 font-display text-[40px] leading-none font-black text-signal-ink">
-              {i + 1}
-            </span>
-            <span
-              className="min-w-0 font-display leading-[1.05] font-black uppercase [overflow-wrap:anywhere]"
-              style={{ fontSize: Math.round(fitFontSize(label, 60, 720) * k) }}
-            >
-              {label}
-            </span>
-          </li>
-        ))}
-      </ol>
-    </div>
-  )
-}
-
+/**
+ * Carte collective (refonte des cartes) : un tableau d'affichage sur le fond de scène, sans feuille,
+ * pour qu'on ne la confonde pas avec un choix personnel. Total des participations en très grand,
+ * réponses classées, pourcentages et barres sur 100 %. Chiffres de la base seulement, au-dessus du
+ * seuil (VoteShare) ; les 6 premières réponses, la suite résumée.
+ */
 function Results({
   kind,
+  title,
+  question,
   multiple,
   results,
   participations,
@@ -447,59 +388,86 @@ function Results({
   const ranked = rankResults(results)
   const shown = kind === 'guest_duel' ? ranked.slice(0, 2) : ranked.slice(0, RESULTS_SHOWN)
   const rest = ranked.length - shown.length
-  const max = Math.max(...shown.map((r) => r.percent), 1)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const step = useFitDown(
+    bodyRef,
+    RESULTS_LIMIT,
+    10,
+    `${shown.map((r) => `${r.label}:${r.percent}`).join('|')}#${question ?? ''}`,
+  )
+  const k = Math.max(0.55, 1 - 0.06 * step)
+  const kh = Math.max(0.75, 1 - 0.03 * step)
   return (
-    <div className="absolute top-[400px] left-[72px]" style={{ width: INNER }}>
-      <p className="text-[26px] leading-none font-semibold tracking-[0.08em] text-signal uppercase">
-        {c.results}
+    <div
+      ref={bodyRef}
+      data-part="body"
+      className="absolute top-[72px] left-[72px] flex flex-col"
+      style={{ width: INNER }}
+    >
+      <CardHead kind={kind} title={title} question={question} k={kh} kicker={c.resultsKicker} />
+      <p
+        data-part="total"
+        className="mt-[34px] flex items-baseline gap-[18px] border-y-2 border-paper/25 py-[18px]"
+      >
+        <span
+          className="font-display leading-none font-black text-paper tabular-nums"
+          style={{ fontSize: Math.round(96 * k) }}
+        >
+          {formatNumber(participations)}
+        </span>
+        <span className="text-[28px] leading-[1.1] font-semibold tracking-[0.06em] text-paper/85 uppercase">
+          {c.participationsLabel(participations)}
+        </span>
       </p>
-      <ol className="mt-[28px] flex flex-col gap-[22px]">
+      <ol
+        data-part="ranking"
+        className="mt-[30px] flex flex-col"
+        style={{ gap: Math.round(26 * k) }}
+      >
         {shown.map((line, i) => (
-          <li key={line.optionId} className="grid grid-cols-[1fr_auto] items-baseline gap-x-[24px]">
-            <span className="flex min-w-0 items-baseline gap-[18px]">
-              {kind === 'guest_duel' && (
-                <span
-                  aria-hidden="true"
-                  className="font-display text-[64px] leading-none font-black text-tape"
-                >
-                  {guestMonogram(line.label)}
-                </span>
-              )}
-              <span
-                className={cx(
-                  'truncate leading-none font-black uppercase',
-                  i === 0 ? 'font-display text-[52px]' : 'font-display text-[40px]',
-                )}
-              >
-                {line.label}
-              </span>
+          <li
+            key={line.optionId}
+            className="grid grid-cols-[auto_1fr_auto] items-baseline gap-x-[20px]"
+          >
+            <span
+              className="font-display leading-none font-black text-signal"
+              style={{ fontSize: Math.round((i === 0 ? 56 : 44) * k) }}
+            >
+              {pad2(i + 1)}
+            </span>
+            <span
+              className="min-w-0 font-display leading-[1] font-black uppercase [overflow-wrap:anywhere]"
+              style={{
+                fontSize: Math.round(
+                  Math.max(40, fitFontSize(line.label, i === 0 ? 60 : 46, 640)) * k,
+                ),
+              }}
+            >
+              {line.label}
             </span>
             <span
               className={cx(
-                'font-display leading-none font-black',
-                i === 0 ? 'text-[64px] text-signal' : 'text-[46px]',
+                'font-display leading-none font-black tabular-nums',
+                i === 0 && 'text-signal',
               )}
+              style={{ fontSize: Math.round((i === 0 ? 64 : 48) * k) }}
             >
               {formatPercent(line.percent)}
             </span>
-            <span
-              aria-hidden="true"
-              className={cx(
-                'col-span-2 mt-[10px] block h-[12px]',
-                i === 0 ? 'bg-signal' : 'bg-paper/60',
-              )}
-              style={{ width: `${Math.max((line.percent / max) * 100, 2)}%` }}
-            />
+            {/* Barre sur 100 % : la longueur se lit sans calcul, même à plusieurs réponses. */}
+            <span aria-hidden="true" className="col-span-3 mt-[12px] block h-[16px] bg-paper/12">
+              <span
+                className={cx('block h-full', i === 0 ? 'bg-signal' : 'bg-paper/70')}
+                style={{ width: `${Math.min(100, Math.max(line.percent, 1))}%` }}
+              />
+            </span>
           </li>
         ))}
       </ol>
       {rest > 0 && (
         <p className="mt-[22px] text-[28px] leading-none font-semibold">{c.others(rest)}</p>
       )}
-      <p className="mt-[34px] text-[30px] leading-none font-semibold uppercase">
-        {c.participations(formatNumber(participations), participations)}
-      </p>
-      <p className="mt-[12px] text-[24px] leading-none text-muted">
+      <p className="mt-[24px] text-[24px] leading-[1.25] text-muted">
         {c.computedAt(formatDate(computedAt), formatTime(computedAt))}
         {multiple && ` · ${c.multiple}`}
       </p>

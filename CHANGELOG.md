@@ -4,6 +4,14 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Modifié (refonte graphique des cartes de casting et de défis)
+
+- `CardPaper` : feuille crème scotchée, halo et numérotation communs à la set-list, au casting et aux défis ; léger grain de papier (`.card-paper`).
+- Story « Mon casting » : « Le casting de » et le pseudo en très grand, guests numérotés en rouge sur la feuille, le premier sur fond rouge, « Mon casting · N artistes », « Et toi, qui veux-tu voir sur scène ? ». Aucun nom coupé, aucun portrait.
+- Carte personnelle d'un défi : la feuille porte « Le choix de » et le pseudo, mes choix numérotés dans mon ordre, les autres propositions rappelées ; duel face à face sur la feuille.
+- Carte collective : tableau d'affichage sans feuille, « Les résultats des Ultras », total des participations en très grand, classement et barres sur 100 %.
+- Page de vote : question mise en avant, options en blocs numérotés, option choisie sur fond crème avec son rang, jauge du choix multiple, rappel « Ton choix » au-dessus du bouton. Transitions coupées si le téléphone demande moins d'animations.
+
 ### Modifié (cartes de défi lisibles seules)
 
 - Carte personnelle d'un vote : campagne, type et période du défi, titre, question complète ; duel en face à face avec « VS », portrait validé ou monogramme, choix encadré et badge « Mon choix » ; jusqu'à 6 options, toutes présentées ; au-delà, tous les choix de l'Ultra, sans « + N autres » ; pseudo, puis « Et toi, tu choisis qui ? » (ou « quoi ? »).

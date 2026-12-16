@@ -86,15 +86,33 @@ const VOTES = [
   {
     id: 'vote-entree',
     height: 1350,
-    badges: 1,
-    texts: ["Y'a pas drap", 'Et toi, tu choisis quoi ?'],
+    badges: 0,
+    texts: ["Y'a pas drap", 'Et toi, tu choisis quoi ?', 'Tchoukou Tchoukou Drill'],
   },
-  { id: 'vote-question-guests', height: 1350, badges: 3, texts: ['Guest sans portrait'] },
+  {
+    id: 'vote-question-guests',
+    height: 1350,
+    badges: 0,
+    texts: ['Guest sans portrait', 'Le choix de', 'Philipayne'],
+  },
   {
     id: 'vote-question-longue',
     height: 1350,
     badges: 0,
     texts: ['parmi 20 propositions', 'Guest proposé numéro 10'],
+  },
+  // Carte collective : pas d'appel à voter, le contenu s'arrête au-dessus du rappel du souhait.
+  {
+    id: 'resultats-duel',
+    height: 1350,
+    badges: 0,
+    texts: ['Les résultats des Ultras', /1\s250/, /58\s%/, /42\s%/],
+  },
+  {
+    id: 'resultats-question-story',
+    height: 1920,
+    badges: 0,
+    texts: ['Les résultats des Ultras', '125', '+ 2 autres', "Kwaku DMC, Reggie, O'Kenneth"],
   },
 ]
 
@@ -118,10 +136,11 @@ test.describe('cartes de défi : contexte, options et choix lisibles (DEF-33, DE
       const layout = await root.evaluate((el) => {
         const frame = el.querySelector('[data-part="body"]')?.parentElement as HTMLElement
         const body = el.querySelector('[data-part="body"]') as HTMLElement
-        const cta = el.querySelector('[data-part="cta"]') as HTMLElement
+        const below = (el.querySelector('[data-part="cta"]') ??
+          el.querySelector('[data-part="footer"]')) as HTMLElement
         return {
           bodyBottom: body.offsetTop + body.offsetHeight,
-          ctaTop: cta.offsetTop,
+          ctaTop: below.offsetTop,
           clipped: [...body.querySelectorAll('p, span, li')].filter(
             (n) => (n as HTMLElement).scrollWidth > (n as HTMLElement).clientWidth + 1,
           ).length,
@@ -145,6 +164,64 @@ test.describe('cartes de défi : contexte, options et choix lisibles (DEF-33, DE
       if (out) {
         await mkdir(out, { recursive: true })
         await writeFile(path.join(out, `${card.id}.png`), png)
+      }
+    })
+  }
+})
+
+test.describe('story « Mon casting » : affiche personnelle, aucun nom coupé', () => {
+  test.skip(({ isMobile }) => isMobile)
+
+  for (const n of [3, 5, 10]) {
+    test(`casting-${n} : ${n} artistes numérotés, la feuille au-dessus de l’appel`, async ({
+      page,
+    }, info) => {
+      const id = `casting-${n}`
+      await page.goto(`/__cartes?carte=${id}`)
+      const root = page.locator(`[data-card="${id}"]`)
+      await expect(root.locator('[data-part="paper"]')).toBeAttached()
+      await page.evaluate(() => document.fonts.ready)
+      await expect(root.locator('[data-part="paper"] li')).toHaveCount(n)
+      await expect(root.locator('[data-part="counts"]')).toHaveText(
+        new RegExp(`Mon casting · ${n} artistes`, 'i'),
+      )
+      const layout = await root.evaluate((el) => {
+        const paper = el.querySelector('[data-part="paper"]') as HTMLElement
+        const cta = el.querySelector('[data-part="cta"]') as HTMLElement
+        const nick = el.querySelector('[data-part="nickname"]') as HTMLElement
+        return {
+          paperBottom: paper.offsetTop + paper.offsetHeight,
+          ctaTop: cta.offsetTop,
+          nickFits: nick.scrollWidth <= 936,
+          clipped: [...paper.querySelectorAll('li span')].filter(
+            (s) => (s as HTMLElement).scrollWidth > (s as HTMLElement).clientWidth + 1,
+          ).length,
+          minFont: Math.min(
+            ...[...paper.querySelectorAll('li span')].map((s) =>
+              parseFloat(getComputedStyle(s).fontSize),
+            ),
+          ),
+          images: el.querySelectorAll('img').length,
+        }
+      })
+      info.annotations.push({ type: 'mise en page', description: JSON.stringify(layout) })
+      expect(layout.clipped).toBe(0)
+      expect(layout.nickFits).toBe(true)
+      expect(layout.paperBottom).toBeLessThanOrEqual(layout.ctaTop - 16)
+      expect(layout.minFont).toBeGreaterThanOrEqual(24)
+      expect(layout.images).toBe(0)
+
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', { name: `PNG ${id}` }).click(),
+      ])
+      const png = await readFile(await download.path())
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1920])
+      await writeFile(info.outputPath(`${id}.png`), png)
+      const out = process.env.CARTES_OUT
+      if (out) {
+        await mkdir(out, { recursive: true })
+        await writeFile(path.join(out, `${id}.png`), png)
       }
     })
   }
