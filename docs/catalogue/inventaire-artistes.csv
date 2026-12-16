@@ -1,15 +1,15 @@
 role,id_guest_preprod,nom,photo,url_photo,statut,source,titres_en_featuring_prod
-guest,138,3xdavs & JR,non,,non validé (DEF-34 : à valider dans l’admin),à renseigner,0
+guest,138,3xdavs & JR,oui,/images/guests/3xdavs-jr.webp,non validé (DEF-34 : à valider dans l’admin),fichier fourni par le porteur,0
 guest,71,Abra Cadabra,oui,/images/guests/abra-cadabra.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
 guest,56,Albinny,oui,/images/guests/albinny.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,3
-guest,136,AsapJo,non,,non validé (DEF-34 : à valider dans l’admin),à renseigner,3
+guest,136,AsapJo,oui,/images/guests/asapjo.webp,non validé (DEF-34 : à valider dans l’admin),fichier fourni par le porteur,3
 guest,76,Bamby,oui,/images/guests/bamby.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
 guest,78,Black M,oui,/images/guests/black-m.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
 guest,146,Booskap,non,,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
-guest,143,Dehmo & Hache-P,non,,non validé (DEF-34 : à valider dans l’admin),à renseigner,0
+guest,143,Dehmo & Hache-P,oui,/images/guests/dehmo-hache-p.webp,non validé (DEF-34 : à valider dans l’admin),fichier fourni par le porteur,0
 guest,85,Diane DDDD,oui,/images/guests/diane-dddd.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
-guest,140,DMC SOUTH,non,,non validé (DEF-34 : à valider dans l’admin),à renseigner,0
-guest,57,døpelym,non,,non validé (DEF-34 : à valider dans l’admin),à renseigner,3
+guest,140,DMC SOUTH,oui,/images/guests/dmc-south.webp,non validé (DEF-34 : à valider dans l’admin),fichier fourni par le porteur,0
+guest,57,døpelym,oui,/images/guests/dopelym.webp,non validé (DEF-34 : à valider dans l’admin),fichier fourni par le porteur,3
 guest,87,ElGrandeToto,oui,/images/guests/elgrandetoto.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
 guest,89,elyslime!,oui,/images/guests/elyslime.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
 guest,62,Enfant Noir,oui,/images/guests/enfant-noir.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,2
@@ -22,12 +22,12 @@ guest,94,Ivorian Doll,oui,/images/guests/ivorian-doll.webp,non validé (DEF-34 :
 guest,95,Izi Life,non,,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
 guest,53,J-Haine,oui,/images/guests/j-haine.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,13
 guest,96,Jay Bahd,oui,/images/guests/jay-bahd.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
-guest,144,Jeune Morty,non,,non validé (DEF-34 : à valider dans l’admin),à renseigner,0
+guest,144,Jeune Morty,oui,/images/guests/jeune-morty.webp,non validé (DEF-34 : à valider dans l’admin),fichier fourni par le porteur,0
 guest,149,Joe Young,non,,non validé (DEF-34 : à valider dans l’admin),à renseigner,0
 guest,97,Jojo le Barbu,oui,/images/guests/jojo-le-barbu.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
 guest,99,Jr La Melo,oui,/images/guests/jr-la-melo.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
 guest,59,Kadja,oui,/images/guests/kadja.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,3
-guest,145,KAGE & Lamoula$,non,,non validé (DEF-34 : à valider dans l’admin),à renseigner,0
+guest,145,KAGE & Lamoula$,oui,/images/guests/kage-lamoula.webp,non validé (DEF-34 : à valider dans l’admin),fichier fourni par le porteur,0
 guest,65,Kerchak,oui,/images/guests/kerchak.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,2
 guest,142,Kodes,oui,/images/guests/kodes.webp,non validé (DEF-34 : à valider dans l’admin),"Wikimedia Commons, VL., CC BY 3.0",2
 guest,148,"Kwaku DMC, Reggie, O'Kenneth & Beeztrap KOTM",non,,non validé (DEF-34 : à valider dans l’admin),à renseigner,0
@@ -36,7 +36,7 @@ guest,66,La Mano 1.9,oui,/images/guests/la-mano-1-9.webp,non validé (DEF-34 : �
 guest,104,La Rvfleuze,oui,/images/guests/la-rvfleuze.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
 guest,106,Le Juiice,oui,/images/guests/le-juiice.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
 guest,108,Leto,oui,/images/guests/leto.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
-guest,109,LEVELSANTANA,non,,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
+guest,109,LEVELSANTANA,oui,/images/guests/levelsantana.webp,non validé (DEF-34 : à valider dans l’admin),fichier fourni par le porteur,1
 guest,110,Liim's,non,,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
 guest,111,Lil Berete,oui,/images/guests/lil-berete.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
 guest,112,M24,oui,/images/guests/m24.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
@@ -44,10 +44,10 @@ guest,113,Minz,oui,/images/guests/minz.webp,non validé (DEF-34 : à valider dan
 guest,141,Ninho (avec No Pain No Gain),oui,/images/guests/ninho.webp,non validé (DEF-34 : à valider dans l’admin),"Wikimedia Commons, Fab_Photo_29, CC BY-SA 2.0",0
 guest,139,OZAKI & Blitza,non,,non validé (DEF-34 : à valider dans l’admin),à renseigner,0
 guest,54,Philipayne,oui,/images/guests/philipayne.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,9
-guest,121,Saamou,non,,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
+guest,121,Saamou,oui,/images/guests/saamou.webp,non validé (DEF-34 : à valider dans l’admin),fichier fourni par le porteur,1
 guest,124,Sheff G,oui,/images/guests/sheff-g.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
 guest,125,SK 07,oui,/images/guests/sk-07.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
-guest,126,SLAI,non,,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
+guest,126,SLAI,oui,/images/guests/slai.webp,non validé (DEF-34 : à valider dans l’admin),fichier fourni par le porteur,1
 guest,127,Stonebwoy,oui,/images/guests/stonebwoy.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,1
 guest,137,Suspect 95,oui,/images/guests/suspect-95.webp,non validé (DEF-34 : à valider dans l’admin),"Wikimedia Commons, Aman ADO, CC BY-SA 4.0",2
 guest,61,Tchaikabo,oui,/images/guests/tchaikabo.webp,non validé (DEF-34 : à valider dans l’admin),à renseigner,3
@@ -60,7 +60,7 @@ featuring,,1ULTRAX,non,,photo absente (DEF-35 : inventaire seulement),,1
 featuring,,3xdavs,non,,photo absente (DEF-35 : inventaire seulement),,1
 featuring,,Ariel Sheney,non,,photo absente (DEF-35 : inventaire seulement),,1
 featuring,,Aura Corp,non,,photo absente (DEF-35 : inventaire seulement),,1
-featuring,,Aya Nakamura,non,,photo absente (DEF-35 : inventaire seulement),,1
+guest,,Aya Nakamura,oui,/images/guests/aya-nakamura.webp,non validé (DEF-34 : à valider dans l’admin),fichier fourni par le porteur,1
 featuring,,BabyDaiz,non,,photo absente (DEF-35 : inventaire seulement),,1
 featuring,,Beeztrap KOTM,non,,photo absente (DEF-35 : inventaire seulement),,2
 featuring,,Blitza,non,,photo absente (DEF-35 : inventaire seulement),,1
