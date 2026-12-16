@@ -2,7 +2,7 @@
 -- par la base, aucune donnée personnelle, guests additionnés dans la tribune. Données : ids 2501+.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(16);
 
 insert into public.guests (id, artist_name, is_active) overriding system value
 select 2500 + i, 'Guest casting ' || i, i <> 12 from generate_series(1, 12) as i;
@@ -94,6 +94,21 @@ select is(
    from public.stats_snapshot s, jsonb_array_elements(s.payload -> 'guests') as e
    where s.id = 1 and (e ->> 'guestId')::integer = 2503),
   10, 'top guests : un guest choisi seulement en casting y figure, avec ses 10 choix'
+);
+
+-- Guest désactivé (sans portrait autorisé) : retiré du top public, ses choix restent comptés.
+update public.guests set is_active = false where id = 2503;
+select private.build_stats_snapshot();
+select is(
+  (select count(*)::integer
+   from public.stats_snapshot s, jsonb_array_elements(s.payload -> 'guests') as e
+   where s.id = 1 and (e ->> 'guestId')::integer = 2503),
+  0, 'top guests : un guest désactivé n''est plus affiché'
+);
+select is(
+  (select (payload -> 'totals' ->> 'castings')::integer from public.stats_snapshot where id = 1),
+  (select count(*)::integer from public.castings where status = 'valid'),
+  'guest désactivé : les castings qui le citent restent comptés'
 );
 
 select * from finish();

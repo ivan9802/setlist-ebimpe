@@ -8,6 +8,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 - Portraits de 10 guests à partir des fichiers fournis par le porteur (3xdavs & JR, AsapJo, DMC SOUTH, døpelym, Dehmo & Hache-P, Jeune Morty, KAGE & Lamoula$, LEVELSANTANA, Saamou, SLAI) et d'Aya Nakamura, ajoutée comme guest ; WebP 400 × 400.
 - `supabase/restauration/portraits-guests.sql` : un seul script pour les 13 portraits et l'ajout d'Aya Nakamura ; désactive les 7 guests restés sans portrait (réactivables dans l'admin). Remplace `portraits-licence-libre.sql`.
+- Migration `20261218000100_classements_guests_actifs.sql` : les guests désactivés ne figurent plus dans le top guests ni dans le top des duos ; leurs choix restent comptés en base et le pourcentage garde le même dénominateur.
 
 ### Ajouté (casting compté, DEF-36)
 
