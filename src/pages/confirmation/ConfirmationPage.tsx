@@ -10,7 +10,7 @@ import { SetlistSheet } from '../../components/playlist/SetlistSheet.tsx'
 import { TicketStub } from '../../components/share/TicketStub.tsx'
 import { UnavailableSetlist } from '../../components/share/UnavailableSetlist.tsx'
 import { Banner } from '../../components/ui/Banner.tsx'
-import { Button } from '../../components/ui/Button.tsx'
+import { Button, ButtonLink } from '../../components/ui/Button.tsx'
 import { Skeleton } from '../../components/ui/Skeleton.tsx'
 import { useToast } from '../../components/ui/Toast.tsx'
 import { useCatalog } from '../../features/catalog/useCatalog.ts'
@@ -141,6 +141,9 @@ function Confirmation({ code, setlist }: { code: string; setlist: Setlist }) {
 
         <ResultsSnapshot className="mx-auto mt-10 max-w-md" />
 
+        {/* Autre participation, facultative : proposée seulement si cette set-list est sans guest. */}
+        {setlist.guests.length === 0 && <CastingInvite />}
+
         <div className="mx-auto mt-10 max-w-md">
           <Button onClick={restart} fullWidth>
             {/* Mots entiers : « SET-LIST » ne se coupe pas au trait d'union sur un écran étroit. */}
@@ -158,6 +161,25 @@ function Confirmation({ code, setlist }: { code: string; setlist: Setlist }) {
         <IndependenceNote short className="mt-8 text-center" />
       </div>
     </div>
+  )
+}
+
+function CastingInvite() {
+  const { catalog } = useCatalog()
+  if (!catalog || catalog.guests.length === 0) return null
+  return (
+    <section
+      aria-labelledby="invitation-casting"
+      className="mx-auto mt-10 max-w-md rounded-paper border border-paper/20 p-4"
+    >
+      <h2 id="invitation-casting" className="font-display text-[1.5rem] font-black uppercase">
+        {t.confirmation.castingTitle}
+      </h2>
+      <p className="mt-1 text-[0.9375rem] text-muted">{t.confirmation.castingText}</p>
+      <ButtonLink to="/casting" variant="secondary" fullWidth className="mt-4">
+        {t.confirmation.castingCta}
+      </ButtonLink>
+    </section>
   )
 }
 

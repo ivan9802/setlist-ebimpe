@@ -88,7 +88,7 @@ test.describe('défis de vote', () => {
 
     await page.getByRole('radio', { name: /Artiste Test Alpha/ }).check()
     await page.getByRole('button', { name: 'Valider mon vote' }).click()
-    await expect(page.getByRole('heading', { name: 'Vote enregistré' })).toBeFocused()
+    await expect(page.getByRole('heading', { name: 'Ton choix est fait' })).toBeFocused()
     await expect(page.getByText('Ton choix : Artiste Test Alpha')).toBeVisible()
 
     await page.getByRole('button', { name: 'VOTER ENCORE' }).click()
@@ -201,7 +201,7 @@ test.describe('défis de vote', () => {
     await page.getByRole('button', { name: 'Valider mon vote' }).click()
 
     // 14 : confirmation de tous les choix, puis revote avec une clé neuve.
-    await expect(page.getByRole('heading', { name: 'Vote enregistré' })).toBeFocused()
+    await expect(page.getByRole('heading', { name: 'Ton choix est fait' })).toBeFocused()
     await expect(
       page.getByText('Tes choix : Artiste Test Bêta, Artiste Test Alpha, Artiste Test Delta'),
     ).toBeVisible()

@@ -16,7 +16,7 @@ import { TribuneSection } from './TribuneSection.tsx'
 import { VotesSection } from './VotesSection.tsx'
 
 export function HomePage() {
-  const { catalog } = useCatalog()
+  const { catalog, limits } = useCatalog()
   const { data: stats } = useStats()
   const opening = useRef<HTMLElement>(null)
 
@@ -32,14 +32,17 @@ export function HomePage() {
         eventLabel={catalog?.campaign.eventLabel ?? t.home.eventLabel}
         participations={participations}
         casting={guests.length > 0}
+        maxTracks={limits.maxTracks}
       />
+      {/* Défi du jour, choix de la communauté, autres défis, ce qui est à partager, puis le détail
+          des deux participations et le rappel. */}
       <ChallengeSection closed={closed} />
+      <TribuneSection stats={stats} />
       <VotesSection />
       <MySetlistSection />
       {!closed && <SheetSection catalog={catalog} />}
-      <TribuneSection stats={stats} />
       {!closed && guests.length > 0 && <CastingSection guests={guests} />}
-      {!closed && <RecallSection />}
+      {!closed && <RecallSection casting={guests.length > 0} />}
       {!closed && <StickyCta watch={opening} participations={participations} />}
     </>
   )

@@ -142,7 +142,7 @@ test.describe('CA-NF-04 : parcours complet au clavier seul', () => {
     desktopOnly(info)
     const submit = await mockSubmit(page)
     await page.goto('/')
-    await tabTo(page, page.getByRole('link', { name: 'Composer ma set-list' }).first())
+    await tabTo(page, page.getByRole('link', { name: /Je compose ma set-list/ }).first())
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/composer\/morceaux$/)
 

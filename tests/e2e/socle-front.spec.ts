@@ -44,7 +44,10 @@ test.describe('socle front (phase 1)', () => {
     page,
   }) => {
     await page.goto('/')
-    await page.getByRole('link', { name: 'Composer ma set-list' }).first().click()
+    await page
+      .getByRole('link', { name: /Je compose ma set-list/ })
+      .first()
+      .click()
     await expect(page).toHaveURL(/\/composer\/morceaux$/)
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
   })

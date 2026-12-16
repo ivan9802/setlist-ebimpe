@@ -313,6 +313,25 @@ function Vote({ id }: { id: number }) {
             </Button>
             <p className="mt-2 text-caption text-muted">{v.againNote}</p>
           </div>
+          {/* Les autres participations, facultatives et indépendantes du vote. */}
+          {catalog?.campaign.isOpen !== false && (
+            <nav aria-label={v.alsoLabel} className="mt-6 flex flex-wrap gap-x-5">
+              <Link
+                to="/composer/morceaux"
+                className="inline-flex min-h-11 items-center text-[0.9375rem] font-semibold underline underline-offset-4"
+              >
+                {v.alsoSetlist}
+              </Link>
+              {(catalog?.guests.length ?? 0) > 0 && (
+                <Link
+                  to="/casting"
+                  className="inline-flex min-h-11 items-center text-[0.9375rem] font-semibold underline underline-offset-4"
+                >
+                  {v.alsoGuests}
+                </Link>
+              )}
+            </nav>
+          )}
         </section>
       ) : (
         <form onSubmit={onSubmit} noValidate className="mt-7">

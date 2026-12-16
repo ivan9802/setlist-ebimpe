@@ -96,8 +96,11 @@ describe('/defis/:id/voter', () => {
     expect(screen.queryByRole('img')).toBeNull()
     fireEvent.click(screen.getByRole('radio', { name: /Artiste Test Bêta/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Valider mon vote' }))
-    expect(await screen.findByRole('heading', { name: 'Vote enregistré' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Ton choix est fait' })).toBeTruthy()
     expect(screen.getByText('Ton choix : Artiste Test Bêta')).toBeTruthy()
+    // Les autres participations, proposées sans être imposées (guests : seulement s'il y en a).
+    const also = await screen.findByRole('navigation', { name: 'Participer autrement' })
+    expect(within(also).getByRole('link', { name: 'Composer ma set-list' })).toBeTruthy()
     expect(post).toHaveBeenCalledWith(
       '/api/challenges/4/responses',
       expect.objectContaining({ optionIds: [42], turnstileToken: 'jeton', website: '' }),
@@ -151,7 +154,7 @@ describe('/defis/:id/voter', () => {
 
     fireEvent.click(screen.getByRole('radio', { name: /Artiste Test Bêta/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Valider mon vote' }))
-    await screen.findByRole('heading', { name: 'Vote enregistré' })
+    await screen.findByRole('heading', { name: 'Ton choix est fait' })
     expect(container.querySelector('section img[src="/images/guests/beta.webp"]')).toBeTruthy()
     await waitFor(() => expect(renderPng).toHaveBeenCalled())
     for (const [card] of renderPng.mock.calls) expect(card.querySelector('img')).toBeNull()
@@ -427,7 +430,7 @@ describe('carte avec pseudo (DEF-27)', () => {
     renderAt('/defis/4/voter')
     fireEvent.click(await screen.findByRole('radio', { name: /Artiste Test Bêta/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Valider mon vote' }))
-    await screen.findByRole('heading', { name: 'Vote enregistré' })
+    await screen.findByRole('heading', { name: 'Ton choix est fait' })
   }
   const field = () => screen.getByPlaceholderText('Entre ton pseudo Ultra') as HTMLInputElement
   const lastCard = () => renderPng.mock.calls.at(-1)?.[0]
@@ -568,7 +571,7 @@ describe('carte avec pseudo (DEF-27)', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: /Gamma/ }))
     fireEvent.click(screen.getByRole('checkbox', { name: /Alpha/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Valider mon vote' }))
-    await screen.findByRole('heading', { name: 'Vote enregistré' })
+    await screen.findByRole('heading', { name: 'Ton choix est fait' })
     fireEvent.change(field(), { target: { value: 'Ultra Multi' } })
     fireEvent.click(screen.getByRole('button', { name: 'METTRE MON PSEUDO SUR LA CARTE' }))
     await waitFor(() => expect(renderPng).toHaveBeenCalled())
