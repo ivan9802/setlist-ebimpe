@@ -4,12 +4,18 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (portraits des guests)
+
+- Portraits de 10 guests à partir des fichiers fournis par le porteur (3xdavs & JR, AsapJo, DMC SOUTH, døpelym, Dehmo & Hache-P, Jeune Morty, KAGE & Lamoula$, LEVELSANTANA, Saamou, SLAI) et d'Aya Nakamura, ajoutée comme guest ; WebP 400 × 400.
+- `supabase/restauration/portraits-guests.sql` : un seul script pour les 13 portraits et l'ajout d'Aya Nakamura ; désactive les 7 guests restés sans portrait (réactivables dans l'admin). Remplace `portraits-licence-libre.sql`.
+- Migration `20261218000100_classements_guests_actifs.sql` : les guests désactivés ne figurent plus dans le top guests ni dans le top des duos ; leurs choix restent comptés en base et le pourcentage garde le même dénominateur.
+
 ### Ajouté (casting compté, DEF-36)
 
 - Migration `20261217000100_castings.sql` : table `castings` (guests, clé d'idempotence, sans pseudo), fonction `submit_casting` (campagne ouverte, 1 à `max_guests`, guests actifs, sans doublon), instantané des statistiques avec `totals.castings` et un top guests qui additionne set-lists et castings.
 - Worker : `POST /api/casting` (origine, débit, champ piège, Turnstile action « casting », schéma partagé `CastingSchema`).
 - `/casting` : « Valider mon casting » envoie les guests (jamais le pseudo) ; « TON CASTING EST ENREGISTRÉ. » ; erreur affichée, nouvel essai avec la même clé après une panne.
-- Portraits sous licence libre de Kodes, Ninho et Suspect 95 (Wikimedia Commons), crédités dans les mentions légales ; script `supabase/restauration/portraits-licence-libre.sql` pour les renseigner dans le catalogue.
+- Portraits sous licence libre de Kodes, Ninho et Suspect 95 (Wikimedia Commons), crédités dans les mentions légales ; script `supabase/restauration/portraits-guests.sql` pour les renseigner dans le catalogue.
 
 ### Modifié (deux participations indépendantes : set-list et guests)
 
