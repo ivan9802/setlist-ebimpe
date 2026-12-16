@@ -4,6 +4,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Modifié (guests sans set-list mis en avant)
+
+- En-tête : lien « Casting » à côté de « Résultats », dès que la campagne a des guests à choisir.
+- Accueil : bouton « Choisir juste mes guests » sous « Composer ma set-list » ; dans la section casting, `/casting` devient le bouton principal, le compositeur un lien.
+- Choix des titres : « Juste tes guests ? Ta carte casting », sur une place réservée (aucun décalage, CA-NF-01).
+
 ### Modifié (refonte graphique des cartes de casting et de défis)
 
 - `CardPaper` : feuille crème scotchée, halo et numérotation communs à la set-list, au casting et aux défis ; léger grain de papier (`.card-paper`).

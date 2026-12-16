@@ -35,16 +35,17 @@ export function CastingSection({ guests }: { guests: CatalogGuest[] }) {
       <p className="sr-only">{t.home.castingSr(names.join(', '))}</p>
 
       <div className="gutter-x mt-6 flex max-w-[calc(28rem+2*var(--gutter))] flex-col gap-4">
+        {/* Porte principale : les guests seuls, sans set-list, en story « Mon casting ». */}
+        <p className="text-[1.0625rem] leading-snug font-semibold">{t.home.castingPitch}</p>
         <p className="text-[0.9375rem] text-muted">{t.home.castingNote}</p>
-        <ButtonLink to="/composer/guests" variant="secondary" fullWidth>
+        <ButtonLink to="/casting" fullWidth>
           {t.home.castingCta}
         </ButtonLink>
-        {/* Sans set-list : juste la story « Mon casting », faite sur le téléphone. */}
         <Link
-          to="/casting"
+          to="/composer/guests"
           className="min-h-11 content-center text-center text-[0.875rem] font-semibold underline underline-offset-4"
         >
-          {t.casting.homeLink}
+          {t.home.castingInSetlist}
         </Link>
       </div>
     </section>

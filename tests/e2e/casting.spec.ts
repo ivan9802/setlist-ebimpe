@@ -23,7 +23,8 @@ test('accueil → carte casting : guests, pseudo, story PNG, aucun dépôt (320 
   })
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/')
-  await page.getByRole('link', { name: 'Juste ma carte casting, sans set-list' }).click()
+  // Mis en avant dès le haut de l'accueil, sans passer par le compositeur.
+  await page.getByRole('link', { name: 'Choisir juste mes guests' }).click()
   await expect(page).toHaveURL(/\/casting$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Ma carte casting' })).toBeVisible()
 
@@ -53,4 +54,18 @@ test('accueil → carte casting : guests, pseudo, story PNG, aucun dépôt (320 
   expect(await overflow(page)).toBeLessThanOrEqual(0)
   // Aucune écriture : ni set-list, ni vote, ni pseudo envoyé.
   expect(writes).toEqual([])
+})
+
+test('« Casting » dans l’en-tête et depuis le choix des titres, à 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto('/resultats')
+  const nav = page.getByRole('navigation', { name: 'Navigation principale' })
+  await nav.getByRole('link', { name: 'Casting' }).click()
+  await expect(page).toHaveURL(/\/casting$/)
+  await expect(nav.getByRole('link', { name: 'Casting' })).toHaveAttribute('aria-current', 'page')
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+
+  await page.goto('/composer/morceaux')
+  await page.getByRole('link', { name: 'Ta carte casting' }).click()
+  await expect(page).toHaveURL(/\/casting$/)
 })

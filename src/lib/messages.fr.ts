@@ -58,6 +58,7 @@ export const t = {
     brand: 'HIMRA ULTRA',
     brandLabel: "HIMRA Ultra Tracklist Experience, retour à l'accueil",
     results: 'Résultats',
+    casting: 'Casting',
     nav: 'Navigation principale',
   },
 
@@ -148,6 +149,10 @@ export const t = {
     castingNote: 'Des souhaits de fans, pas une annonce de programmation.',
     castingSr: (names: string) => `Guests proposés : ${names}.`,
     castingCta: 'Choisir mes guests',
+    castingPitch:
+      'Pas besoin de composer une set-list : choisis tes guests, signe avec ton pseudo, partage ta story.',
+    castingInSetlist: 'Ou les ajouter à une set-list complète',
+    castingOnly: 'Choisir juste mes guests',
     // Séquence 5 · Rappel et barre collante (maquette 01b)
     recallTitle: ['À TOI DE', 'COMPOSER.'] as const,
     // Set-list déjà déposée depuis cet appareil
@@ -202,6 +207,8 @@ export const t = {
   },
 
   tracks: {
+    castingOnly: 'Juste tes guests ?',
+    castingOnlyLink: 'Ta carte casting',
     title: 'CHOISIS TES TITRES',
     search: 'Chercher un titre',
     searchPlaceholder: 'Titre, featuring, album…',
@@ -372,7 +379,6 @@ export const t = {
     shareText: (url: string) =>
       `Mon casting rêvé pour HIMRA au stade d'Ebimpé. Fais le tien : ${url}`,
     fileName: 'mon-casting-himra.png',
-    homeLink: 'Juste ma carte casting, sans set-list',
   },
 
   recap: {

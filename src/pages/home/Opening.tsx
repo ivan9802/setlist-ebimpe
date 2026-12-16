@@ -12,6 +12,8 @@ import { useCountUp } from './useCountUp.ts'
 type Props = {
   ref?: Ref<HTMLElement>
   closed: boolean
+  /** Des guests à choisir : le bouton « Choisir juste mes guests » apparaît. */
+  casting?: boolean
   eventLabel: string
   /** null tant que le nombre n'est pas connu : « … » occupe la place, sans fausse valeur. */
   participations: number | null
@@ -67,7 +69,7 @@ function Counter({ value, label }: { value: number | null; label: (n: number) =>
   )
 }
 
-export function Opening({ ref, closed, eventLabel, participations }: Props) {
+export function Opening({ ref, closed, eventLabel, participations, casting = false }: Props) {
   // Lecture pure au rendu ; le drapeau de session est posé après l'affichage.
   const [intro] = useState(isFirstVisitOfSession)
   useEffect(markIntroSeen, [])
@@ -114,6 +116,12 @@ export function Opening({ ref, closed, eventLabel, participations }: Props) {
             <ButtonLink to="/composer/morceaux" fullWidth>
               {t.home.cta}
             </ButtonLink>
+            {/* Seconde porte d'entrée : les guests seuls, sans composer de set-list. */}
+            {casting && (
+              <ButtonLink to="/casting" variant="secondary" fullWidth className="mt-2">
+                {t.home.castingOnly}
+              </ButtonLink>
+            )}
             <ButtonLink to="/resultats" variant="link">
               {t.home.results}
             </ButtonLink>
