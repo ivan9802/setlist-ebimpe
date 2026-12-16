@@ -117,9 +117,20 @@ export const t = {
   home: {
     // Séquence 1 · Ouverture (maquette 01)
     eventLabel: "26.12 · Stade d'Ebimpé",
-    title: 'EBIMPÉ SE PRÉPARE.',
-    promise: 'LES ULTRA DÉCIDENT.',
-    hook: 'Le 26 décembre, Ebimpé chante. Dis ce que tu veux entendre.',
+    title: 'EBIMPÉ VA TREMBLER.',
+    promise: "CE SOIR-LÀ, C'EST AUSSI TON SHOW.",
+    /** Les deux participations, indépendantes : l'une, l'autre ou les deux. */
+    paths: 'Deux façons de participer',
+    pathSetlist: {
+      kicker: 'Ta set-list',
+      cta: 'Je compose ma set-list',
+      line: (max: number) => `Jusqu'à ${max} titres. Dans ton ordre.`,
+    },
+    pathGuests: {
+      kicker: 'Tes guests',
+      cta: 'Je choisis mes guests',
+      line: 'Qui veux-tu voir monter sur scène ?',
+    },
     cta: 'Composer ma set-list',
     results: 'Voir les résultats',
     counterLabel: (n: number) =>
@@ -152,9 +163,8 @@ export const t = {
     castingPitch:
       'Pas besoin de composer une set-list : choisis tes guests, signe avec ton pseudo, partage ta story.',
     castingInSetlist: 'Ou les ajouter à une set-list complète',
-    castingOnly: 'Choisir juste mes guests',
     // Séquence 5 · Rappel et barre collante (maquette 01b)
-    recallTitle: ['À TOI DE', 'COMPOSER.'] as const,
+    recallTitle: ['À TOI DE', 'JOUER.'] as const,
     // Set-list déjà déposée depuis cet appareil
     mySetlist: {
       eyebrow: 'Ta set-list',
@@ -335,13 +345,16 @@ export const t = {
     countError:
       'Le nombre de choix ne correspond plus à la consigne. Vérifie ta sélection et valide à nouveau.',
     multipleNote: 'Plusieurs réponses possibles : le total des pourcentages dépasse 100 %.',
-    doneTitle: 'Vote enregistré',
+    doneTitle: 'Ton choix est fait',
     doneChoice: (labels: readonly string[]) =>
       labels.length > 1 ? `Tes choix : ${labels.join(', ')}` : `Ton choix : ${labels[0] ?? ''}`,
     again: 'VOTER ENCORE',
     otherTitle: 'Les autres défis en cours',
     noOther: 'Aucun autre défi en cours pour l’instant.',
     againNote: 'Tu peux voter à nouveau : chaque participation compte.',
+    alsoLabel: 'Participer autrement',
+    alsoSetlist: 'Composer ma set-list',
+    alsoGuests: 'Choisir mes guests',
     results: 'Voir les résultats',
     participationsNote: 'Les résultats comptent des participations, pas des personnes.',
     guestsNote: 'Ce sont des souhaits de fans, pas une annonce.',
@@ -364,18 +377,36 @@ export const t = {
 
   /** /casting : guests et pseudo, carte faite sur le téléphone, rien n'est envoyé. */
   casting: {
-    title: 'Ma carte casting',
-    intro: (max: number) =>
-      `Choisis jusqu'à ${max} guests, signe avec ton pseudo : ta story est prête à partager. Rien n'est envoyé ni compté.`,
+    eyebrow: 'Ton casting rêvé',
+    title: 'QUI VEUX-TU VOIR SUR SCÈNE ?',
+    intro:
+      'Si tu pouvais choisir les artistes aux côtés de HIMRA à Ebimpé, qui inviterais-tu ? Pas besoin de set-list.',
+    local: "Ta carte se fait sur ton téléphone : rien n'est envoyé ni compté.",
+    search: 'Chercher un artiste',
+    searchPlaceholder: 'Nom de l’artiste',
+    noMatch: (q: string) => `Aucun artiste ne correspond à « ${q} ».`,
+    left: (n: number) =>
+      n === 0 ? 'Casting complet' : n === 1 ? 'Encore 1 choix' : `Encore ${n} choix`,
+    next: 'Voir mon casting',
+    recapTitle: 'TON CASTING EST PRÊT ?',
+    recapIntro: 'Dans l’ordre où tu les as choisis. Le premier est en tête de ta carte.',
+    recapLabel: 'Mon casting, dans l’ordre',
+    remove: (name: string) => `Retirer ${name}`,
+    back: 'Modifier mes choix',
+    home: "Retour à l'accueil",
     nickname: 'Ton pseudo',
     nicknameHelp: 'Écrit seulement sur ta carte : il reste sur ton téléphone.',
     nicknameRequired: 'Choisis un pseudo pour signer ta carte.',
     needGuest: 'Choisis au moins un guest.',
-    create: 'Créer ma carte',
-    readyTitle: 'Ta carte est prête',
+    create: 'Créer ma carte casting',
+    readyEyebrow: 'Ta carte casting',
+    readyTitle: 'TON CASTING EST PRÊT.',
+    previewAlt: (nickname: string, n: number) =>
+      `Aperçu de ta carte : le casting de ${nickname}, ${n} ${plural(n, 'guest', 'guests')}.`,
     download: 'Télécharger ma story',
     edit: 'Modifier mon casting',
-    fullSetlist: 'Composer une set-list complète',
+    fullSetlist: 'Composer ma set-list',
+    fullSetlistNote: 'Une autre participation, facultative : les titres que tu veux entendre.',
     shareText: (url: string) =>
       `Mon casting rêvé pour HIMRA au stade d'Ebimpé. Fais le tien : ${url}`,
     fileName: 'mon-casting-himra.png',
@@ -432,6 +463,9 @@ export const t = {
     unavailableText:
       'Elle a été retirée par son auteur ou par la modération. Compose la tienne : il suffit de deux minutes.',
     compose: 'Composer ma set-list',
+    castingTitle: 'Et tes guests ?',
+    castingText: 'Les artistes que tu veux voir sur scène, sur une carte à partager. Facultatif.',
+    castingCta: 'Choisir mes guests',
   },
 
   /** Bandeau hors connexion (maquette 11). */

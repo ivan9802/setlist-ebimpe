@@ -61,10 +61,15 @@ describe('accueil, campagne ouverte (maquette 01)', () => {
 
   it('montre le slogan, le compteur réel et le bouton principal (CA-01)', async () => {
     renderHome()
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('EBIMPÉ SE PRÉPARE.')
-    expect(screen.getByText('LES ULTRA DÉCIDENT.')).toBeTruthy()
-    const [cta] = screen.getAllByRole('link', { name: 'Composer ma set-list' })
-    expect(cta?.getAttribute('href')).toBe('/composer/morceaux')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('EBIMPÉ VA TREMBLER.')
+    expect(screen.getByText("CE SOIR-LÀ, C'EST AUSSI TON SHOW.")).toBeTruthy()
+    // Deux participations indépendantes, côte à côte en tête de page.
+    const paths = await screen.findByRole('navigation', { name: 'Deux façons de participer' })
+    const [setlist, guests] = within(paths).getAllByRole('link')
+    expect(setlist?.textContent).toMatch(/^Ta set-listJe compose ma set-listJusqu'à 20 titres/)
+    expect(setlist?.getAttribute('href')).toBe('/composer/morceaux')
+    expect(guests?.textContent).toMatch(/Je choisis mes guestsQui veux-tu voir monter sur scène/)
+    expect(guests?.getAttribute('href')).toBe('/casting')
     expect(
       await screen.findByText('4 812 set-lists déposées par les ULTRA', {
         normalizer: (s) => s.replace(/\s/g, ' '),
@@ -109,9 +114,9 @@ describe('accueil, campagne ouverte (maquette 01)', () => {
     expect(screen.getByRole('link', { name: 'Choisir mes guests' }).getAttribute('href')).toBe(
       '/casting',
     )
-    expect(
-      screen.getByRole('link', { name: 'Choisir juste mes guests' }).getAttribute('href'),
-    ).toBe('/casting')
+    expect(screen.getByRole('link', { name: 'Je choisis mes guests' }).getAttribute('href')).toBe(
+      '/casting',
+    )
     expect(
       screen
         .getByRole('link', { name: 'Ou les ajouter à une set-list complète' })

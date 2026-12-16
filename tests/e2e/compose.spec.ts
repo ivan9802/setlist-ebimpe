@@ -55,7 +55,10 @@ test.describe('récapitulatif et dépôt (maquettes 05 et 05b)', () => {
   }) => {
     const submit = await mockSubmit(page, [{ status: 201, code: FIXTURE_CODE }])
     await page.goto('/')
-    await page.getByRole('link', { name: 'Composer ma set-list' }).first().click()
+    await page
+      .getByRole('link', { name: /Je compose ma set-list/ })
+      .first()
+      .click()
     await expect(page).toHaveURL(/\/composer\/morceaux$/)
     await page.getByRole('button', { name: 'Ajouter Nuit de stade' }).click()
     await page.getByRole('button', { name: 'Ajouter Éclaté' }).click()

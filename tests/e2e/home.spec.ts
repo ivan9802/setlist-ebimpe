@@ -14,12 +14,12 @@ test.describe('accueil (maquettes 01, 01b, 01c)', () => {
     await page.setViewportSize({ width: 360, height: 640 })
     await page.goto('/')
     await expect(
-      page.getByRole('heading', { level: 1, name: 'EBIMPÉ SE PRÉPARE.' }),
+      page.getByRole('heading', { level: 1, name: 'EBIMPÉ VA TREMBLER.' }),
     ).toBeInViewport()
     await expect(page.getByText(/4\s812/).first()).toBeInViewport()
-    await expect(page.getByRole('link', { name: 'Composer ma set-list' }).first()).toBeInViewport({
-      ratio: 1,
-    })
+    // Les deux participations, côte à côte, entièrement visibles sans défiler.
+    for (const name of [/Je compose ma set-list/, /Je choisis mes guests/])
+      await expect(page.getByRole('link', { name }).first()).toBeInViewport({ ratio: 1 })
   })
 
   test('récit complet, sans violation axe sérieuse ni défilement horizontal', async ({ page }) => {
@@ -64,7 +64,7 @@ test.describe('accueil (maquettes 01, 01b, 01c)', () => {
       page.getByRole('heading', { level: 1, name: 'LES SET-LISTS SONT CLOSES.' }),
     ).toBeVisible()
     await expect(page.getByRole('link', { name: 'Voir les résultats' }).first()).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Composer ma set-list' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: /ompose.? ma set-list/ })).toHaveCount(0)
     expect(await seriousViolations(page)).toEqual([])
   })
 

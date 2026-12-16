@@ -4,6 +4,13 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Modifié (deux participations indépendantes : set-list et guests)
+
+- Accueil : « EBIMPÉ VA TREMBLER. » ; deux blocs côte à côte, de même poids, « Je compose ma set-list » et « Je choisis mes guests », visibles sans défiler dès 320 px. Ordre : défi du jour, tribune, autres défis, set-list à partager, principe, casting, rappel (deux boutons).
+- `/casting` en trois temps : choix (recherche sans accents, barre du bas avec le compte et « Voir mon casting »), récapitulatif « TON CASTING EST PRÊT ? » dans l'ordre de choix (retirer, modifier, pseudo), puis « TON CASTING EST PRÊT. » avec l'aperçu de la story. Les guests choisis restent sur le téléphone (localStorage) ; le pseudo n'est gardé nulle part. Toujours rien d'envoyé ni compté (DEF-28).
+- Confirmation de set-list sans guest : « Et tes guests ? », invitation facultative vers `/casting`.
+- Vote : « Ton choix est fait » remplace « Vote enregistré » ; liens « Composer ma set-list » et « Choisir mes guests » sous la confirmation.
+
 ### Modifié (guests sans set-list mis en avant)
 
 - En-tête : lien « Casting » à côté de « Résultats », dès que la campagne a des guests à choisir.

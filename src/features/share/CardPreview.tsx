@@ -9,10 +9,13 @@ export function CardPreview({
   image,
   status,
   alt,
+  story = false,
 }: {
   image: Blob | null
   status: ImageStatus
   alt: string
+  /** Story 1 080 × 1 920 (carte casting) plutôt que la carte portrait 1 080 × 1 350. */
+  story?: boolean
 }) {
   // Lu en data: (autorisé par la CSP) : pas d'URL blob: à révoquer, l'aperçu suit l'image en cours.
   const [preview, setPreview] = useState<{ from: Blob; url: string } | null>(null)
@@ -25,7 +28,9 @@ export function CardPreview({
   }, [image])
   const src = image && preview?.from === image ? preview.url : null
 
-  const frame = 'mx-auto mt-4 block aspect-[1080/1350] w-full max-w-[20rem]'
+  const frame = story
+    ? 'mx-auto mt-4 block aspect-[1080/1920] w-full max-w-[16rem]'
+    : 'mx-auto mt-4 block aspect-[1080/1350] w-full max-w-[20rem]'
   if (src) {
     return <img src={src} alt={alt} className={`${frame} rounded-paper shadow-lg`} />
   }
