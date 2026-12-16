@@ -104,9 +104,20 @@ describe('accueil, campagne ouverte (maquette 01)', () => {
     renderHome()
     expect(await screen.findByText(/^Guests proposés : Artiste Test Alpha, /)).toBeTruthy()
     expect(screen.getByText('Des souhaits de fans, pas une annonce de programmation.')).toBeTruthy()
+    // Les guests sans set-list, mis en avant : bouton principal de la section et seconde porte du
+    // haut de page, en plus du lien vers le compositeur.
     expect(screen.getByRole('link', { name: 'Choisir mes guests' }).getAttribute('href')).toBe(
-      '/composer/guests',
+      '/casting',
     )
+    expect(
+      screen.getByRole('link', { name: 'Choisir juste mes guests' }).getAttribute('href'),
+    ).toBe('/casting')
+    expect(
+      screen
+        .getByRole('link', { name: 'Ou les ajouter à une set-list complète' })
+        .getAttribute('href'),
+    ).toBe('/composer/guests')
+    expect(screen.getByText(/^Pas besoin de composer une set-list/)).toBeTruthy()
   })
 })
 

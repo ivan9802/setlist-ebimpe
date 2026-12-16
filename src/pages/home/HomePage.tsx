@@ -31,6 +31,7 @@ export function HomePage() {
         closed={closed}
         eventLabel={catalog?.campaign.eventLabel ?? t.home.eventLabel}
         participations={participations}
+        casting={guests.length > 0}
       />
       <ChallengeSection closed={closed} />
       <VotesSection />

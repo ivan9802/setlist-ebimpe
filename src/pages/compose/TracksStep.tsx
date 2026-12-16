@@ -5,7 +5,7 @@
 // Aides au choix : recherche dans le titre, le featuring et l'album ; « Les plus choisis »
 // (classement de get_stats, dès qu'il est public) .
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import type { Catalog, CatalogProject, TrackType } from '../../../shared/api-types.ts'
 import { SetlistSheetFrame } from '../../components/playlist/SetlistSheetFrame.tsx'
 import { SortablePlaylist, type PlaylistItem } from '../../components/playlist/SortablePlaylist.tsx'
@@ -228,6 +228,20 @@ export function TracksStep() {
         <h1 className="font-display text-[2.25rem] leading-[0.95] font-black uppercase lg:text-[4.5rem]">
           {t.tracks.title}
         </h1>
+        {/* Place réservée dès le premier rendu : l'arrivée du catalogue ne décale rien (CA-NF-01). */}
+        <p className="mt-1 flex h-11 items-center gap-x-1 text-[0.875rem] whitespace-nowrap text-muted">
+          {catalog && catalog.guests.length > 0 && (
+            <>
+              {t.tracks.castingOnly}{' '}
+              <Link
+                to="/casting"
+                className="inline-flex min-h-11 items-center font-semibold text-paper underline underline-offset-4"
+              >
+                {t.tracks.castingOnlyLink}
+              </Link>
+            </>
+          )}
+        </p>
         <div className="mt-4 lg:mt-7">
           <SearchField
             label={t.tracks.search}
