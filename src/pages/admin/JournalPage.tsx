@@ -35,11 +35,18 @@ const show = (value: unknown): string => {
   return String(value)
 }
 
+/** État d'un défi en français (« Brouillon → À venir »), le reste tel quel. */
+const showField = (field: string, value: unknown): string =>
+  field === 'state' && typeof value === 'string' && value in a.challenges.status
+    ? a.challenges.status[value as keyof typeof a.challenges.status]
+    : show(value)
+
 const VERBS = {
   tracks: ['trackInsert', 'trackUpdate', 'trackDelete'],
   projects: ['projectInsert', 'projectUpdate', 'projectDelete'],
   guests: ['guestInsert', 'guestUpdate', 'guestDelete'],
   blocked_terms: ['termInsert', 'termUpdate', 'termDelete'],
+  challenges: ['challengeInsert', 'challengeUpdate', 'challengeDelete'],
 } as const
 
 const OPS = ['insert', 'update', 'delete'] as const
@@ -53,7 +60,7 @@ export function describeEntry(e: JournalEntry, names: CatalogNames | null): Line
   const changed = Object.entries(changes)
     .map(
       ([field, [before, after]]) =>
-        `${j.fields[field] ?? field} : ${show(before)} → ${show(after)}`,
+        `${j.fields[field] ?? field} : ${showField(field, before)} → ${showField(field, after)}`,
     )
     .join(' · ')
   const id = e.targetId ?? ''
@@ -75,6 +82,22 @@ export function describeEntry(e: JournalEntry, names: CatalogNames | null): Line
       action: j.actions.restore,
       target: j.targets.playlist(id),
       detail: j.restored + origin,
+    }
+  if (e.action === 'response_exclude') {
+    const comment = typeof d.comment === 'string' && d.comment ? `« ${d.comment} »` : ''
+    return {
+      action: j.actions.responseExclude,
+      target: j.targets.response(id),
+      detail:
+        [j.targets.challenge(String(d.challengeId ?? '')), comment].filter(Boolean).join(' · ') +
+        origin,
+    }
+  }
+  if (e.action === 'challenge_options')
+    return {
+      action: j.actions.challengeOptions,
+      target: j.targets.challenge(id),
+      detail: j.optionsCount(Array.isArray(d.options) ? d.options.length : 0) + origin,
     }
   if (e.action === 'stats_refresh_full')
     return { action: j.actions.refresh, target: j.targets.stats, detail: origin.trim() }

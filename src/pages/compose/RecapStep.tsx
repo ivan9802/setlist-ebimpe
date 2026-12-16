@@ -14,6 +14,7 @@ import { Field } from '../../components/ui/Field.tsx'
 import { Skeleton } from '../../components/ui/Skeleton.tsx'
 import { useToast } from '../../components/ui/Toast.tsx'
 import { activeIdsOf, useCatalog } from '../../features/catalog/useCatalog.ts'
+import { useChallenges, useChallengeView } from '../../features/challenges/useChallenges.ts'
 import { useDraft, useMarkDraftStarted } from '../../features/draft/useDraft.ts'
 import { rememberSetlist } from '../../features/share/mySetlists.ts'
 import type { DraftContent } from '../../features/submit/submit.ts'
@@ -44,6 +45,16 @@ export function RecapStep() {
   const toast = useToast()
   const { catalog, limits, error: loadError, reload } = useCatalog()
   const { draft, store } = useDraft()
+  // Défi en cours (ADR-011) : la set-list lui est rattachée. Un défi refusé par la base (clôturé
+  // entre-temps) n'est plus proposé : le renvoi part pour le défi suivant, ou sans défi.
+  const { data: challenges, reload: reloadChallenges } = useChallenges()
+  const challengeView = useChallengeView(challenges)
+  const [refusedChallenge, setRefusedChallenge] = useState<number | null>(null)
+  const sentChallenge = useRef<{ id: number; title: string } | null>(null)
+  const challenge =
+    challengeView.kind === 'active' && challengeView.challenge.id !== refusedChallenge
+      ? challengeView.challenge
+      : null
 
   const nicknameRef = useRef<HTMLInputElement>(null)
   const honeypotRef = useRef<HTMLInputElement>(null)
@@ -91,6 +102,7 @@ export function RecapStep() {
           nickname: normalizeNickname(sent.nickname),
           trackIds: [...sent.trackIds],
           guestIds: [...sent.guestIds],
+          ...(sentChallenge.current ? { challengeTitle: sentChallenge.current.title } : {}),
         },
       }
       store.reset()
@@ -111,9 +123,12 @@ export function RecapStep() {
         nicknameRef.current?.focus()
       } else if (refusal.code === 'notice_outdated') {
         reload()
+      } else if (refusal.code === 'challenge_closed') {
+        setRefusedChallenge(sentChallenge.current?.id ?? null)
+        reloadChallenges()
       }
     },
-    [reload],
+    [reload, reloadChallenges],
   )
   const { status, error, submit, clearError } = useSubmit({
     getDraft,
@@ -159,9 +174,11 @@ export function RecapStep() {
       nicknameRef.current?.focus()
       return
     }
+    sentChallenge.current = challenge ? { id: challenge.id, title: challenge.title } : null
     void submit({
       noticeVersion: catalog.campaign.noticeVersion,
       website: honeypotRef.current?.value ?? '',
+      challengeId: challenge?.id ?? null,
     })
   }
   const onSubmit = (event: FormEvent) => {
@@ -220,6 +237,20 @@ export function RecapStep() {
         </Banner>
       )
     }
+    if (error.code === 'challenge_closed') {
+      return (
+        <Banner
+          blocking
+          action={
+            <Button variant="secondary" onClick={send} className="self-start">
+              {challenge ? t.challenge.retryCurrent : t.challenge.retryFree}
+            </Button>
+          }
+        >
+          {messageFor('challenge_closed')}
+        </Banner>
+      )
+    }
     if (error.code === 'notice_outdated') {
       return (
         <Banner blocking action={retry}>
@@ -251,6 +282,12 @@ export function RecapStep() {
         >
           {t.recap.title}
         </h1>
+        {challenge && (
+          <p className="mt-3 text-[0.9375rem]">
+            <span className="text-muted">{t.challenge.reminder}</span>{' '}
+            <strong className="font-semibold">{challenge.title}</strong>
+          </p>
+        )}
 
         <div className="mt-6">
           {loadError && !catalog ? (

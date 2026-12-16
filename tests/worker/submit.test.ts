@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Env } from '../../worker/env.ts'
 import worker from '../../worker/index.ts'
 import { MAX_BODY_BYTES } from '../../worker/guards.ts'
+import { MAX_GUESTS, MAX_TRACKS, NICKNAME_MAX } from '../../shared/constants.ts'
+import { COMPOSE_DURATION_ACCEPTED_MAX_S } from '../../shared/schemas.ts'
 import { SITEVERIFY_URL } from '../../worker/turnstile.ts'
 
 const ORIGIN = 'https://hute.test'
@@ -101,10 +103,10 @@ describe('POST /api/submit : succès', () => {
     )
   })
 
-  it('appelle submit_playlist avec la clé secrète et les bons arguments', async () => {
+  it('appelle submit_playlist_v3 avec la clé secrète et les bons arguments', async () => {
     await post(validBody())
     const [call] = dbCalls()
-    expect(call?.url).toBe(`${SUPABASE}/rest/v1/rpc/submit_playlist`)
+    expect(call?.url).toBe(`${SUPABASE}/rest/v1/rpc/submit_playlist_v3`)
     const headers = new Headers(call?.init.headers)
     expect(headers.get('apikey')).toBe('sb_secret_cle_de_test')
     expect(headers.get('authorization')).toBeNull()
@@ -115,7 +117,33 @@ describe('POST /api/submit : succès', () => {
       p_notice_version: '1.0',
       p_idempotency_key: '7f4c5f0e-3b8a-4c1d-9e2f-6a7b8c9d0e1f',
       p_compose_duration_s: 62,
+      p_challenge_id: null,
+      p_duo_track_ids: null,
     })
+  })
+
+  it('transmet les duos alignés sur les guests, null pour un guest sans duo (ADR-012)', async () => {
+    await post({ ...validBody(), guestIds: [4, 7], duos: [{ guestId: 7, trackId: 1 }] })
+    expect(JSON.parse(String(dbCalls()[0]?.init.body))).toMatchObject({
+      p_guest_ids: [4, 7],
+      p_duo_track_ids: [null, 1],
+    })
+  })
+
+  it('liste de duos vide : comme sans duo', async () => {
+    await post({ ...validBody(), duos: [] })
+    expect(JSON.parse(String(dbCalls()[0]?.init.body))).toMatchObject({ p_duo_track_ids: null })
+  })
+
+  it('transmet le défi affiché (ADR-011)', async () => {
+    await post({ ...validBody(), challengeId: 12 })
+    expect(JSON.parse(String(dbCalls()[0]?.init.body))).toMatchObject({ p_challenge_id: 12 })
+  })
+
+  it('refuse un identifiant de défi qui n’est pas un entier positif', async () => {
+    const res = await post({ ...validBody(), challengeId: 'demain' })
+    expect(res.status).toBe(400)
+    expect(dbCalls()).toHaveLength(0)
   })
 
   it('envoie aussi la clé en Bearer quand c’est l’ancienne clé JWT service_role', async () => {
@@ -163,6 +191,24 @@ describe('POST /api/submit : gardes', () => {
   it('refuse un JSON illisible (400)', async () => {
     const res = await post(null, { raw: '{"nickname":' })
     expect(res.status).toBe(400)
+  })
+
+  it('accepte la plus grosse soumission valide sous 4 Ko : 30 titres, 10 guests et duos (DEF-29)', async () => {
+    const trackIds = Array.from({ length: MAX_TRACKS }, (_, i) => 32_767 - i)
+    const guestIds = Array.from({ length: MAX_GUESTS }, (_, i) => 32_000 - i)
+    const body = {
+      ...validBody(),
+      nickname: 'É'.repeat(NICKNAME_MAX),
+      trackIds,
+      guestIds,
+      duos: guestIds.map((guestId, i) => ({ guestId, trackId: trackIds[i] ?? 1 })),
+      challengeId: 32_767,
+      composeDurationS: COMPOSE_DURATION_ACCEPTED_MAX_S,
+      turnstileToken: 'x'.repeat(2048),
+    }
+    expect(new TextEncoder().encode(JSON.stringify(body)).length).toBeLessThan(MAX_BODY_BYTES)
+    const res = await post(body)
+    expect(res.status).toBe(201)
   })
 
   it('refuse un corps de plus de 4 Ko, même sans Content-Length fiable (413)', async () => {
@@ -252,19 +298,38 @@ describe('POST /api/submit : schéma partagé', () => {
     expect(dbCalls()).toHaveLength(0)
   })
 
-  it('21 titres ou titre en double : 400 sur trackIds', async () => {
+  it('31 titres ou titre en double : 400 sur trackIds', async () => {
     const many = await post({
       ...validBody(),
-      trackIds: Array.from({ length: 21 }, (_, i) => i + 1),
+      trackIds: Array.from({ length: MAX_TRACKS + 1 }, (_, i) => i + 1),
     })
     expect((await errorOf(many)).fields).toEqual({ trackIds: 'invalid' })
     const duplicate = await post({ ...validBody(), trackIds: [1, 1] })
     expect((await errorOf(duplicate)).fields).toEqual({ trackIds: 'invalid' })
   })
 
-  it('6 guests : 400 sur guestIds', async () => {
-    const res = await post({ ...validBody(), guestIds: [1, 2, 3, 4, 5, 6] })
+  it('11 guests : 400 sur guestIds', async () => {
+    const res = await post({
+      ...validBody(),
+      guestIds: Array.from({ length: MAX_GUESTS + 1 }, (_, i) => i + 1),
+    })
     expect((await errorOf(res)).fields).toEqual({ guestIds: 'invalid' })
+  })
+
+  it('duo incohérent (guest non choisi, titre absent, deux duos pour un guest) : 400 sur guestIds', async () => {
+    for (const duos of [
+      [{ guestId: 9, trackId: 1 }],
+      [{ guestId: 4, trackId: 99 }],
+      [
+        { guestId: 4, trackId: 1 },
+        { guestId: 4, trackId: 2 },
+      ],
+    ]) {
+      const res = await post({ ...validBody(), duos })
+      expect(res.status).toBe(400)
+      expect((await errorOf(res)).fields).toEqual({ guestIds: 'invalid' })
+    }
+    expect(dbCalls()).toHaveLength(0)
   })
 
   it('clé d’idempotence mal formée ou champ en trop : 400', async () => {
@@ -282,6 +347,7 @@ describe('POST /api/submit : refus de la base (ADR-008)', () => {
 
   it.each([
     ['HUTE_CLOSED', 409, 'closed'],
+    ['HUTE_CHALLENGE_CLOSED', 409, 'challenge_closed'],
     ['HUTE_NOTICE_OUTDATED', 409, 'notice_outdated'],
     ['HUTE_NICKNAME_BLOCKED', 400, 'nickname_blocked'],
   ])('%s → %i %s', async (sqlCode, status, code) => {

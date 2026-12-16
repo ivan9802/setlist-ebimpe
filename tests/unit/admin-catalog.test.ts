@@ -81,6 +81,47 @@ describe('formulaires du catalogue', () => {
   })
 })
 
+describe('portrait validé pour les images partagées (DEF-34)', () => {
+  const NOW = () => '2026-12-16T10:00:00.000Z'
+  const base = { ...guestForm(null), name: 'Kadja', imageUrl: '/images/guests/kadja.webp' }
+  const saved = {
+    id: 1,
+    name: 'Kadja',
+    category: null,
+    description: null,
+    imageUrl: '/images/guests/kadja.webp',
+    imageSource: 'Photo officielle',
+    imageValidatedAt: '2026-12-12T08:00:00.000Z',
+    referenceUrl: null,
+    isActive: true,
+    displayOrder: 1,
+    selections: 0,
+  }
+
+  it('valider demande un portrait et sa source', () => {
+    expect(guestRow({ ...base, imageValidated: true }, null, NOW).errors).toEqual({
+      imageSource: 'required',
+    })
+    expect(
+      guestRow({ ...base, imageUrl: '', imageValidated: true, imageSource: 'x' }, null, NOW).errors,
+    ).toEqual({ imageValidated: 'validation_needs_image' })
+  })
+
+  it('date de validation : gardée si le portrait ne change pas, du jour sinon, vide sans validation', () => {
+    expect(guestRow(guestForm(saved), saved, NOW).row?.image_validated_at).toBe(
+      '2026-12-12T08:00:00.000Z',
+    )
+    expect(
+      guestRow({ ...guestForm(saved), imageUrl: '/images/guests/autre.webp' }, saved, NOW).row
+        ?.image_validated_at,
+    ).toBe('2026-12-16T10:00:00.000Z')
+    expect(guestRow({ ...guestForm(saved), imageValidated: false }, saved, NOW).row).toMatchObject({
+      image_validated_at: null,
+      image_source: 'Photo officielle',
+    })
+  })
+})
+
 describe('catalogue sur le faux Supabase', () => {
   it('liste les titres avec leur nombre de set-lists, dans l’ordre d’affichage', async () => {
     const db = await adminSession()

@@ -187,7 +187,7 @@ describe('campagne', () => {
       ...form,
       campaignName: ' ',
       noticeVersion: '1.x',
-      maxTracks: '21',
+      maxTracks: '31',
       maxGuests: '-1',
       closesAt: '2026-11-30T10:00',
     })
@@ -195,6 +195,21 @@ describe('campagne', () => {
     expect(Object.keys(bad.errors).sort()).toEqual(
       ['campaignName', 'closesAt', 'maxGuests', 'maxTracks', 'noticeVersion'].sort(),
     )
+  })
+
+  it('formulaire : plafonds de 30 titres et 10 guests acceptés, 11 guests refusé (DEF-29)', () => {
+    const form = {
+      campaignName: 'HUTE',
+      eventLabel: 'Concert',
+      eventDate: '',
+      noticeVersion: '1.0',
+      opensAt: '',
+      closesAt: '',
+      maxTracks: '30',
+      maxGuests: '10',
+    }
+    expect(validate(form).patch).toMatchObject({ maxTracks: 30, maxGuests: 10 })
+    expect(Object.keys(validate({ ...form, maxGuests: '11' }).errors)).toEqual(['maxGuests'])
   })
 
   it('heures d’Abidjan (GMT) dans les champs date et heure', () => {

@@ -4,6 +4,166 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté (portraits des guests)
+
+- Portraits de 10 guests à partir des fichiers fournis par le porteur (3xdavs & JR, AsapJo, DMC SOUTH, døpelym, Dehmo & Hache-P, Jeune Morty, KAGE & Lamoula$, LEVELSANTANA, Saamou, SLAI) et d'Aya Nakamura, ajoutée comme guest ; WebP 400 × 400.
+- `supabase/restauration/portraits-guests.sql` : un seul script pour les 13 portraits et l'ajout d'Aya Nakamura ; désactive les 7 guests restés sans portrait (réactivables dans l'admin). Remplace `portraits-licence-libre.sql`.
+- Migration `20261218000100_classements_guests_actifs.sql` : les guests désactivés ne figurent plus dans le top guests ni dans le top des duos ; leurs choix restent comptés en base et le pourcentage garde le même dénominateur.
+
+### Ajouté (casting compté, DEF-36)
+
+- Migration `20261217000100_castings.sql` : table `castings` (guests, clé d'idempotence, sans pseudo), fonction `submit_casting` (campagne ouverte, 1 à `max_guests`, guests actifs, sans doublon), instantané des statistiques avec `totals.castings` et un top guests qui additionne set-lists et castings.
+- Worker : `POST /api/casting` (origine, débit, champ piège, Turnstile action « casting », schéma partagé `CastingSchema`).
+- `/casting` : « Valider mon casting » envoie les guests (jamais le pseudo) ; « TON CASTING EST ENREGISTRÉ. » ; erreur affichée, nouvel essai avec la même clé après une panne.
+- Portraits sous licence libre de Kodes, Ninho et Suspect 95 (Wikimedia Commons), crédités dans les mentions légales ; script `supabase/restauration/portraits-guests.sql` pour les renseigner dans le catalogue.
+
+### Modifié (deux participations indépendantes : set-list et guests)
+
+- Accueil : « EBIMPÉ VA TREMBLER. » ; deux blocs côte à côte, de même poids, « Je compose ma set-list » et « Je choisis mes guests », visibles sans défiler dès 320 px. Ordre : défi du jour, tribune, autres défis, set-list à partager, principe, casting, rappel (deux boutons).
+- `/casting` en trois temps : choix (recherche sans accents, barre du bas avec le compte et « Voir mon casting »), récapitulatif « TON CASTING EST PRÊT ? » dans l'ordre de choix (retirer, modifier, pseudo), puis « TON CASTING EST PRÊT. » avec l'aperçu de la story. Les guests choisis restent sur le téléphone (localStorage) ; le pseudo n'est gardé nulle part. Toujours rien d'envoyé ni compté (DEF-28).
+- Confirmation de set-list sans guest : « Et tes guests ? », invitation facultative vers `/casting`.
+- Vote : « Ton choix est fait » remplace « Vote enregistré » ; liens « Composer ma set-list » et « Choisir mes guests » sous la confirmation.
+
+### Modifié (guests sans set-list mis en avant)
+
+- En-tête : lien « Casting » à côté de « Résultats », dès que la campagne a des guests à choisir.
+- Accueil : bouton « Choisir juste mes guests » sous « Composer ma set-list » ; dans la section casting, `/casting` devient le bouton principal, le compositeur un lien.
+- Choix des titres : « Juste tes guests ? Ta carte casting », sur une place réservée (aucun décalage, CA-NF-01).
+
+### Modifié (refonte graphique des cartes de casting et de défis)
+
+- `CardPaper` : feuille crème scotchée, halo et numérotation communs à la set-list, au casting et aux défis ; léger grain de papier (`.card-paper`).
+- Story « Mon casting » : « Le casting de » et le pseudo en très grand, guests numérotés en rouge sur la feuille, le premier sur fond rouge, « Mon casting · N artistes », « Et toi, qui veux-tu voir sur scène ? ». Aucun nom coupé, aucun portrait.
+- Carte personnelle d'un défi : la feuille porte « Le choix de » et le pseudo, mes choix numérotés dans mon ordre, les autres propositions rappelées ; duel face à face sur la feuille.
+- Carte collective : tableau d'affichage sans feuille, « Les résultats des Ultras », total des participations en très grand, classement et barres sur 100 %.
+- Page de vote : question mise en avant, options en blocs numérotés, option choisie sur fond crème avec son rang, jauge du choix multiple, rappel « Ton choix » au-dessus du bouton. Transitions coupées si le téléphone demande moins d'animations.
+
+### Modifié (cartes de défi lisibles seules)
+
+- Carte personnelle d'un vote : campagne, type et période du défi, titre, question complète ; duel en face à face avec « VS », portrait validé ou monogramme, choix encadré et badge « Mon choix » ; jusqu'à 6 options, toutes présentées ; au-delà, tous les choix de l'Ultra, sans « + N autres » ; pseudo, puis « Et toi, tu choisis qui ? » (ou « quoi ? »).
+- Galerie `/__cartes` (build de démonstration) et `tests/e2e/cartes.spec.ts` : 7 cartes de défi vérifiées (rien de coupé, rien ne déborde, PNG à la bonne taille).
+
+### Ajouté (audit du catalogue)
+
+- `docs/catalogue/` : audit des artistes, des titres et des pochettes, inventaires CSV, titre proposé à confirmer (inactif, à importer par le porteur).
+
+### Ajouté (portraits validés pour les images partagées, DEF-34)
+
+- Migration `20261216000100_portraits_valides` (additive) : `guests.image_source` (origine et autorisation, 300 caractères au plus) et `guests.image_validated_at`. Un portrait remplacé ou retiré perd sa validation (déclencheur), sauf si la même écriture la redonne. `get_catalog` renvoie `imageShareable` pour chaque guest.
+- *Admin › Guests* : aperçu du portrait, source, case « validé pour les images partagées » (source obligatoire pour valider) ; la liste distingue « Portrait validé », « Portrait à valider » et « Monogramme ».
+- `GuestPortrait` (portrait avec repli en monogramme) devient un composant commun.
+
+### Modifié (carte de set-list complète, DEF-33)
+
+- **Tous les titres sur la carte** : plus de « + N autres titres » ni de titre coupé par « … ». Un titre ou un featuring long passe à la ligne ; les deux colonnes s'équilibrent en hauteur ; tous les guests sont écrits. La carte indique le nombre de titres et de guests.
+- **Ajustement automatique** (`useFitDown`) : si la feuille déborde sur le pied de carte, le texte se resserre d'un cran jusqu'à ce que tout tienne, sans descendre sous 16 px. Au-delà de 30 titres (cas prévu, plafond actuel à 30), la carte passe au format 1080 × 1920.
+- **Galerie des cartes** `/__cartes` dans le build de démonstration seulement (absente de la production), vérifiée par `tests/e2e/cartes.spec.ts` dans Chromium : 10, 20, 21, 30 et 40 titres, aucun texte coupé ni débordant, PNG à la bonne taille.
+
+### Ajouté (portraits dans les votes, DEF-30)
+
+- Les options d'un vote sur des guests et la confirmation montrent le portrait autorisé du catalogue (`guests.image_url`) ; sans photo, ou si l'image ne se charge pas, le monogramme reste. Les PNG partagés gardent les monogrammes (DEF-9, ADR-020).
+
+### Modifié (après un vote, mission phase 4B)
+
+- **La carte tout de suite** : dès la confirmation, l'aperçu du PNG, puis le pseudo facultatif qui la met à jour (« METTRE MON PSEUDO SUR LA CARTE », toujours ni envoyé ni enregistré, DEF-27), puis le partage.
+- **Résultats du vote sur la page**, sous la carte : participations, répartition à partir du seuil, heure du calcul, relus toutes les 10 s (ADR-019).
+- **« VOTER ENCORE »** en bas de page : nouvelle participation indépendante (ADR-016, ADR-018). Si le vote s'est terminé entre-temps, ou si le serveur le dit clos, la page propose les autres défis en cours.
+
+### Modifié (après une set-list, DEF-32)
+
+- **Confirmation refaite** dans l'ordre demandé : aperçu du PNG réellement partagé, actions de partage (WhatsApp, partage natif, image, story, lien, story du casting), feuille en texte et code repliés, résultats des Ultras (nombre de set-lists, 5 premiers titres et guests, heure du calcul, seuil de publication respecté), puis « COMPOSER UNE NOUVELLE SET-LIST » (brouillon vide, nouvelle clé : un dépôt à part).
+- L'aperçu de carte est un composant commun aux votes et aux set-lists (`CardPreview`) ; l'image se prépare 300 ms après l'affichage au lieu de 1,2 s (l'animation d'arrivée de l'ancienne feuille est retirée).
+
+### Modifié (plafonds de composition, DEF-29)
+
+- **Jusqu'à 30 titres et 10 guests par set-list**, réglables dans *Admin › Campagne* sans toucher au code. Les valeurs par défaut restent 20 et 5. La base, le Worker et le navigateur appliquent les mêmes plafonds (`shared/constants.ts`, migration `20261215000100_plafonds_composition`) ; une limite rabaissée ne touche pas les set-lists déjà déposées.
+- **Cartes au-delà de 20 titres et 5 guests** : les 20 premiers titres puis « + N autres titres », les guests sur 3 lignes plus petites ; la story « Mon casting » resserre ses rangées jusqu'à 10 guests.
+- Texte de l'accueil et export CSV alignés sur les limites réelles (30 colonnes de titres, 10 de guests).
+
+### Modifié (images rapatriées dans le dépôt)
+
+- **101 images encore servies par le Storage Supabase** (préproduction et production) copiées sous `public/images/` : 37 portraits de guests (400 × 400), 9 nouvelles pochettes de titres, les autres y étaient déjà. `supabase/restauration/pochettes.sql` fait pointer le catalogue vers ces chemins ; il s'exécute après la release (procédure `images.md`).
+- `npm run images:import` traite aussi les portraits de guests (400 × 400, colonne `guests.image_url`).
+
+### Ajouté (carte casting sans set-list)
+
+- **Page `/casting`** : choisir jusqu'à 5 guests et signer de son pseudo, sans composer de set-list, pour obtenir la story « Mon casting » (1 080 × 1 920), à partager ou télécharger. Rien n'est envoyé ni compté ; le pseudo n'est écrit que sur l'image et suit les règles de format des set-lists (DEF-28). Lien « Juste ma carte casting, sans set-list » sous le casting de l'accueil.
+
+### Ajouté (carte de vote au pseudo, DEF-27)
+
+- **Pseudo sur la carte de mon vote** : après la confirmation, champ facultatif « Entre ton pseudo Ultra » et bouton « Générer ma carte » ; aperçu du PNG, puis carte, story et carré portant « Les choix de » et le pseudo (police réduite pour un pseudo long, 6 choix puis « + N autres »). Le pseudo reste dans la page : il n'est ni envoyé, ni enregistré, ni relié au vote (ADR-020 §6). Jamais sur la carte des résultats.
+
+### Corrigé (partage des images)
+
+- `useImageShare` : un rendu lancé avant un changement de contenu ne remplace plus l'image en cours en se terminant après lui.
+
+### Corrigé (campagne de tests du 11/12/2026)
+
+- **Vote et recalcul complet** (ANO-01, `docs/tests/ANOMALIES.md`) : un vote arrivé pendant un recalcul complet des statistiques (exclusion d'une set-list par l'admin) pouvait s'interbloquer avec lui ou le faire échouer. Migration `20261214000100_vote_recount_lock.sql` : verrou consultatif 44, exclusif pour le recalcul, partagé pour le vote. Test à deux sessions `220_verrou_votes.test.sql`.
+- **Limite de votes par adresse IP** (ANO-03, DEF-26) : `VOTE_LIMITER` passe de 30 à 300 par minute, pour ne pas refuser les fans qui partagent l'adresse de leur opérateur mobile au stade. Turnstile reste exigé à chaque vote.
+
+### Ajouté (moteur de défis configurables, sprint 4 : résultats rapides et cartes)
+
+- **Résultats d'un vote relus toutes les 10 s** (30 s avant), onglet visible seulement ; avec le cache de 5 s du Worker, un résultat affiché a 15 s au plus. En cas d'échec, les derniers chiffres restent avec leur heure de calcul.
+- **Cartes génériques** (ADR-020) pour tous les votes, questions comprises : personnelle (mes choix, 6 au plus, puis « + N autres ») et collective (6 premiers). La question est rappelée sur la carte ; une question sur les guests porte la mention « souhaits de fans » ; les résultats à plusieurs réponses le signalent.
+- **Format carré** 1 080 × 1 080 (DEF-20), en plus de la carte et de la story : bouton « Carré » dans la barre de partage des votes.
+
+### Ajouté (moteur de défis configurables, sprint 3 : parcours public)
+
+- **Questions des Ultras** à l'accueil (type et consigne sur la carte), sur la page de vote (cases à cocher, compteur, minimum exigé avant l'envoi, cases bloquées au maximum) et dans les résultats (note « plus de 100 % » en choix multiple). Une question sur les guests rappelle que ce sont des souhaits de fans.
+- **Envoi** : la page de vote envoie toujours `optionIds` ; la confirmation liste tous les choix ; un refus « nombre de choix » a son propre message.
+- **Pas encore de carte à partager** pour une question : elle arrive avec les cartes génériques (sprint 4, ADR-020).
+
+### Ajouté (moteur de défis configurables, sprint 2 : constructeur admin)
+
+- **Constructeur en étapes** (`/admin/defis`) : informations, catalogue, règle, aperçu. Catalogue : source titres ou guests, recherche, filtre par projet ou catégorie, éléments actifs seulement, ordre réglable, jusqu'à 60 options. Règle : une ou plusieurs réponses, minimum et maximum. Chaque étape est vérifiée avant d'avancer ; la publication ramène à l'étape en défaut. Un défi publié s'ouvre sur son aperçu, catalogue et règle figés. Seuls « Question des Ultras » et « Set-list » se créent (DEF-19).
+- **Aperçu** : le formulaire du fan lui-même (`VoteOptions`, partagé avec la page de vote), à 360 px, avec cases à cocher et compteur en choix multiple.
+- **Résultats détaillés** (admin) : totaux, classement sans seuil, participations par heure, export CSV des résultats.
+
+### Ajouté (moteur de défis configurables, sprint 1 : base et API, sans interface)
+
+- **Questions configurables** (ADR-017) : type `poll` avec source (titres ou guests), minimum et maximum de choix ; jusqu'à 60 options ; configuration figée à la publication. Les duels et chansons d'entrée existants restent lus, mais ne se créent plus.
+- **Participations à plusieurs choix** (ADR-018) : `challenge_response_items` ; `POST /api/challenges/:id/responses` accepte `optionIds` (l'ancien `optionId` reste accepté) ; refus d'un doublon, d'une option d'un autre défi, d'un nombre de choix hors des bornes (`fields.optionIds = "count"`).
+- **Résultats plus rapides** (ADR-019) : compteurs tenus dans la transaction de chaque vote, lus directement, cache de 5 s dans le Worker ; pourcentage = part des participations, la somme dépasse 100 en choix multiple.
+- **Admin (SQL)** : `admin_challenge_results` (participations valides et exclues, sans seuil), `admin_challenge_timeline` (participations par heure), choix de chaque participation dans la liste et l'export CSV.
+
+### Corrigé (défis : états relevés en préproduction le 09/12)
+
+- **Défi ou vote introuvable** (`/defis/:id`, `/defis/:id/voter`) : la page a maintenant un titre de niveau 1, « Défi introuvable » ou « Vote introuvable », comme la page 404. Avant, un lecteur d'écran arrivait sur une page sans titre. Le vote introuvable ne porte plus le surtitre « Défi du jour ».
+- **`/defis` sans défi ouvert** : quand il ne reste que des défis terminés, la page affiche « Aucun défi en cours pour le moment. » avant l'historique.
+- **Accueil, carte « Défi du jour »** : le compteur « 0 set-list pour ce défi » n'apparaît plus ; il s'affiche dès la première set-list.
+
+### Ajouté (défis de vote, sprint 5 : préproduction préparée)
+
+- **Test de charge des votes** : `tests/load/charge.js` vote sur le premier vote en cours (`VOTE_RATE`) et lit les pages de vote (`READ_TARGET=votes`) ; seuils vote p95 < 1 s et lectures p95 < 500 ms. Le workflow gagne l'entrée `vote_rate` et la cible `votes`.
+- **Procédures** : déploiement, mesure de `refresh_stats` et retour arrière des votes (`docs/procedures/defis.md`), recette V1 à V12 (`recette-defis.md`), test de charge et nettoyage des votes (`test-de-charge.md`).
+
+### Ajouté (défis de vote, sprint 4 : cartes et partage)
+
+- **Cartes d'un vote** : carte personnelle après un vote (mon choix, l'adversaire pour un duel) et carte collective des résultats, au-dessus de 10 participations seulement. Chacune en carte 1 080 × 1 350 et story 1 080 × 1 920, typographiques (monogrammes, aucun pseudo, aucun portrait), avec la mention « souhaits de fans ».
+- **Partage** : même barre que pour une set-list (WhatsApp, « Partager l'image » sur les téléphones qui savent partager un fichier, carte, story, lien). Le moteur de partage d'image est commun (`useImageShare`).
+- **Résultats d'un vote** classés par nombre de participations.
+
+### Ajouté (défis de vote, sprints 2 et 3 : interface publique et administration)
+
+- **Accueil** : bloc « Votes en cours » sous le défi du jour, une carte par vote ouvert (type, fin, participations). `/defis` liste aussi les votes.
+- **Vote** (`/defis/:id/voter`, chunk à part) : duel de guests en monogrammes (aucun portrait, souhaits de fans), chanson d'entrée en liste ; Turnstile action `vote` ; confirmation, « Voter encore » avec une clé neuve ; après une panne, le même vote repart avec la même clé.
+- **Résultats d'un vote** (`/defis/:id`) : participations, puis répartition en pourcentages à partir de 10 ; relus toutes les 30 s, onglet visible seulement.
+- **Admin** : type et série d'un défi, options choisies dans le catalogue et figées à la publication, liste des participations d'un vote avec exclusion motivée et export CSV ; migration additive `20261212000100_votes_admin.sql` (`admin_list_responses`).
+
+### Ajouté (défis de vote, sprint 1 : base et API, sans interface)
+
+- **Plusieurs défis actifs** (ADR-013) : `challenges.kind` (`setlist`, `guest_duel`, `entrance_song`) et `series_key` ; un seul défi actif par série (exclusion GiST avec `btree_gist`). Le défi `setlist` reste unique, et une set-list n'est jamais rattachée à un vote.
+- **Votes indépendants des set-lists** (ADR-014) : `challenge_options`, `challenge_responses`, `challenge_option_stats`. Compteurs tenus par `refresh_stats` sous le verrou 42 ; répartition publiée à 10 participations valides. Aucune table des set-lists n'est touchée.
+- **API** : `POST /api/challenges/:id/responses` (Turnstile action `vote`, `VOTE_LIMITER` à 30 par minute et par IP, Zod), `GET /api/challenges/:id/options` ; `GET /api/challenges` gagne `active`, `upcoming` et `kind`, sans changer `current` ni `next`.
+- **Votes répétés** (ADR-016) : idempotence par défi ; une nouvelle clé est un nouveau vote.
+- **Admin (base)** : type et série d'un défi, options d'un brouillon verrouillées à la publication, exclusion d'un vote journalisée.
+
+### Retiré (interface, décision du porteur du 07/12/2026)
+
+- **Duo rêvé** (ADR-012) : le bloc « Tes duos rêvés » du récapitulatif et tout affichage des duos (feuille, carte, story, page publique, « Les duos les plus demandés ») disparaissent. Le Worker, `submit_playlist_v3`, `duo_stats` et `get_stats.duos` restent en place : un client qui n'envoie pas de duo obtient le comportement de la v2. Un brouillon local qui contient des duos se charge toujours, sans eux.
+- **« Aller à »** : la liste déroulante des albums de l'étape Titres est retirée, avec la place qui lui était réservée pendant le chargement.
+
 ### Sécurité (audit du 02/12, durcissement)
 
 - **Partages** : `increment_share` n'est plus exécutable par `anon` ni `authenticated` (migration `20261202000100`). Le navigateur compte un partage par `POST /api/share` ; le Worker vérifie le type, l'origine et le canal, limite à 120 appels par minute et par adresse IP, puis appelle la fonction avec la clé secrète. Un script ne peut plus gonfler les compteurs sans limite.
@@ -15,7 +175,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 - **Recherche** dans le titre, le featuring et le nom de l'album (« epsilon » trouve « Lagune feat. Artiste Test Epsilon », « ep imaginaire » tout l'EP), toujours sans accents ni casse.
 - **« Les plus choisis »** : pastille de filtre qui liste les titres du classement public (`get_stats`), dans l'ordre, chacun avec la pochette de son projet ; affichée dès que le classement l'est (10 set-lists), retenue dans l'adresse (`?populaires=1`), ignorée sans classement.
-- **« Aller à »** : liste déroulante native des albums sur la liste complète (sans recherche ni filtre) ; elle amène l'album en haut de l'écran et y place le focus, sans animation si le fan les a réduites.
+- **« Aller à »** : liste déroulante native des albums sur la liste complète (sans recherche ni filtre) ; elle amène l'album en haut de l'écran et y place le focus, sans animation si le fan les a réduites. Retirée le 07/12/2026.
 
 ### Ajouté (partage : retrouver sa set-list, image et story)
 

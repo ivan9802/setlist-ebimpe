@@ -77,6 +77,16 @@
     box-shadow: var(--shadow-paper);
   }
 
+  /* Feuille des cartes PNG : grain très léger et ombre courte, comme posée sur la scène. */
+  .card-paper {
+    background-image:
+      repeating-linear-gradient(97deg, rgb(20 18 16 / 0.022) 0 2px, transparent 2px 7px),
+      linear-gradient(180deg, rgb(255 255 255 / 0.35), rgb(20 18 16 / 0.05));
+    box-shadow:
+      0 3px 0 rgb(0 0 0 / 0.45),
+      0 14px 30px rgb(0 0 0 / 0.35);
+  }
+
   /* Halo unique du projecteur, derrière le titre (maquette 01 : rouge fumigène à 30 %, centré en
      haut à droite, éteint à environ 17 rem). Supprimé en motion-lite. */
   .spotlight {

@@ -3,7 +3,7 @@
 import type { Env } from './env.ts'
 import { AppError } from './errors.ts'
 
-/** Taille maximale d'une soumission : 20 titres et 5 guests tiennent largement en 4 Ko. */
+/** Taille maximale d'une soumission : 30 titres, 10 guests et 10 duos tiennent en 4 Ko (testé). */
 export const MAX_BODY_BYTES = 4096
 
 export function assertJsonContentType(request: Request): void {

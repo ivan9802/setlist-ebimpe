@@ -47,7 +47,7 @@ Cas du 02/12 : le catalogue de production pointait vers le Storage de la **prép
          union select cover_url from public.projects where cover_url like 'https://%') s;
    ```
 2. Ouvrir le site **de l'environnement qui héberge les images** (ici la préproduction, dont la CSP autorise son Storage), F12 → **Console**, coller, Entrée. Accepter les téléchargements multiples. On obtient `pochette-001…` et `pochettes.json`.
-3. Placer ces fichiers dans un dossier, puis `npm run images:import -- <dossier>` : les `.webp` (600 × 600, 100 Ko au plus) sont écrits dans `public/images/titres/` et le SQL dans `supabase/restauration/pochettes.sql`.
+3. Placer ces fichiers dans un dossier, puis `npm run images:import -- <dossier>` : les `.webp` (100 Ko au plus ; 600 × 600, portraits de guests 400 × 400) sont écrits dans `public/images/projets/`, `titres/` ou `guests/` selon le dossier d'origine, et le SQL (titres, projets et guests) dans `supabase/restauration/pochettes.sql`. Les adresses peuvent aussi venir du catalogue public (`/api/catalog`) de chaque environnement : `coverUrl` des titres et projets, `imageUrl` des guests.
 4. PR, puis release. **Ensuite seulement**, exécuter `pochettes.sql` dans le SQL Editor de chaque environnement concerné.
 
 ## Retirer une image

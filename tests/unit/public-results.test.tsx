@@ -192,7 +192,7 @@ describe('résultats /resultats (maquettes 08, 08b, 11 ; UC-09)', () => {
     expect(screen.getByText('Mis à jour à 21:42')).toBeTruthy()
     expect(
       screen.getByText(
-        "Ces classements reflètent les set-lists déposées ici, pas l'avis de tous les fans.",
+        "Ces classements reflètent les set-lists et les castings déposés ici, pas l'avis de tous les fans.",
       ),
     ).toBeTruthy()
   })

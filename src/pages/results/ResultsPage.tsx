@@ -5,7 +5,7 @@
 import { useSearchParams } from 'react-router'
 import type { Stats } from '../../../shared/api-types.ts'
 import { IndependenceNote } from '../../components/layout/IndependenceNote.tsx'
-import { RankList, type RankItem } from '../../components/results/RankList.tsx'
+import { RankList } from '../../components/results/RankList.tsx'
 import { Banner } from '../../components/ui/Banner.tsx'
 import { Button, ButtonLink } from '../../components/ui/Button.tsx'
 import { Skeleton } from '../../components/ui/Skeleton.tsx'
@@ -13,7 +13,8 @@ import { StatTile } from '../../components/ui/StatTile.tsx'
 import { Tabs, panelId, tabId } from '../../components/ui/Tabs.tsx'
 import { useToast } from '../../components/ui/Toast.tsx'
 import { useCampaign } from '../../features/catalog/useCatalog.ts'
-import { percentOf, usePolling, useStats } from '../../features/results/useStats.ts'
+import { guestItems, trackItems } from '../../features/results/items.ts'
+import { usePolling, useStats } from '../../features/results/useStats.ts'
 import { useLinkShare } from '../../features/share/useLinkShare.ts'
 import type { ApiError } from '../../lib/api.ts'
 import { cx } from '../../lib/cx.ts'
@@ -24,39 +25,6 @@ const TABS_ID = 'tribune'
 type TabKey = 'titres' | 'guests'
 
 const labelCaps = 'text-[0.8125rem] font-semibold tracking-[0.08em] text-muted uppercase'
-
-function percentLabel(percent: number): string {
-  return `${Math.round(percent)}\u00a0%`
-}
-
-function trackItems(stats: Stats): RankItem[] {
-  const total = stats.totals.participations
-  return (stats.topTracks ?? []).map((track) => {
-    const count = formatNumber(track.selections)
-    const percent = percentLabel(percentOf(track.selections, total))
-    return {
-      id: track.trackId,
-      label: track.title,
-      value: t.results.line(count, percent),
-      valueSr: t.results.lineSr(count, track.selections, percent),
-      amount: track.selections,
-    }
-  })
-}
-
-function guestItems(stats: Stats): RankItem[] {
-  return (stats.guests ?? []).map((guest) => {
-    const count = formatNumber(guest.selections)
-    const percent = percentLabel(guest.percent)
-    return {
-      id: guest.guestId,
-      label: guest.name,
-      value: t.results.line(count, percent),
-      valueSr: t.results.lineSr(count, guest.selections, percent),
-      amount: guest.selections,
-    }
-  })
-}
 
 /** « Mis à jour à 21:42 · Actualiser », ou l'échec du dernier rafraîchissement (maquette 11). */
 function UpdatedLine({

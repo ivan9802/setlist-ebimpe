@@ -38,6 +38,7 @@ export function Footer() {
           ))}
         </ul>
       </nav>
+      <p className="text-[0.8125rem] text-muted">{t.footer.madeBy}</p>
       <p className="font-display text-[1.25rem] leading-none font-extrabold text-muted uppercase">
         {t.footer.fullName}
       </p>

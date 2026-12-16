@@ -3,7 +3,8 @@
 import { adminClient } from './client.ts'
 import { run, type AdminResult, type Db } from './data.ts'
 
-export type JournalGroup = 'all' | 'playlists' | 'moderation' | 'catalog' | 'guests' | 'campaign'
+export type JournalGroup =
+  'all' | 'playlists' | 'moderation' | 'catalog' | 'guests' | 'campaign' | 'challenges'
 export type JournalPeriod = '24h' | '7d' | '30d' | 'all'
 
 /** Tables visées par chaque filtre d'action. */
@@ -13,6 +14,7 @@ export const GROUP_TABLES: Record<Exclude<JournalGroup, 'all'>, string[]> = {
   catalog: ['tracks', 'projects'],
   guests: ['guests'],
   campaign: ['campaign_settings', 'stats_snapshot'],
+  challenges: ['challenges'],
 }
 
 const PERIOD_MS: Record<Exclude<JournalPeriod, 'all'>, number> = {

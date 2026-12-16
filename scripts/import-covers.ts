@@ -8,9 +8,9 @@
 //
 //   node scripts/import-covers.ts <dossier> [--folder titres]
 //
-// Sortie : un .webp de 600 × 600 et de 100 Ko au plus par adresse, dans public/images/<sous-dossier
+// Sortie : un .webp de 100 Ko au plus par adresse (600 × 600, portrait de guest 400 × 400), dans public/images/<sous-dossier
 // d'origine : projets, titres ou guests ; sinon --folder>/,
-// et supabase/restauration/pochettes.sql (mise à jour par adresse, tracks et projects).
+// et supabase/restauration/pochettes.sql (mise à jour par adresse : tracks, projects et guests).
 // Seulement avec l'accord de l'ayant droit pour chaque visuel (cadrage D-3, RG-PAR-04).
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
@@ -18,6 +18,7 @@ import sharp from 'sharp'
 
 const MAX_BYTES = 100 * 1024
 const SIZE = 600
+const PORTRAIT_SIZE = 400
 
 const args = process.argv.slice(2)
 const folderIndex = args.indexOf('--folder')
@@ -46,11 +47,11 @@ function slug(url: string): string {
   return clean || 'pochette'
 }
 
-async function toWebp(input: Buffer): Promise<Buffer> {
+async function toWebp(input: Buffer, size: number): Promise<Buffer> {
   for (const quality of [82, 75, 68, 60, 52, 45]) {
     const out = await sharp(input)
       .rotate()
-      .resize(SIZE, SIZE, { fit: 'cover' })
+      .resize(size, size, { fit: 'cover' })
       .webp({ quality })
       .toBuffer()
     if (out.length <= MAX_BYTES) return out
@@ -81,7 +82,10 @@ for (const [i, url] of (urls as string[]).entries()) {
   for (let n = 2; used.has(`${sub}/${name}`); n++) name = `${slug(url)}-${n}`
   used.add(`${sub}/${name}`)
   try {
-    const webp = await toWebp(await readFile(join(dir, file)))
+    const webp = await toWebp(
+      await readFile(join(dir, file)),
+      sub === 'guests' ? PORTRAIT_SIZE : SIZE,
+    )
     const outDir = join('public', 'images', sub)
     await mkdir(outDir, { recursive: true })
     await writeFile(join(outDir, `${name}.webp`), webp)
@@ -94,10 +98,15 @@ for (const [i, url] of (urls as string[]).entries()) {
 }
 
 const quote = (s: string) => `'${s.replace(/'/g, "''")}'`
+const columns = [
+  ['tracks', 'cover_url'],
+  ['projects', 'cover_url'],
+  ['guests', 'image_url'],
+] as const
 const updates = [...pathByUrl].flatMap(([url, path]) =>
-  ['tracks', 'projects'].map(
-    (table) =>
-      `update public.${table} set cover_url = ${quote(path)} where cover_url = ${quote(url)};`,
+  columns.map(
+    ([table, column]) =>
+      `update public.${table} set ${column} = ${quote(path)} where ${column} = ${quote(url)};`,
   ),
 )
 await writeFile(

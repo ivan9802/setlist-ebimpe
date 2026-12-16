@@ -58,6 +58,9 @@ test.describe('recette du parcours (cadrage §11.1)', () => {
     await expect(live).toContainText('Éclaté déposé en position 2 sur 3.')
     await page.getByRole('button', { name: 'Continuer' }).last().click()
     await expect(page).toHaveURL(/\/composer\/guests$/)
+    // L'adresse change avant l'affichage de l'étape (chargée à la demande) : attendre son titre,
+    // sinon le clic peut tomber sur le « Continuer » de l'étape Titres encore affichée.
+    await expect(page.getByRole('heading', { level: 1, name: /guests que je veux/ })).toBeVisible()
     await page.getByRole('button', { name: 'Continuer' }).click()
     await expect(page).toHaveURL(/\/composer\/recap$/)
     // Le récapitulatif montre l'ordre choisi, puis c'est cet ordre qui est déposé.
@@ -75,6 +78,9 @@ test.describe('recette du parcours (cadrage §11.1)', () => {
     await seedDraft(page, { trackIds: [1, 4], guestIds: [1], nickname: 'ULTRA_225' })
     const submit = await mockSubmit(page)
     await page.goto('/composer/guests')
+    // Avec un guest choisi, « Passer » n'est pas proposé (DEF-6) : le fan le retire d'abord.
+    await expect(page.getByRole('button', { name: 'Passer cette étape' })).toHaveCount(0)
+    await page.getByRole('button', { name: /^Artiste Test Alpha/ }).click()
     await page.getByRole('button', { name: 'Passer cette étape' }).click()
     await expect(page).toHaveURL(/\/composer\/recap$/)
     await deposit(page).click()
@@ -136,7 +142,7 @@ test.describe('CA-NF-04 : parcours complet au clavier seul', () => {
     desktopOnly(info)
     const submit = await mockSubmit(page)
     await page.goto('/')
-    await tabTo(page, page.getByRole('link', { name: 'Composer ma set-list' }).first())
+    await tabTo(page, page.getByRole('link', { name: /Je compose ma set-list/ }).first())
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/composer\/morceaux$/)
 
@@ -236,7 +242,10 @@ test.describe('CA-NF-10 : animations réduites', () => {
     await expect(page).toHaveURL(new RegExp(`/merci/${FIXTURE_CODE}$`))
     // « Aucune animation ne retarde une action » : dès que la page est là, le bouton principal
     // l'est aussi, sans attendre la fin d'une séquence d'arrivée.
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    // Le titre de la confirmation, pas celui du récapitulatif encore affiché pendant le chargement.
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Ta set-list est sur scène.' }),
+    ).toBeVisible()
     await expect(page.getByRole('link', { name: 'Partager sur WhatsApp' })).toBeVisible({
       timeout: 100,
     })

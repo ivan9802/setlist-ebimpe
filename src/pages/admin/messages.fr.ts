@@ -10,7 +10,11 @@ import type {
   PeriodFilter,
   StatusFilter,
 } from '../../features/admin/data.ts'
-import type { ShareChannel } from '../../../shared/api-types.ts'
+import type { ChallengeStatus } from '../../../shared/admin-contracts.ts'
+import type { AnswerSource, ChallengeKind, ShareChannel } from '../../../shared/api-types.ts'
+import type { ChallengeInputIssue, SelectionIssue } from '../../../shared/challenges.ts'
+import type { BuilderStep } from './challenge-builder/form.ts'
+import type { ChallengeError } from '../../features/admin/challenges.ts'
 
 const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
 
@@ -39,6 +43,7 @@ export const a = {
     integer: 'Nombre entier attendu.',
     https: 'Adresse en https:// attendue.',
     image: 'Chemin /images/… (.webp, .png ou .jpg) ou adresse https:// attendu.',
+    validation_needs_image: 'Ajoute d’abord un portrait.',
   } satisfies Record<FieldIssue, string>,
   selectionsCount: (n: string, count: number) =>
     count === 0 ? '—' : `${n}\u00a0${count > 1 ? 'set-lists' : 'set-list'}`,
@@ -53,6 +58,7 @@ export const a = {
     setlists: 'Set-lists',
     moderation: 'Modération',
     campaign: 'Campagne',
+    challenges: 'Défis',
     journal: 'Journal',
     export: 'Export',
   },
@@ -432,11 +438,13 @@ export const a = {
     title: 'Guests',
     add: 'Ajouter un guest',
     reminder:
-      'Liste à valider par le porteur. Les guests sont présentés aux fans comme des souhaits, jamais comme des invités confirmés. Portrait seulement s’il est autorisé.',
+      'Liste à valider par le porteur. Les guests sont présentés aux fans comme des souhaits, jamais comme des invités confirmés. Portrait seulement s’il est autorisé. La catégorie s’affiche sur la carte du guest et la description dans sa fiche : elles aident les fans à le reconnaître.',
+    noDescription: 'Sans description',
     columns: ['Ordre', 'Artiste', 'Catégorie', 'Visuel', 'Choisi dans', 'Statut', 'Actions'],
     tableLabel: 'Guests proposés aux fans',
     monogram: 'Monogramme',
-    portrait: 'Portrait',
+    portrait: 'Portrait à valider',
+    portraitValidated: 'Portrait validé',
     up: 'Monter',
     down: 'Descendre',
     upSr: (name: string) => `Monter ${name}`,
@@ -450,6 +458,13 @@ export const a = {
       category: 'Catégorie (facultatif)',
       description: 'Description (facultatif)',
       imageUrl: 'Portrait (/images/… ou https, seulement s’il est autorisé)',
+      imageSource: 'Source et autorisation du portrait',
+      imageSourceHelp:
+        'Par exemple : « Photo officielle, accord du label le 12/12 ». Obligatoire pour valider.',
+      imageValidated: 'Portrait validé pour les images partagées (cartes des défis)',
+      imageValidatedHelp:
+        'Sans validation, le portrait reste dans l’application et les images partagées gardent le monogramme. Changer le portrait retire la validation.',
+      imagePreview: (name: string) => `Aperçu du portrait de ${name}`,
       referenceUrl: 'Lien de référence (facultatif)',
       isActive: 'Actif',
     },
@@ -457,6 +472,218 @@ export const a = {
     usedIn: (count: string) => `Choisi dans ${count} : il ne peut pas être supprimé.`,
     saved: (name: string) => `« ${name} » enregistré.`,
     deleted: (name: string) => `« ${name} » supprimé.`,
+  },
+
+  challenges: {
+    title: 'Défis',
+    intro:
+      'Un jour, un défi. Les Ultras répondent avec le compositeur ; chaque set-list est rattachée au défi en cours.',
+    create: 'Nouveau défi',
+    empty:
+      'Aucun défi pour l’instant. Crée le premier : il reste en brouillon tant que tu ne le publies pas.',
+    tableLabel: 'Défis, du plus récent au plus ancien',
+    columns: ['Défi', 'Période', 'État', 'Participations', 'Actions'],
+    /** ADR-015 : type du défi, rappelé sous son titre. */
+    kinds: {
+      setlist: 'Set-list',
+      guest_duel: 'Duel de guests',
+      entrance_song: "Chanson d'entrée",
+      poll: 'Question des Ultras',
+    } satisfies Record<ChallengeKind, string>,
+    series: (key: string) => `Série ${key}`,
+    status: {
+      draft: 'Brouillon',
+      scheduled: 'À venir',
+      active: 'En cours',
+      completed: 'Terminé',
+      cancelled: 'Annulé',
+    } satisfies Record<ChallengeStatus, string>,
+    noDates: 'Pas encore daté',
+    period: (start: string, end: string) => `du ${start} au ${end}`,
+    /** « 3 valides · 1 exclue » : les exclues ne comptent pas dans les résultats. */
+    entries: (valid: string, n: number, excluded: number) =>
+      excluded > 0
+        ? `${valid}\u00a0${n > 1 ? 'valides' : 'valide'} · ${excluded}\u00a0${excluded > 1 ? 'exclues' : 'exclue'}`
+        : valid,
+    actions: {
+      results: 'Résultats',
+      edit: 'Modifier',
+      publish: 'Publier',
+      close: 'Clôturer',
+      cancel: 'Annuler le défi',
+      responses: 'Participations',
+      details: 'Résultats détaillés',
+    },
+    /** Constructeur d'un défi en étapes (ADR-017, maquettes moteur §1 à §5). */
+    builder: {
+      stepsLabel: 'Étapes du défi',
+      steps: {
+        infos: 'Informations',
+        catalog: 'Catalogue',
+        rule: 'Règle',
+        preview: 'Aperçu',
+      } satisfies Record<BuilderStep, string>,
+      next: 'Suivant',
+      previous: 'Précédent',
+      saveDraft: 'Enregistrer le brouillon',
+      publish: 'Publier',
+      schedule: 'Programmer',
+      published: 'Défi publié.',
+      kindHelp:
+        'Question : les Ultras choisissent parmi des titres ou des guests, en même temps que les autres défis. Set-list : ils répondent avec le compositeur. Figé à la publication.',
+      question: 'Question ou consigne',
+      questionHelp: 'Ce que les Ultras doivent faire. 400 caractères au plus.',
+      source: 'Les réponses viennent de',
+      sources: { tracks: 'Morceaux', guests: 'Guests' } satisfies Record<AnswerSource, string>,
+      sourceHelp: 'Les options de chaque source sont gardées si tu changes d’avis.',
+      search: { tracks: 'Rechercher un titre', guests: 'Rechercher un guest' },
+      filter: { tracks: 'Projet', guests: 'Catégorie' },
+      filterAll: 'Tous',
+      noGroup: 'Sans projet',
+      catalogLabel: 'Catalogue (éléments actifs)',
+      noMatch: 'Aucun élément ne correspond.',
+      chosenLabel: (n: number) => `Options retenues (${n})`,
+      chosenEmpty: 'Aucune option pour l’instant : coche des éléments du catalogue.',
+      optionsHelp: (max: number) =>
+        `De 2 à ${max} options, toutes actives. L’ordre est celui que verront les Ultras.`,
+      duelHelp: 'Duel d’avant le moteur : exactement 2 guests actifs.',
+      moveUp: (label: string) => `Monter ${label}`,
+      moveDown: (label: string) => `Descendre ${label}`,
+      remove: (label: string) => `Retirer ${label}`,
+      inactive: 'retiré du catalogue',
+      mode: 'Les Ultras choisissent',
+      modes: { single: 'Une seule réponse', multiple: 'Plusieurs réponses' },
+      min: 'Minimum',
+      max: 'Maximum',
+      boundsHelp: 'Même valeur : un nombre exact de choix.',
+      legacyRule: 'Vote d’avant le moteur : une seule réponse, non modifiable.',
+      ruleShown: 'Consigne affichée aux Ultras',
+      ruleIssues: {
+        min_invalid: 'Le minimum va de 1 à 60.',
+        max_below_min: 'Le maximum doit être au moins égal au minimum.',
+        max_too_high: 'Le maximum ne dépasse pas 60.',
+        max_over_options: 'Le maximum ne peut pas dépasser le nombre d’options retenues.',
+      } satisfies Record<SelectionIssue, string>,
+      previewLabel: 'Aperçu mobile (360 px)',
+      previewNote:
+        'C’est le formulaire des Ultras : tu peux cocher pour essayer, rien n’est envoyé.',
+      summaryTitle: 'Récapitulatif',
+      summarySource: (source: string, rule: string) => `${source} · ${rule}`,
+      summaryOptions: (n: number) => `${n} ${n > 1 ? 'options' : 'option'}`,
+      lockedNote: 'Défi publié : catalogue et règle sont figés.',
+      catalogError: 'Impossible de charger le catalogue. Réessaie.',
+      stepError: 'Corrige cette étape avant de continuer.',
+    },
+    /** Résultats d'un vote pour l'admin, sans seuil (ADR-019, maquettes moteur §7). */
+    results: {
+      title: (challenge: string) => `Résultats : ${challenge}`,
+      loading: 'Chargement des résultats…',
+      valid: 'Participations valides',
+      excluded: 'Exclues',
+      selections: 'Sélections',
+      computedAt: (time: string) => `Calculé à ${time} (heure d’Abidjan).`,
+      refresh: 'Actualiser',
+      export: 'Exporter les résultats',
+      rankLabel: 'Classement des options',
+      line: (count: string, percent: string) => `${count} · ${percent}`,
+      lineSr: (count: string, n: number, percent: string) =>
+        `${count} ${n > 1 ? 'participations' : 'participation'}, ${percent}`,
+      noPercent: '—',
+      multipleNote: 'Plusieurs réponses possibles : le total des pourcentages dépasse 100 %.',
+      timeline: 'Évolution : participations valides par heure',
+      timelineColumns: ['Heure', 'Participations'],
+      empty: 'Aucune participation pour l’instant.',
+    },
+    /** Participations d'un vote : liste, exclusion, export (sprint 3). */
+    responses: {
+      title: (challenge: string) => `Participations : ${challenge}`,
+      intro:
+        'Chaque ligne est un vote reçu. Aucune donnée personnelle n’est gardée. Une participation exclue sort aussitôt des résultats.',
+      loading: 'Chargement des participations…',
+      empty: 'Aucune participation pour l’instant.',
+      tableLabel: 'Participations, des plus récentes aux plus anciennes',
+      columns: ['N°', 'Option', 'Reçue le', 'Statut', 'Action'],
+      status: { valid: 'Valide', excluded: 'Exclue' },
+      exclude: 'Exclure',
+      excludeSr: (id: number) => `Exclure la participation ${id}`,
+      comment: 'Motif (facultatif, journalisé)',
+      confirmExclude: (id: number) => `Exclure la participation n° ${id} ?`,
+      confirmText:
+        'Elle ne comptera plus dans les résultats. L’action est journalisée et ne s’annule pas.',
+      excluded: 'Participation exclue.',
+      export: 'Exporter en CSV',
+      summary: (valid: number, excluded: number) =>
+        `${valid} ${valid > 1 ? 'valides' : 'valide'} · ${excluded} ${excluded > 1 ? 'exclues' : 'exclue'}`,
+    },
+    form: {
+      createTitle: 'Nouveau défi',
+      editTitle: 'Modifier le défi',
+      title: 'Titre',
+      titleHelp: 'Affiché sur l’accueil et sur les images partagées. 80 caractères au plus.',
+      description: 'Consigne',
+      descriptionHelp: 'Ce que les Ultras doivent faire. 400 caractères au plus.',
+      startsAt: 'Début',
+      endsAt: 'Fin',
+      focus: 'Le défi porte sur',
+      focusOptions: { tracks: 'Les titres', guests: 'Les guests' },
+      focusHelp:
+        'Un défi sur les guests mène les Ultras à l’étape Guests, et ses résultats montrent les guests en premier. Figé une fois le défi ouvert.',
+      timeZone: 'Heure d’Abidjan (GMT).',
+      activeLocked:
+        'Défi en cours : seuls le titre et la consigne se corrigent (dates et sujet sont figés). Pour l’arrêter, clôture-le.',
+      focusTag: 'Sur les guests',
+      kind: 'Type de défi',
+      kindHelp:
+        'Set-list : les Ultras répondent avec le compositeur. Duel et chanson d’entrée : un vote, ouvert en même temps que les autres défis. Figé à la publication.',
+      seriesKey: 'Série (facultatif)',
+      seriesKeyHelp:
+        'Deux défis d’une même série ne peuvent pas se chevaucher. Lettres minuscules, chiffres, - et _. Par défaut : le type.',
+      options: 'Options du vote',
+      duelHelp: 'Deux guests actifs, présentés comme des souhaits de fans. Pas de portrait.',
+      duelSlot: (n: number) => `Guest ${n}`,
+      duelNone: '— Choisir un guest —',
+      songHelp: 'De 2 à 20 titres actifs du catalogue, dans l’ordre de sélection.',
+      songSearch: 'Filtrer les titres',
+      songCount: (n: number) => `${n} / 20 titres choisis`,
+      optionsLocked: 'Options figées depuis la publication.',
+      catalogLoading: 'Chargement du catalogue…',
+      draftNote: 'Le défi reste en brouillon. Publie-le depuis la liste quand il est prêt.',
+      saving: 'Enregistrement…',
+      saved: 'Défi enregistré.',
+    },
+    issues: {
+      required: 'Champ obligatoire.',
+      too_short: 'Trop court : 3 caractères au moins.',
+      too_long: 'Trop long.',
+      invalid: 'Date illisible.',
+      before_start: 'La fin doit venir après le début.',
+    } satisfies Record<ChallengeInputIssue, string>,
+    confirm: {
+      publish: {
+        title: 'Publier ce défi ?',
+        text: 'Il s’affichera sur l’accueil à l’heure de début et se fermera seul à l’heure de fin.',
+        done: 'Défi publié.',
+      },
+      close: {
+        title: 'Clôturer ce défi maintenant ?',
+        text: 'Les nouvelles set-lists ne seront plus rattachées à ce défi. Celles déjà reçues restent comptées.',
+        done: 'Défi clôturé.',
+      },
+      cancel: {
+        title: 'Annuler ce défi ?',
+        text: 'Il disparaît du site et libère son créneau. Il reste visible ici et dans le journal.',
+        done: 'Défi annulé.',
+      },
+    },
+    failure: {
+      invalid: 'Une valeur est refusée. Vérifie le titre, la consigne et les dates.',
+      overlap: 'Ce créneau chevauche un défi déjà publié. Choisis d’autres dates.',
+      locked: 'Ce défi ne peut plus être modifié dans son état actuel. Recharge la liste.',
+      has_entries:
+        'Ce défi a déjà reçu des participations : il ne peut pas être annulé. Clôture-le.',
+      options:
+        'Options refusées : il faut de 2 à 60 éléments actifs et différents de la source choisie (2 guests pour un duel), et au moins autant d’options que le maximum de choix.',
+    } satisfies Partial<Record<ChallengeError['failure'], string>>,
   },
 
   journal: {
@@ -470,6 +697,7 @@ export const a = {
       catalog: 'Catalogue',
       guests: 'Guests',
       campaign: 'Campagne',
+      challenges: 'Défis',
     } satisfies Record<JournalGroup, string>,
     periods: {
       '24h': 'Dernières 24 h',
@@ -500,10 +728,17 @@ export const a = {
       termInsert: 'Terme ajouté',
       termUpdate: 'Terme modifié',
       termDelete: 'Terme retiré',
+      challengeInsert: 'Défi créé',
+      challengeUpdate: 'Défi modifié',
+      challengeDelete: 'Défi supprimé',
+      responseExclude: 'Participation exclue',
+      challengeOptions: 'Options du vote',
       other: (action: string) => action,
     },
     targets: {
       playlist: (code: string) => `Set-list ${code}`,
+      response: (id: string) => `Participation n° ${id}`,
+      challenge: (id: string) => `Défi n° ${id}`,
       terms: 'Termes interdits',
       campaign: 'Campagne',
       stats: 'Statistiques',
@@ -511,6 +746,7 @@ export const a = {
     },
     reason: (reason: string) => `Motif : ${reason}.`,
     restored: 'Exclusion annulée.',
+    optionsCount: (n: number) => `${n} ${n > 1 ? 'options' : 'option'}.`,
     created: 'Création.',
     deleted: 'Suppression.',
     fromSql: ' (console SQL)',
@@ -542,6 +778,10 @@ export const a = {
       notice_version: 'notice',
       max_tracks: 'titres max.',
       max_guests: 'guests max.',
+      state: 'état',
+      starts_at: 'début',
+      ends_at: 'fin',
+      cancelled_at: 'annulation',
     } as Record<string, string>,
   },
 

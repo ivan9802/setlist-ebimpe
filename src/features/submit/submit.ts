@@ -36,9 +36,17 @@ export function composeDuration(startedAt: number, now: number): number | null {
   return Math.min(Math.round((now - startedAt) / 1000), COMPOSE_DURATION_MAX_S)
 }
 
+export type RequestOptions = {
+  noticeVersion: string
+  website: string
+  now: number
+  /** Défi affiché (ADR-011) ; null : la base rattache au défi actif s'il y en a un. */
+  challengeId: number | null
+}
+
 export function buildRequest(
   draft: DraftContent,
-  { noticeVersion, website, now }: { noticeVersion: string; website: string; now: number },
+  { noticeVersion, website, now, challengeId }: RequestOptions,
   turnstileToken: string,
 ): SubmitRequest {
   return {
@@ -51,6 +59,7 @@ export function buildRequest(
     composeDurationS: composeDuration(draft.startedAt, now),
     turnstileToken,
     website,
+    challengeId,
   }
 }
 
@@ -73,6 +82,7 @@ export type SendDeps = {
   draft: DraftContent
   noticeVersion: string
   website: string
+  challengeId: number | null
   now: () => number
   /** Jeton Turnstile neuf ; une erreur vaut un échec de vérification. */
   getToken: () => Promise<string>
@@ -82,7 +92,12 @@ export type SendDeps = {
 }
 
 export async function sendSubmission(deps: SendDeps): Promise<Result<SubmitResponse>> {
-  const options = { noticeVersion: deps.noticeVersion, website: deps.website, now: deps.now() }
+  const options: RequestOptions = {
+    noticeVersion: deps.noticeVersion,
+    website: deps.website,
+    now: deps.now(),
+    challengeId: deps.challengeId,
+  }
   const rejected = localRejection(buildRequest(deps.draft, options, TOKEN_PLACEHOLDER))
   if (rejected) return { ok: false, error: rejected }
 

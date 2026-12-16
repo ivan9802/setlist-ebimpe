@@ -33,7 +33,7 @@ select private.refresh_stats();
 
 select is(
   public.get_stats() -> 'totals',
-  '{"participations": 3, "trackSelections": 6}'::jsonb,
+  '{"participations": 3, "trackSelections": 6, "castings": 0}'::jsonb,
   'totaux : participations valides seulement (RG-RES-01)'
 );
 select ok(
@@ -156,8 +156,9 @@ select is(
   '{"nickname": "Fan stats",
     "tracks": [{"position": 1, "title": "Beta", "projectName": "Projet stats", "featuredArtists": "Artiste invité"},
                {"position": 2, "title": "Écho", "projectName": null, "featuredArtists": null}],
-    "guests": [{"name": "Guest stats 2"}, {"name": "Guest stats 1"}]}'::jsonb,
-  'page publique : pseudo, titres ordonnés, guests dans l''ordre choisi, rien d''autre (RG-PUB-01)'
+    "guests": [{"name": "Guest stats 2"}, {"name": "Guest stats 1"}],
+    "challenge": null}'::jsonb,
+  'page publique : pseudo, titres ordonnés, guests dans l''ordre choisi, défi (null), rien d''autre (RG-PUB-01)'
 );
 update public.tracks set is_active = false where id = 2003;
 select is(

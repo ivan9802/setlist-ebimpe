@@ -44,6 +44,25 @@ const ResultsPage = lazy(() =>
   import('../pages/results/ResultsPage.tsx').then((m) => ({ default: m.ResultsPage })),
 )
 
+/** Résultats par défi et liste des défis : un chunk à part, chargé à la demande. */
+const ChallengeResultsPage = lazy(() =>
+  import('../pages/challenges/ChallengeResultsPage.tsx').then((m) => ({
+    default: m.ChallengeResultsPage,
+  })),
+)
+/** Page de vote (ADR-014) : un chunk à part, avec Turnstile. */
+const CastingPage = lazy(() =>
+  import('../pages/casting/CastingPage.tsx').then((m) => ({ default: m.CastingPage })),
+)
+const VotePage = lazy(() =>
+  import('../pages/challenges/VotePage.tsx').then((m) => ({ default: m.VotePage })),
+)
+const ChallengesIndexPage = lazy(() =>
+  import('../pages/challenges/ChallengeResultsPage.tsx').then((m) => ({
+    default: m.ChallengesIndexPage,
+  })),
+)
+
 /** Pages légales : un seul chunk pour les trois. */
 const LegalPage = lazy(() =>
   import('../pages/legal/LegalPage.tsx').then((m) => ({ default: m.LegalPage })),
@@ -54,6 +73,12 @@ const AdminApp = lazy(() =>
   import('../pages/admin/AdminApp.tsx').then((m) => ({ default: m.AdminApp })),
 )
 
+/** Galerie des cartes (DEF-33) : build de démonstration seulement, retirée du build de production. */
+const CardGallery =
+  import.meta.env.MODE === 'mock'
+    ? lazy(() => import('../pages/dev/CardGallery.tsx').then((m) => ({ default: m.CardGallery })))
+    : null
+
 export function AppRoutes() {
   return (
     <Routes>
@@ -62,6 +87,10 @@ export function AppRoutes() {
         <Route path="merci/:code" element={<ConfirmationPage />} />
         <Route path="t/:code" element={<PublicPlaylistPage />} />
         <Route path="resultats" element={<ResultsPage />} />
+        <Route path="defis" element={<ChallengesIndexPage />} />
+        <Route path="defis/:id" element={<ChallengeResultsPage />} />
+        <Route path="defis/:id/voter" element={<VotePage />} />
+        <Route path="casting" element={<CastingPage />} />
         <Route path="mentions-legales" element={<LegalPage page="notice" />} />
         <Route path="confidentialite" element={<LegalPage page="privacy" />} />
         <Route path="conditions" element={<LegalPage page="terms" />} />
@@ -75,6 +104,16 @@ export function AppRoutes() {
           </Suspense>
         }
       />
+      {CardGallery && (
+        <Route
+          path="__cartes"
+          element={
+            <Suspense fallback={null}>
+              <CardGallery />
+            </Suspense>
+          }
+        />
+      )}
       <Route path="composer" element={<ComposeLayout />}>
         <Route index element={<Navigate to="morceaux" replace />} />
         <Route path="morceaux" element={<TracksStep />} />

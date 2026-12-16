@@ -21,6 +21,8 @@ type Props = {
   closeLabel?: string
   /** Dialogue centré plus large (720 px, maquette A3b). */
   wide?: boolean
+  /** Sous 1 024 px, panneau en bas d'écran à la hauteur de son contenu (fiche courte). */
+  sheet?: boolean
   className?: string
 }
 
@@ -35,6 +37,7 @@ export function Dialog({
   side = false,
   closeLabel,
   wide = false,
+  sheet = false,
   className,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -76,7 +79,9 @@ export function Dialog({
               'm-auto w-full rounded-paper bg-stage p-8 text-paper backdrop:bg-night/75',
               wide ? 'max-w-[45rem]' : 'max-w-[37.5rem]',
             ),
-        'max-lg:h-dvh max-lg:max-h-none max-lg:max-w-none max-lg:rounded-none max-lg:p-6',
+        sheet
+          ? 'max-lg:mt-auto max-lg:mb-0 max-lg:max-h-[85dvh] max-lg:max-w-none max-lg:rounded-t-[12px] max-lg:rounded-b-none max-lg:p-6 max-lg:pb-[max(1.5rem,env(safe-area-inset-bottom))]'
+          : 'max-lg:h-dvh max-lg:max-h-none max-lg:max-w-none max-lg:rounded-none max-lg:p-6',
         'flex-col open:flex',
         className,
       )}
@@ -108,7 +113,13 @@ export function Dialog({
         </p>
       )}
       <div className="mt-6 flex-1">{children}</div>
-      <div className={cx('mt-8 flex flex-wrap gap-3', side ? 'justify-start' : 'justify-end')}>
+      <div
+        className={cx(
+          'flex flex-wrap gap-3',
+          sheet ? 'mt-6' : 'mt-8',
+          side ? 'justify-start' : 'justify-end',
+        )}
+      >
         {footer}
       </div>
     </dialog>

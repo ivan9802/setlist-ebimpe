@@ -3,9 +3,9 @@
 // catalogue à gauche, feuille collante à droite. Une seule des deux versions est affichée.
 // Les limites sont appliquées avant l'action (architecture §4.7) ; le brouillon est gardé.
 // Aides au choix : recherche dans le titre, le featuring et l'album ; « Les plus choisis »
-// (classement de get_stats, dès qu'il est public) ; « Aller à l'album » sur la liste complète.
-import { useDeferredValue, useEffect, useMemo, useState, type ChangeEvent } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+// (classement de get_stats, dès qu'il est public) .
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import type { Catalog, CatalogProject, TrackType } from '../../../shared/api-types.ts'
 import { SetlistSheetFrame } from '../../components/playlist/SetlistSheetFrame.tsx'
 import { SortablePlaylist, type PlaylistItem } from '../../components/playlist/SortablePlaylist.tsx'
@@ -111,20 +111,7 @@ function toggleChip(filters: TrackFilters, id: string): TrackFilters {
 const groupLabel = (name: string, project: CatalogProject | null) =>
   project?.year ? `${name} · ${project.year}` : name
 
-/** Au moins autant d'albums pour que « Aller à l'album » vaille la peine. */
-const JUMP_MIN_GROUPS = 3
-
 const groupId = (key: string | number) => `groupe-${String(key)}`
-
-/** Amène le groupe choisi en haut de l'écran, sans animation si le fan les a réduites. */
-function jumpTo(key: string) {
-  const heading = document.getElementById(groupId(key))
-  heading?.closest('section')?.scrollIntoView?.({
-    behavior: prefersRichMotion() ? 'smooth' : 'auto',
-    block: 'start',
-  })
-  heading?.focus({ preventScroll: true })
-}
 
 export function TracksStep() {
   useMarkDraftStarted()
@@ -234,11 +221,6 @@ export function TracksStep() {
 
   const loading = !catalog && !error
   const filtered = hasActiveFilters(filters)
-  const canJump = !filtered && !deferredQuery.trim() && groups.length >= JUMP_MIN_GROUPS
-  const onJump = (event: ChangeEvent<HTMLSelectElement>) => {
-    if (event.target.value) jumpTo(event.target.value)
-    event.target.value = ''
-  }
 
   return (
     <div className="gutter-x pb-6 lg:grid lg:grid-cols-12 lg:gap-12">
@@ -246,6 +228,20 @@ export function TracksStep() {
         <h1 className="font-display text-[2.25rem] leading-[0.95] font-black uppercase lg:text-[4.5rem]">
           {t.tracks.title}
         </h1>
+        {/* Place réservée dès le premier rendu : l'arrivée du catalogue ne décale rien (CA-NF-01). */}
+        <p className="mt-1 flex h-11 items-center gap-x-1 text-[0.875rem] whitespace-nowrap text-muted">
+          {catalog && catalog.guests.length > 0 && (
+            <>
+              {t.tracks.castingOnly}{' '}
+              <Link
+                to="/casting"
+                className="inline-flex min-h-11 items-center font-semibold text-paper underline underline-offset-4"
+              >
+                {t.tracks.castingOnlyLink}
+              </Link>
+            </>
+          )}
+        </p>
         <div className="mt-4 lg:mt-7">
           <SearchField
             label={t.tracks.search}
@@ -264,25 +260,9 @@ export function TracksStep() {
           />
         )}
 
-        {canJump && (
-          <label className="mt-3 flex items-center gap-3 text-[0.875rem] font-semibold">
-            <span className="shrink-0 text-muted">{t.tracks.jumpLabel}</span>
-            <select
-              defaultValue=""
-              onChange={onJump}
-              className="min-h-11 w-full min-w-0 rounded-control border border-concrete bg-night px-3 text-paper"
-            >
-              <option value="" disabled>
-                {t.tracks.jumpPlaceholder}
-              </option>
-              {groups.map((group) => (
-                <option key={String(group.key)} value={String(group.key)}>
-                  {groupLabel(group.name, group.project)}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+        {/* Pendant le chargement, la place des filtres (8 + 48 px) est réservée : sans elle,
+            la liste descend de 56 px à l'arrivée du catalogue (CA-NF-01). */}
+        {loading && <div aria-hidden="true" className="mt-2 h-12" />}
 
         <div className="mt-3">
           {error && !catalog ? (

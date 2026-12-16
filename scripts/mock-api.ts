@@ -10,7 +10,7 @@ import type { PublicPlaylist, SubmitRequest } from '../shared/api-types.ts'
 import type { ApiErrorBody, ErrorCode } from '../shared/errors.ts'
 import { HTTP_STATUS } from '../shared/errors.ts'
 import { nicknameIssue } from '../shared/nickname.ts'
-import { SubmissionSchema } from '../shared/schemas.ts'
+import { CastingSchema, SubmissionSchema } from '../shared/schemas.ts'
 import { catalogClosed, catalogWithoutGuests, makeCatalog } from '../tests/fixtures/catalog.ts'
 import {
   FIXTURE_CODE,
@@ -19,6 +19,15 @@ import {
   statsFull,
 } from '../tests/fixtures/stats.ts'
 import { FakeSupabase } from '../tests/fixtures/admin.ts'
+import {
+  challengeStatsFull,
+  challengesActive,
+  challengesWithVotes,
+  duelOptions,
+  duelStatsFull,
+  entranceOptions,
+  entranceStatsWaiting,
+} from '../tests/fixtures/challenges-public.ts'
 import { FAKE_TURNSTILE_SCRIPT } from '../tests/fixtures/turnstile.ts'
 
 export const MOCK_PREFIX = '/__mock__'
@@ -94,7 +103,14 @@ export function mockApi(): Plugin {
         const guest = catalog.guests.find((g) => g.id === id)
         return guest ? [{ name: guest.name }] : []
       }),
+      challenge: challengeOf(deposit.challengeId ?? null),
     }
+  }
+  /** Défi d'une set-list déposée pendant la session (contrats-defis.md §3.4). */
+  const challengeOf = (id: number | null) => {
+    const { current, history } = challengesActive()
+    const found = [current, ...history].find((c) => c?.id === id)
+    return found ? { id: found.id, title: found.title } : null
   }
 
   return {
@@ -109,7 +125,8 @@ export function mockApi(): Plugin {
       const admin = new FakeSupabase()
       server.middlewares.use(MOCK_PREFIX, (req: IncomingMessage, res: ServerResponse, next) => {
         const url = new URL(req.url ?? '/', 'http://mock')
-        const publicRpc = /^\/rest\/v1\/rpc\/(get_catalog|get_stats|get_public_playlist)$/
+        const publicRpc =
+          /^\/rest\/v1\/rpc\/(get_catalog|get_stats|get_challenges|get_challenge_stats|get_challenge_options|get_public_playlist)$/
         if (publicRpc.test(url.pathname)) return next()
         void (async () => {
           const reply = admin.handle({
@@ -130,6 +147,40 @@ export function mockApi(): Plugin {
       server.middlewares.use('/api/share', (_req: IncomingMessage, res: ServerResponse) => {
         res.statusCode = 204
         res.end()
+      })
+      // Vote (ADR-014, ADR-018) : accepté, les choix envoyés reviennent ; même clé, même réponse en 200.
+      const votes = new Map<string, number[]>()
+      server.middlewares.use((req: IncomingMessage, res: ServerResponse, next) => {
+        if (req.method !== 'POST' || !/^\/api\/challenges\/\d+\/responses$/.test(req.url ?? ''))
+          return next()
+        void (async () => {
+          const body = await readBody(req)
+          const key = String(body.idempotencyKey)
+          const known = votes.get(key)
+          const optionIds =
+            known ??
+            (Array.isArray(body.optionIds) ? body.optionIds.map(Number) : [Number(body.optionId)])
+          votes.set(key, optionIds)
+          res.statusCode = known === undefined ? 201 : 200
+          res.setHeader('content-type', 'application/json')
+          res.end(JSON.stringify({ optionIds, optionId: optionIds[0] }))
+        })()
+      })
+      // Casting sans set-list (DEF-36) : accepté ; même clé, 200. Aucun pseudo n'est attendu.
+      const castings = new Set<string>()
+      server.middlewares.use('/api/casting', (req: IncomingMessage, res: ServerResponse) => {
+        void (async () => {
+          const parsed = CastingSchema.safeParse(await readBody(req))
+          res.setHeader('content-type', 'application/json')
+          if (!parsed.success) {
+            res.statusCode = 400
+            return res.end(JSON.stringify({ error: { code: 'validation', requestId: 'mock' } }))
+          }
+          const known = castings.has(parsed.data.idempotencyKey)
+          castings.add(parsed.data.idempotencyKey)
+          res.statusCode = known ? 200 : 201
+          res.end(JSON.stringify({ counted: true }))
+        })()
       })
       server.middlewares.use('/api/submit', (req: IncomingMessage, res: ServerResponse) => {
         void (async () => {
@@ -177,6 +228,21 @@ export function mockApi(): Plugin {
                 return reply(200, scenario.catalog())
               case 'get_stats':
                 return reply(200, scenario.stats())
+              // Un défi en cours, un à venir et un terminé (tests/fixtures/challenges-public.ts).
+              case 'get_challenges':
+                return reply(200, { ...challengesActive(), ...challengesWithVotes() })
+              // Défis 1 (terminé) et 2 (en cours) ; les autres identifiants sont inconnus.
+              case 'get_challenge_stats': {
+                const id = Number(args.p_id)
+                if (id === 4) return reply(200, duelStatsFull())
+                if (id === 5) return reply(200, entranceStatsWaiting())
+                return reply(200, id === 1 || id === 2 ? challengeStatsFull(id) : null)
+              }
+              // Votes 4 (duel) et 5 (chanson d'entrée).
+              case 'get_challenge_options': {
+                const id = Number(args.p_id)
+                return reply(200, id === 4 ? duelOptions() : id === 5 ? entranceOptions() : null)
+              }
               case 'get_public_playlist':
                 return reply(200, playlistOf(String(args.p_code ?? '')))
               default:

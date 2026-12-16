@@ -31,6 +31,13 @@ name = "SHARE_LIMITER"
 namespace_id = "1002"
 simple = { limit = 120, period = 60 }
 
+# ADR-016, DEF-26 : votes répétés autorisés, freinés à 300 par minute et par adresse IP. Large à dessein :
+# au stade, des centaines de fans sortent par une même adresse (CGNAT) ; Turnstile reste le rempart.
+[[ratelimits]]
+name = "VOTE_LIMITER"
+namespace_id = "1003"
+simple = { limit = 300, period = 60 }
+
 # Production : projet Supabase hute-prod (fqkbrbdgzqptydjsvygo, eu-west-1). Pas de domaine propre : le site est servi
 # sur tracklist.concert-ebimpe.workers.dev, déjà admis comme même origine ; ALLOWED_ORIGINS reste vide.
 [vars]
@@ -54,6 +61,11 @@ simple = { limit = 60, period = 60 }
 name = "SHARE_LIMITER"
 namespace_id = "2002"
 simple = { limit = 120, period = 60 }
+
+[[env.staging.ratelimits]]
+name = "VOTE_LIMITER"
+namespace_id = "2003"
+simple = { limit = 300, period = 60 }
 
 [env.staging.vars]
 APP_VERSION = "staging"

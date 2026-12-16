@@ -299,7 +299,7 @@ Ces budgets sont contrôlés en CI : le build échoue s'ils sont dépassés.
 
 - Le schéma Zod `SubmissionSchema` (dans `shared/`) est le même que celui du Worker.
 - Le pseudo est validé quand le champ perd le focus, puis à chaque frappe une fois qu'une erreur est affichée. Le message apparaît sous le champ et il est relié au champ par `aria-describedby`.
-- Les limites (20 morceaux, 5 guests) sont appliquées **avant** l'action : le bouton d'ajout signale la limite, aucune erreur ne survient après coup.
+- Les limites de la campagne (20 morceaux et 5 guests par défaut, 30 et 10 au plus, DEF-29) sont appliquées **avant** l'action : le bouton d'ajout signale la limite, aucune erreur ne survient après coup.
 - Les attributs HTML complètent Zod : `maxlength="24"`, `autocomplete="nickname"`, `enterkeyhint="done"`, `inputmode="text"`.
 - La liste des termes interdits n'est **pas** envoyée au navigateur, pour ne pas faciliter son contournement. Seul le serveur la vérifie, et l'erreur revient inline sur le champ. C'est un écart assumé par rapport à RG-PSE-06, enregistré dans l'ADR-006.
 
@@ -552,9 +552,9 @@ Règles :
 | Turnstile | Widget | `siteverify` | — |
 | Pseudo : format et longueur | Zod | Zod | `normalize_nickname` + `CHECK` |
 | Pseudo : termes interdits | — | — | Oui |
-| Morceaux : 1 à 20, sans doublon | Store + Zod | Zod | Fonction + `CHECK` sur la taille du tableau |
+| Morceaux : 1 à la limite de la campagne (30 au plus), sans doublon | Store + Zod | Zod | Fonction + `CHECK` sur la taille du tableau |
 | Morceaux actifs | Purge du brouillon | — | Oui (état à l'instant T) |
-| Guests : 0 à 5, sans doublon, actifs | Store + Zod | Zod | Fonction + `CHECK` |
+| Guests : 0 à la limite de la campagne (10 au plus), sans doublon, actifs | Store + Zod | Zod | Fonction + `CHECK` |
 | Campagne ouverte | Affichage | — | Oui |
 | Version de notice | Constante de build | Zod (format) | Comparaison avec `campaign_settings` |
 | Idempotence | Clé dans le brouillon | Format UUID | Contrainte `UNIQUE` |
@@ -714,8 +714,8 @@ Index : `(is_active, project_id, display_order)`.
 | event_date | date | |
 | is_open | boolean | NOT NULL, défaut `false` |
 | opens_at, closes_at | timestamptz | CHECK `closes_at > opens_at` |
-| max_tracks | smallint | NOT NULL, défaut 20, CHECK entre 1 et 20 |
-| max_guests | smallint | NOT NULL, défaut 5, CHECK entre 0 et 5 |
+| max_tracks | smallint | NOT NULL, défaut 20, CHECK entre 1 et 30 (DEF-29) |
+| max_guests | smallint | NOT NULL, défaut 5, CHECK entre 0 et 10 (DEF-29) |
 | notice_version | text | NOT NULL |
 | updated_at | timestamptz | |
 
@@ -728,8 +728,8 @@ La campagne est ouverte si `is_open` est vrai et si l'instant courant se trouve 
 | id | bigint identity | PK (interne) |
 | public_code | char(10) | NOT NULL, UNIQUE, CHECK `^[0-9A-HJKMNP-TV-Z]{10}$` |
 | nickname | varchar(24) | NOT NULL, CHECK longueur entre 2 et 24 |
-| track_ids | smallint[] | NOT NULL, CHECK `cardinality` entre 1 et 20 |
-| guest_ids | smallint[] | NOT NULL, défaut `'{}'`, CHECK `cardinality ≤ 5` |
+| track_ids | smallint[] | NOT NULL, CHECK `cardinality` entre 1 et 30 (DEF-29) |
+| guest_ids | smallint[] | NOT NULL, défaut `'{}'`, CHECK `cardinality ≤ 10` (DEF-29) |
 | idempotency_key | uuid | NOT NULL, UNIQUE |
 | notice_version | text | NOT NULL |
 | compose_duration_s | smallint | CHECK entre 0 et 3 600, nullable (D-2) |

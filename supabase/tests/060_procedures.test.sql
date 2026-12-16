@@ -162,7 +162,7 @@ update public.share_counters set count = 0;
 select private.build_stats_snapshot();
 select is(
   public.get_stats() -> 'totals',
-  '{"participations": 0, "trackSelections": 0}'::jsonb,
+  '{"participations": 0, "trackSelections": 0, "castings": 0}'::jsonb,
   '§6 : compteurs remis à zéro'
 );
 

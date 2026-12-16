@@ -3,17 +3,37 @@ import { AppError, toResponse } from './errors.ts'
 import { logRequest } from './log.ts'
 import { health } from './routes/health.ts'
 import { playlistOg } from './routes/playlist-og.ts'
-import { publicReadResponse, type PublicReadName } from './routes/public-read.ts'
+import {
+  challengeReadOf,
+  challengeReadResponse,
+  publicReadResponse,
+  type PublicReadName,
+} from './routes/public-read.ts'
 import { share } from './routes/share.ts'
+import { casting } from './routes/casting.ts'
 import { submit } from './routes/submit.ts'
+import { vote, voteChallengeId } from './routes/vote.ts'
 
-type Route = 'submit' | 'share' | PublicReadName | 'unknown'
+type Route =
+  | 'submit'
+  | 'casting'
+  | 'share'
+  | 'vote'
+  | PublicReadName
+  | 'challenge-stats'
+  | 'challenge-options'
+  | 'unknown'
 
 function routeOf(pathname: string): Route {
   if (pathname === '/api/submit') return 'submit'
+  if (pathname === '/api/casting') return 'casting'
   if (pathname === '/api/share') return 'share'
   if (pathname === '/api/catalog') return 'catalog'
   if (pathname === '/api/stats') return 'stats'
+  if (pathname === '/api/challenges') return 'challenges'
+  const read = challengeReadOf(pathname)
+  if (read) return read.name === 'stats' ? 'challenge-stats' : 'challenge-options'
+  if (voteChallengeId(pathname) !== null) return 'vote'
   return 'unknown'
 }
 
@@ -57,9 +77,19 @@ export default {
       const requestId = requestIdOf(request)
       const route = routeOf(pathname)
       try {
-        if (route === 'catalog' || route === 'stats') {
+        if (
+          route === 'catalog' ||
+          route === 'stats' ||
+          route === 'challenges' ||
+          route === 'challenge-stats' ||
+          route === 'challenge-options'
+        ) {
           if (request.method !== 'GET') return methodNotAllowed('GET', requestId)
-          const { response, cache } = await publicReadResponse(route, env, requestId)
+          const read = challengeReadOf(pathname)
+          const { response, cache } =
+            route === 'challenge-stats' || route === 'challenge-options'
+              ? await challengeReadResponse(read ?? { name: 'stats', id: 0 }, env, requestId)
+              : await publicReadResponse(route, env, requestId)
           // Les lectures servies depuis la mémoire ne sont pas journalisées : à plusieurs centaines
           // par seconde, elles épuiseraient le quota de Workers Logs sans rien apprendre.
           if (cache !== 'hit') {
@@ -77,6 +107,37 @@ export default {
         if (route === 'submit') {
           if (request.method !== 'POST') return methodNotAllowed('POST', requestId)
           const { response, created } = await submit(request, env, requestId)
+          logRequest({
+            requestId,
+            method: request.method,
+            route,
+            status: response.status,
+            durationMs: Date.now() - started,
+            created,
+          })
+          return response
+        }
+        if (route === 'casting') {
+          if (request.method !== 'POST') return methodNotAllowed('POST', requestId)
+          const { response, created } = await casting(request, env, requestId)
+          logRequest({
+            requestId,
+            method: request.method,
+            route,
+            status: response.status,
+            durationMs: Date.now() - started,
+            created,
+          })
+          return response
+        }
+        if (route === 'vote') {
+          if (request.method !== 'POST') return methodNotAllowed('POST', requestId)
+          const { response, created } = await vote(
+            request,
+            env,
+            requestId,
+            voteChallengeId(pathname) ?? 0,
+          )
           logRequest({
             requestId,
             method: request.method,

@@ -5,12 +5,20 @@ import type { Catalog, Stats } from '../../shared/api-types.ts'
 import { rememberSetlist } from '../../src/features/share/mySetlists.ts'
 import { resetResourceCache } from '../../src/lib/useResource.ts'
 import { catalogClosed, catalogWithoutGuests, makeCatalog } from '../fixtures/catalog.ts'
+import {
+  challengesActive,
+  challengesCompleted,
+  challengesNone,
+  challengesUpcoming,
+} from '../fixtures/challenges-public.ts'
 import { FIXTURE_CODE, statsBelowThreshold, statsFull } from '../fixtures/stats.ts'
 
 const rpc = vi.fn()
+const readChallenges = vi.fn()
 vi.mock('../../src/lib/api.ts', () => ({
   rpc: (...args: unknown[]) => rpc(...args),
-  readPublic: (fn: string, options: unknown) => rpc(fn, {}, options),
+  readPublic: (fn: string, options: unknown) =>
+    fn === 'get_challenges' ? readChallenges() : rpc(fn, {}, options),
 }))
 const { HomePage } = await import('../../src/pages/home/HomePage.tsx')
 
@@ -36,9 +44,14 @@ function renderHome() {
   )
 }
 
+beforeEach(() => {
+  readChallenges.mockResolvedValue({ ok: true, value: challengesNone() })
+})
+
 afterEach(() => {
   resetResourceCache()
   rpc.mockReset()
+  readChallenges.mockReset()
   vi.unstubAllGlobals()
   localStorage.clear()
 })
@@ -48,10 +61,15 @@ describe('accueil, campagne ouverte (maquette 01)', () => {
 
   it('montre le slogan, le compteur réel et le bouton principal (CA-01)', async () => {
     renderHome()
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('EBIMPÉ SE PRÉPARE.')
-    expect(screen.getByText('LES ULTRA DÉCIDENT.')).toBeTruthy()
-    const [cta] = screen.getAllByRole('link', { name: 'Composer ma set-list' })
-    expect(cta?.getAttribute('href')).toBe('/composer/morceaux')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('EBIMPÉ VA TREMBLER.')
+    expect(screen.getByText("CE SOIR-LÀ, C'EST AUSSI TON SHOW.")).toBeTruthy()
+    // Deux participations indépendantes, côte à côte en tête de page.
+    const paths = await screen.findByRole('navigation', { name: 'Deux façons de participer' })
+    const [setlist, guests] = within(paths).getAllByRole('link')
+    expect(setlist?.textContent).toMatch(/^Ta set-listJe compose ma set-listJusqu'à 20 titres/)
+    expect(setlist?.getAttribute('href')).toBe('/composer/morceaux')
+    expect(guests?.textContent).toMatch(/Je choisis mes guestsQui veux-tu voir monter sur scène/)
+    expect(guests?.getAttribute('href')).toBe('/casting')
     expect(
       await screen.findByText('4 812 set-lists déposées par les ULTRA', {
         normalizer: (s) => s.replace(/\s/g, ' '),
@@ -91,9 +109,20 @@ describe('accueil, campagne ouverte (maquette 01)', () => {
     renderHome()
     expect(await screen.findByText(/^Guests proposés : Artiste Test Alpha, /)).toBeTruthy()
     expect(screen.getByText('Des souhaits de fans, pas une annonce de programmation.')).toBeTruthy()
+    // Les guests sans set-list, mis en avant : bouton principal de la section et seconde porte du
+    // haut de page, en plus du lien vers le compositeur.
     expect(screen.getByRole('link', { name: 'Choisir mes guests' }).getAttribute('href')).toBe(
-      '/composer/guests',
+      '/casting',
     )
+    expect(screen.getByRole('link', { name: 'Je choisis mes guests' }).getAttribute('href')).toBe(
+      '/casting',
+    )
+    expect(
+      screen
+        .getByRole('link', { name: 'Ou les ajouter à une set-list complète' })
+        .getAttribute('href'),
+    ).toBe('/composer/guests')
+    expect(screen.getByText(/^Pas besoin de composer une set-list/)).toBeTruthy()
   })
 })
 
@@ -184,5 +213,75 @@ describe('accueil, set-list déjà déposée depuis cet appareil', () => {
     renderHome()
     await screen.findByText('EXEMPLE')
     expect(screen.queryByRole('link', { name: 'Revoir et partager' })).toBeNull()
+  })
+})
+
+describe('DÉFI DU JOUR (ADR-010, maquette 19)', () => {
+  const block = () => screen.findByRole('region', { name: 'Cinq titres, pas un de plus' })
+
+  it('aucun défi publié : pas de bloc', async () => {
+    serve()
+    renderHome()
+    await screen.findByText('4 812 set-lists déposées par les ULTRA', {
+      normalizer: (s) => s.replace(/\s/g, ' '),
+    })
+    expect(screen.queryByText('Défi du jour')).toBeNull()
+  })
+
+  it('défi en cours : titre, consigne, période, compteur et « RELEVER LE DÉFI »', async () => {
+    serve()
+    readChallenges.mockResolvedValue({ ok: true, value: challengesActive() })
+    renderHome()
+    const section = await block()
+    expect(within(section).getByText('En cours')).toBeTruthy()
+    expect(within(section).getByText('Ta set-list idéale en cinq titres seulement.')).toBeTruthy()
+    expect(within(section).getByText(/^Jusqu'au \d{2}\/\d{2}\/\d{4} à/)).toBeTruthy()
+    expect(within(section).getByText('137 set-lists déposées pour ce défi')).toBeTruthy()
+    expect(
+      within(section).getByRole('link', { name: 'RELEVER LE DÉFI' }).getAttribute('href'),
+    ).toBe('/composer/morceaux')
+  })
+
+  it('défi à venir : date d’ouverture, pas de bouton', async () => {
+    serve()
+    readChallenges.mockResolvedValue({ ok: true, value: challengesUpcoming() })
+    renderHome()
+    const section = await screen.findByRole('region', { name: 'Le titre qui ferme le concert' })
+    expect(within(section).getByText('À venir')).toBeTruthy()
+    expect(within(section).getByText(/^Ouvre le /)).toBeTruthy()
+    expect(within(section).queryByRole('link', { name: 'RELEVER LE DÉFI' })).toBeNull()
+  })
+
+  it('défi terminé : lien vers les résultats', async () => {
+    serve()
+    readChallenges.mockResolvedValue({ ok: true, value: challengesCompleted() })
+    renderHome()
+    const section = await screen.findByRole('region', { name: 'Le titre qui ouvre le concert' })
+    expect(within(section).getByText('Terminé')).toBeTruthy()
+    expect(within(section).getByRole('link', { name: 'Voir les résultats' })).toBeTruthy()
+  })
+
+  it('défi sans aucune set-list : pas de compteur « 0 set-list »', async () => {
+    serve()
+    const completed = challengesCompleted()
+    readChallenges.mockResolvedValue({
+      ok: true,
+      value: { ...completed, history: completed.history.map((c) => ({ ...c, participations: 0 })) },
+    })
+    renderHome()
+    const section = await screen.findByRole('region', { name: 'Le titre qui ouvre le concert' })
+    expect(within(section).getByRole('link', { name: 'Voir les résultats' })).toBeTruthy()
+    expect(within(section).queryByText(/set-lists? pour ce défi/)).toBeNull()
+    expect(within(section).queryByText(/déposées? pour ce défi/)).toBeNull()
+  })
+
+  it('campagne close : le défi reste lisible, sans bouton de participation', async () => {
+    serve({ catalog: catalogClosed() })
+    readChallenges.mockResolvedValue({ ok: true, value: challengesActive() })
+    renderHome()
+    const section = await block()
+    await waitFor(() =>
+      expect(within(section).queryByRole('link', { name: 'RELEVER LE DÉFI' })).toBeNull(),
+    )
   })
 })

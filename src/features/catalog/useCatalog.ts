@@ -3,7 +3,7 @@
 // lieu du CampaignProvider prévu par l'architecture, sans contexte React supplémentaire.
 import { useMemo } from 'react'
 import type { CampaignLimits, Catalog } from '../../../shared/api-types.ts'
-import { MAX_GUESTS, MAX_TRACKS } from '../../../shared/constants.ts'
+import { DEFAULT_MAX_GUESTS, DEFAULT_MAX_TRACKS } from '../../../shared/constants.ts'
 import { readPublic } from '../../lib/api.ts'
 import { useResource, type Fetcher } from '../../lib/useResource.ts'
 import { indexCatalog, type IndexedTrack } from './search.ts'
@@ -16,8 +16,8 @@ const fetchCatalog: Fetcher<Catalog> = (signal) => readPublic<Catalog>('get_cata
 /** Limites réglées par l'admin (RG-TRK-02, RG-GST-01), ou valeurs par défaut en attendant. */
 export function limitsOf(campaign: Catalog['campaign'] | undefined): CampaignLimits {
   return {
-    maxTracks: campaign?.maxTracks ?? MAX_TRACKS,
-    maxGuests: campaign?.maxGuests ?? MAX_GUESTS,
+    maxTracks: campaign?.maxTracks ?? DEFAULT_MAX_TRACKS,
+    maxGuests: campaign?.maxGuests ?? DEFAULT_MAX_GUESTS,
   }
 }
 

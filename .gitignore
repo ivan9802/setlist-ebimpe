@@ -23,3 +23,9 @@ supabase/.temp/
 # Système
 .DS_Store
 Thumbs.db
+
+# Graphe de code local (graphify)
+graphify-out/
+
+# Réglages Claude Code propres à chaque poste
+.claude/settings.local.json

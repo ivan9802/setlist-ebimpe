@@ -13,6 +13,8 @@ const ERRORS: Record<ErrorCode, string> = {
   nickname_blocked: "Ce pseudo n'est pas accepté. Choisis-en un autre.",
   verification: "On n'a pas pu vérifier ta participation. Réessaie dans un instant.",
   closed: 'Les set-lists sont closes. Découvre les résultats.',
+  challenge_closed:
+    'Ce défi est terminé. Ta set-list est gardée : envoie-la pour le défi en cours.',
   inactive_items: 'Certains choix ne sont plus disponibles. Retire-les puis valide à nouveau.',
   notice_outdated: 'Les conditions ont été mises à jour. Relis-les avant de valider.',
   payload_too_large: TECHNICAL,
@@ -56,6 +58,7 @@ export const t = {
     brand: 'HIMRA ULTRA',
     brandLabel: "HIMRA Ultra Tracklist Experience, retour à l'accueil",
     results: 'Résultats',
+    casting: 'Casting',
     nav: 'Navigation principale',
   },
 
@@ -66,6 +69,7 @@ export const t = {
     terms: 'Conditions de participation',
     termsShort: 'Conditions',
     fullName: 'HIMRA ULTRA TRACKLIST EXPERIENCE',
+    madeBy: "Réalisé par la team Akatsouki_47, étudiants de l'ESATIC.",
   },
 
   steps: {
@@ -113,9 +117,20 @@ export const t = {
   home: {
     // Séquence 1 · Ouverture (maquette 01)
     eventLabel: "26.12 · Stade d'Ebimpé",
-    title: 'EBIMPÉ SE PRÉPARE.',
-    promise: 'LES ULTRA DÉCIDENT.',
-    hook: 'Le 26 décembre, Ebimpé chante. Dis ce que tu veux entendre.',
+    title: 'EBIMPÉ VA TREMBLER.',
+    promise: "CE SOIR-LÀ, C'EST AUSSI TON SHOW.",
+    /** Les deux participations, indépendantes : l'une, l'autre ou les deux. */
+    paths: 'Deux façons de participer',
+    pathSetlist: {
+      kicker: 'Ta set-list',
+      cta: 'Je compose ma set-list',
+      line: (max: number) => `Jusqu'à ${max} titres. Dans ton ordre.`,
+    },
+    pathGuests: {
+      kicker: 'Tes guests',
+      cta: 'Je choisis mes guests',
+      line: 'Qui veux-tu voir monter sur scène ?',
+    },
     cta: 'Composer ma set-list',
     results: 'Voir les résultats',
     counterLabel: (n: number) =>
@@ -126,7 +141,10 @@ export const t = {
     sheetEyebrow: 'Le principe',
     sheetTitle: ['TA FEUILLE.', 'TON ORDRE.'] as const,
     sheetLabel: 'EXEMPLE',
-    sheetNote: "Jusqu'à 20 titres, dans l'ordre où tu veux les entendre. Jusqu'à 5 guests rêvés.",
+    sheetNote: (tracks: number, guests: number) =>
+      guests > 0
+        ? `Jusqu'à ${tracks} titres, dans l'ordre où tu veux les entendre. Jusqu'à ${guests} guests rêvés.`
+        : `Jusqu'à ${tracks} titres, dans l'ordre où tu veux les entendre.`,
     // Séquence 3 · La tribune
     tribuneEyebrow: 'La tribune',
     tribuneTitle: 'CE QUE LES ULTRA RÉCLAMENT',
@@ -142,8 +160,11 @@ export const t = {
     castingNote: 'Des souhaits de fans, pas une annonce de programmation.',
     castingSr: (names: string) => `Guests proposés : ${names}.`,
     castingCta: 'Choisir mes guests',
+    castingPitch:
+      'Pas besoin de composer une set-list : choisis tes guests, signe avec ton pseudo, partage ta story.',
+    castingInSetlist: 'Ou les ajouter à une set-list complète',
     // Séquence 5 · Rappel et barre collante (maquette 01b)
-    recallTitle: ['À TOI DE', 'COMPOSER.'] as const,
+    recallTitle: ['À TOI DE', 'JOUER.'] as const,
     // Set-list déjà déposée depuis cet appareil
     mySetlist: {
       eyebrow: 'Ta set-list',
@@ -196,6 +217,8 @@ export const t = {
   },
 
   tracks: {
+    castingOnly: 'Juste tes guests ?',
+    castingOnlyLink: 'Ta carte casting',
     title: 'CHOISIS TES TITRES',
     search: 'Chercher un titre',
     searchPlaceholder: 'Titre, featuring, album…',
@@ -203,8 +226,6 @@ export const t = {
     all: 'Tous',
     /** Classement public (get_stats), affiché dès 10 set-lists. */
     popular: 'Les plus choisis',
-    jumpLabel: 'Aller à',
-    jumpPlaceholder: 'Choisir un album',
     clearFilters: 'Effacer les filtres',
     types: { solo: 'Solo', collaboration: 'Collaboration', freestyle: 'Freestyle', autre: 'Autre' },
     add: 'Ajouter',
@@ -242,6 +263,154 @@ export const t = {
     /** Arrivée directe depuis l'accueil, set-list encore vide : la suite, ce sont les titres. */
     needTracks: 'Choisir mes titres',
     loadError: 'Impossible de charger les guests.',
+    /**
+     * Après un choix, l'avis des Ultras (get_stats, dès 10 set-lists) : un souhait partagé, jamais
+     * une annonce (RG-GST-05). Le choix du fan n'est pas encore compté, d'où « aussi ».
+     */
+    /** Fiche d'un guest (sprint G2) : bouton « i » de la carte et dialogue. */
+    about: (name: string) => `À propos de ${name}`,
+    close: 'Fermer',
+    addToCasting: 'Ajouter à mon casting',
+    removeFromCasting: 'Retirer de mon casting',
+    wish: 'Un souhait de fans : sa présence n’est ni annoncée ni confirmée.',
+    crowd: (percent: number) =>
+      percent < 1
+        ? 'Moins de 1\u00a0% des Ultras le veulent aussi'
+        : `${percent}\u00a0% des Ultras le veulent aussi`,
+  },
+
+  // Défis quotidiens (ADR-010, maquette 19) : bloc de l'accueil et rappel dans le compositeur.
+  challenge: {
+    eyebrow: 'Défi du jour',
+    motto: 'Un jour, un défi. Les Ultras décident.',
+    status: { upcoming: 'À venir', active: 'En cours', completed: 'Terminé' },
+    until: (date: string, time: string) => `Jusqu'au ${date} à ${time}`,
+    opensOn: (date: string, time: string) => `Ouvre le ${date} à ${time}`,
+    endedOn: (date: string, time: string) => `Terminé le ${date} à ${time}`,
+    count: (count: string, n: number) =>
+      `${count} ${plural(n, 'set-list pour ce défi', 'set-lists pour ce défi')}`,
+    countSr: (count: string, n: number) =>
+      `${count} ${plural(n, 'set-list déposée', 'set-lists déposées')} pour ce défi`,
+    cta: 'RELEVER LE DÉFI',
+    /** Sprint G3 : défi sur les guests, rappel dans le bandeau de l'étape Titres. */
+    guestsFocus: 'Ce défi se joue sur tes guests',
+    guestsFocusLink: 'Aller aux guests',
+    upcomingNote: 'En attendant, ta set-list libre compte déjà dans les résultats.',
+    results: 'Voir les résultats',
+    resultsActive: 'Voir les résultats du défi',
+    allChallenges: 'Résultats par défi',
+    reminder: 'Ta set-list répond au défi :',
+    retryCurrent: 'Envoyer pour le défi en cours',
+    retryFree: 'Envoyer sans défi',
+  },
+
+  /** Défis de vote (ADR-013 à ADR-016) : duel de guests et chanson d'entrée. */
+  vote: {
+    kind: {
+      guest_duel: 'Duel de guests',
+      entrance_song: "Chanson d'entrée",
+      poll: 'Question des Ultras',
+    },
+    /** ADR-017 : consigne d'une question, selon ses bornes. */
+    rule: (min: number, max: number) =>
+      max === 1
+        ? 'Choisis une réponse.'
+        : min === max
+          ? `Choisis exactement ${min} réponses.`
+          : `Choisis de ${min} à ${max} réponses.`,
+    /** Compteur visible d'un choix multiple, « 1 / 3 ». */
+    counter: (n: number, max: number) => `${n} / ${max}`,
+    /** Ce qu'il reste à faire, annoncé aux lecteurs d'écran à chaque choix. */
+    remaining: (n: number, min: number, max: number) =>
+      n < min
+        ? `Encore ${min - n} ${plural(min - n, 'choix', 'choix')}.`
+        : n < max
+          ? `C'est bon. Tu peux encore en ajouter ${max - n}.`
+          : 'Maximum atteint.',
+    sectionTitle: 'Votes en cours',
+    sectionIntro: 'Un choix, un geste. Tu peux voter autant de fois que tu veux.',
+    cta: 'VOTER',
+    count: (count: string, n: number) => `${count} ${plural(n, 'participation', 'participations')}`,
+    until: (date: string, time: string) => `Jusqu'au ${date} à ${time}`,
+    legend: 'Ton choix',
+    versus: 'contre',
+    vs: 'VS',
+    rank: (n: number) => `Choix ${n}`,
+    picked: 'Mon choix',
+    myPick: (labels: string) => `Ta sélection : ${labels}`,
+    submit: 'Valider mon vote',
+    sending: 'Envoi…',
+    choose: 'Choisis une option avant de valider.',
+    chooseAtLeast: (min: number) => `Choisis au moins ${min} réponses avant de valider.`,
+    countError:
+      'Le nombre de choix ne correspond plus à la consigne. Vérifie ta sélection et valide à nouveau.',
+    multipleNote: 'Plusieurs réponses possibles : le total des pourcentages dépasse 100 %.',
+    doneTitle: 'Ton choix est fait',
+    doneChoice: (labels: readonly string[]) =>
+      labels.length > 1 ? `Tes choix : ${labels.join(', ')}` : `Ton choix : ${labels[0] ?? ''}`,
+    again: 'VOTER ENCORE',
+    otherTitle: 'Les autres défis en cours',
+    noOther: 'Aucun autre défi en cours pour l’instant.',
+    againNote: 'Tu peux voter à nouveau : chaque participation compte.',
+    alsoLabel: 'Participer autrement',
+    alsoSetlist: 'Composer ma set-list',
+    alsoGuests: 'Choisir mes guests',
+    results: 'Voir les résultats',
+    participationsNote: 'Les résultats comptent des participations, pas des personnes.',
+    guestsNote: 'Ce sont des souhaits de fans, pas une annonce.',
+    closed: 'Ce vote est terminé. Merci pour ta participation.',
+    upcoming: (date: string, time: string) => `Ce vote ouvre le ${date} à ${time}.`,
+    closedError: 'Ce vote vient de se terminer : ton choix n’a pas été compté.',
+    optionError: "Cette option n'est plus proposée. Recharge la page et choisis à nouveau.",
+    loadError: 'Impossible de charger ce vote.',
+    notFoundTitle: 'Vote introuvable',
+    notFound: "Ce vote n'existe pas ou n'est plus public.",
+    allChallenges: 'Tous les défis',
+    resultsTitle: 'Résultats du vote',
+    waiting: (count: string, n: number) =>
+      `${count} ${plural(n, 'participation', 'participations')} pour l'instant. La répartition s'affiche à partir de 10.`,
+    noEntries: 'Aucune participation pour le moment.',
+    line: (percent: string, count: string) => `${percent} · ${count}`,
+    lineSr: (percent: string, count: string, n: number) =>
+      `${percent}, ${count} ${plural(n, 'participation', 'participations')}`,
+  },
+
+  /** /casting : guests comptés (DEF-36), pseudo seulement sur la carte, sur le téléphone. */
+  casting: {
+    eyebrow: 'Ton casting rêvé',
+    title: 'QUI VEUX-TU VOIR SUR SCÈNE ?',
+    intro:
+      'Si tu pouvais choisir les artistes aux côtés de HIMRA à Ebimpé, qui inviterais-tu ? Pas besoin de set-list.',
+    local: 'Tes guests comptent dans le top des Ultras. Ton pseudo, lui, reste sur ton téléphone.',
+    sending: 'Envoi…',
+    search: 'Chercher un artiste',
+    searchPlaceholder: 'Nom de l’artiste',
+    noMatch: (q: string) => `Aucun artiste ne correspond à « ${q} ».`,
+    left: (n: number) =>
+      n === 0 ? 'Casting complet' : n === 1 ? 'Encore 1 choix' : `Encore ${n} choix`,
+    next: 'Voir mon casting',
+    recapTitle: 'TON CASTING EST PRÊT ?',
+    recapIntro: 'Dans l’ordre où tu les as choisis. Le premier est en tête de ta carte.',
+    recapLabel: 'Mon casting, dans l’ordre',
+    remove: (name: string) => `Retirer ${name}`,
+    back: 'Modifier mes choix',
+    home: "Retour à l'accueil",
+    nickname: 'Ton pseudo',
+    nicknameHelp: 'Écrit seulement sur ta carte : il reste sur ton téléphone.',
+    nicknameRequired: 'Choisis un pseudo pour signer ta carte.',
+    needGuest: 'Choisis au moins un guest.',
+    create: 'Valider mon casting',
+    readyEyebrow: 'Ta carte casting',
+    readyTitle: 'TON CASTING EST ENREGISTRÉ.',
+    previewAlt: (nickname: string, n: number) =>
+      `Aperçu de ta carte : le casting de ${nickname}, ${n} ${plural(n, 'guest', 'guests')}.`,
+    download: 'Télécharger ma story',
+    edit: 'Modifier mon casting',
+    fullSetlist: 'Composer ma set-list',
+    fullSetlistNote: 'Une autre participation, facultative : les titres que tu veux entendre.',
+    shareText: (url: string) =>
+      `Mon casting rêvé pour HIMRA au stade d'Ebimpé. Fais le tien : ${url}`,
+    fileName: 'mon-casting-himra.png',
   },
 
   recap: {
@@ -284,13 +453,20 @@ export const t = {
     copyCodeLabel: (code: string) => `Copier le code ${code}`,
     codeCopied: 'Code copié.',
     results: 'Voir les résultats',
-    restart: 'Recommencer une set-list',
+    restart: 'COMPOSER UNE NOUVELLE SET-LIST',
+    restartNote: 'Une nouvelle set-list, comptée à part. Celle-ci reste déposée.',
+    sheetToggle: 'Ma set-list en texte et son code',
+    resultsTitle: 'Les résultats des Ultras',
+    allResults: 'Voir tous les résultats',
     loadError: 'Impossible de charger ta set-list.',
     unavailable: "Cette set-list n'est plus disponible.",
     /** Maquette 07b. */
     unavailableText:
       'Elle a été retirée par son auteur ou par la modération. Compose la tienne : il suffit de deux minutes.',
     compose: 'Composer ma set-list',
+    castingTitle: 'Et tes guests ?',
+    castingText: 'Les artistes que tu veux voir sur scène, sur une carte à partager. Facultatif.',
+    castingCta: 'Choisir mes guests',
   },
 
   /** Bandeau hors connexion (maquette 11). */
@@ -310,6 +486,9 @@ export const t = {
     line: (selections: string, percent: string) => `${selections} · ${percent}`,
     lineSr: (selections: string, n: number, percent: string) =>
       `${selections} ${plural(n, 'set-list', 'set-lists')}, ${percent}`,
+    /** DEF-36 : un guest est choisi dans une set-list ou dans un casting. */
+    guestLineSr: (selections: string, n: number, percent: string) =>
+      `${selections} ${plural(n, 'choix', 'choix')}, ${percent}`,
     updated: (time: string) => `Mis à jour à ${time}`,
     refresh: 'Actualiser',
     offline: (time: string) => `Hors connexion · mis à jour à ${time}`,
@@ -317,14 +496,14 @@ export const t = {
     stale: 'Les derniers chiffres restent affichés.',
     /** RG-RES-07. */
     transparency:
-      "Ces classements reflètent les set-lists déposées ici, pas l'avis de tous les fans.",
+      "Ces classements reflètent les set-lists et les castings déposés ici, pas l'avis de tous les fans.",
     openers: "Titres d'ouverture · top 5 en position 1",
     openerSr: (title: string, count: string) => `${title}, ${count} fois en ouverture`,
     byProject: 'Par projet',
     projectSelections: (count: string, n: number) =>
       `${count} ${plural(n, 'sélection', 'sélections')}`,
     guestsNote:
-      'Pourcentage des set-lists qui ont choisi ce guest. Ce sont des souhaits de fans, pas une annonce de programmation.',
+      'Pourcentage des participations (set-lists et castings) qui ont choisi ce guest. Ce sont des souhaits de fans, pas une annonce de programmation.',
     waitingTitle: 'Les premiers résultats arrivent bientôt.',
     waitingText: (count: string, n: number) =>
       `${count} ${plural(n, 'set-list déposée', 'set-lists déposées')}. Le classement s'affiche dès la 10e.`,
@@ -334,6 +513,33 @@ export const t = {
     shareTitle: 'La tribune des ULTRA',
     shareText: (url: string) => `Ce que les ULTRA réclament pour Ebimpé : ${url}`,
     loadError: 'Impossible de charger les résultats.',
+  },
+
+  /** Résultats d'un défi, /defis/:id, et liste des défis, /defis (maquette 22). */
+  challengeResults: {
+    eyebrow: 'Résultats du défi',
+    indexTitle: 'Les défis',
+    indexIntro: 'Un jour, un défi. Les Ultras décident.',
+    current: 'En cours',
+    next: 'À venir',
+    history: 'Défis terminés',
+    empty: 'Aucun défi publié pour le moment.',
+    /** Des défis terminés, mais aucun en cours ni à venir. */
+    noneOpen: 'Aucun défi en cours pour le moment.',
+    top: 'Top 5 du défi',
+    ranking: 'Suite du classement',
+    rankingSr: 'Classement du défi, places 6 à 20',
+    waitingText: (count: string, n: number) =>
+      `${count} ${plural(n, 'set-list déposée', 'set-lists déposées')} pour ce défi. Le classement s'affiche dès la 10e.`,
+    noEntries: 'Aucune set-list pour ce défi.',
+    guests: 'Les guests du défi',
+    guestsNote: 'Des souhaits de fans, pas une annonce.',
+    notFoundTitle: 'Défi introuvable',
+    notFound: "Ce défi n'existe pas ou n'est plus public.",
+    allChallenges: 'Tous les défis',
+    globalResults: 'Résultats de la campagne',
+    loadError: 'Impossible de charger les résultats de ce défi.',
+    open: (title: string) => `Résultats du défi ${title}`,
   },
 
   /** Set-list partagée, /t/:code (maquette 07, UC-10, RG-PUB-01). */
@@ -354,6 +560,11 @@ export const t = {
   },
 
   share: {
+    previewPending: 'Ta carte se prépare…',
+    previewError: "L'aperçu n'a pas pu être créé. Les boutons ci-dessous réessaient.",
+    /** Aperçu de la carte d'une set-list (DEF-32) ; la feuille en texte suit, repliée. */
+    previewAlt: (nickname: string, tracks: number, guests: number) =>
+      `Aperçu de ta carte : la set-list de ${nickname}, ${tracks} ${plural(tracks, 'titre', 'titres')}${guests > 0 ? ` et ${guests} ${plural(guests, 'guest', 'guests')}` : ''}.`,
     whatsapp: 'Partager sur WhatsApp',
     native: 'Partager',
     /** Partage natif de l'image (statut WhatsApp, story), sur les téléphones qui le permettent. */
@@ -375,6 +586,10 @@ export const t = {
     title: (nickname: string) => `La set-list de ${nickname}`,
     fileName: (code: string) => `ma-set-list-${code}.png`,
     storyFileName: (code: string) => `ma-set-list-${code}-story.png`,
+    /** Sprint G4 : story centrée sur les guests, proposée dès qu'un guest est choisi. */
+    castingStory: 'Story de mon casting',
+    castingStoryLabel: 'Télécharger la story de mon casting',
+    castingFileName: (code: string) => `mon-casting-${code}-story.png`,
   },
 
   /** Carte 1 080 × 1 350 (maquette 09, RG-PAR-01). */
@@ -382,6 +597,77 @@ export const t = {
     eyebrow: "HIMRA ULTRA · 26.12 · Stade d'Ebimpé",
     title: 'La set-list de',
     compose: 'Compose la tienne :',
+    challenge: (title: string) => `Défi : ${title}`,
+    /** Nombre de titres et de guests de la set-list, sur la carte (DEF-33). */
+    counts: (tracks: number, guests: number) =>
+      `${tracks} titre${tracks > 1 ? 's' : ''}${guests > 0 ? ` · ${guests} guest${guests > 1 ? 's' : ''}` : ''}`,
+    castingTitle: 'Le casting de',
+    /** RG-GST-05, sur l'image elle-même : elle circule sans la page qui l'explique. */
+    castingWish: 'Des souhaits de fans, pas une annonce de programmation.',
+    castingCount: (n: number) => `Mon casting · ${n} artiste${n > 1 ? 's' : ''}`,
+    castingCta: 'Et toi, qui veux-tu voir sur scène ?',
+  },
+
+  /** Cartes d'un vote (ADR-015) : personnelle (mon choix) et collective (résultats). */
+  voteCard: {
+    myChoice: 'Mon choix',
+    myEntrance: "Ma chanson d'entrée",
+    myChoices: 'Mes choix',
+    /** DEF-27 : au-dessus du pseudo, sur la carte personnelle. */
+    choicesOf: 'Les choix de',
+    nicknameLabel: 'Ton pseudo sur la carte (facultatif)',
+    nicknamePlaceholder: 'Entre ton pseudo Ultra',
+    nicknameHelp:
+      "Il reste sur ton téléphone : il n'est ni envoyé ni enregistré, il apparaît seulement sur ta carte.",
+    generate: 'METTRE MON PSEUDO SUR LA CARTE',
+    regenerate: 'METTRE À JOUR MA CARTE',
+    previewAlt: (choices: readonly string[]) => `Aperçu de ta carte : ${choices.join(', ')}`,
+    /** DEF-18, sur la carte collective d'une question à plusieurs réponses. */
+    multiple: 'plusieurs réponses par participation',
+    versus: (other: string) => `contre ${other}`,
+    /** Cartes personnelles des défis (DEF-33, DEF-34). */
+    vs: 'VS',
+    choiceOf: 'Le choix de',
+    among: (n: number) => `parmi ${n} propositions`,
+    period: (from: string, to: string) => (from === to ? `le ${from}` : `du ${from} au ${to}`),
+    ctaWho: 'Et toi, tu choisis qui ?',
+    ctaWhat: 'Et toi, tu choisis quoi ?',
+    othersWere: 'les autres :',
+    resultsKicker: 'Les résultats des Ultras',
+    participationsLabel: (n: number) => (n > 1 ? 'participations' : 'participation'),
+    results: 'Résultats du vote',
+    participations: (count: string, n: number) =>
+      `${count} ${n > 1 ? 'participations' : 'participation'}`,
+    computedAt: (date: string, time: string) => `Mis à jour le ${date} à ${time}`,
+    others: (n: number) => `+ ${n} ${n > 1 ? 'autres' : 'autre'}`,
+    voteToo: 'Vote aussi :',
+    seeResults: 'Tous les résultats :',
+    /** RG-GST-05, sur l'image elle-même. */
+    duelWish: 'Un vote de fans : des souhaits, pas une annonce de programmation.',
+    entranceWish: 'Un vote de fans, pas une annonce de programmation.',
+    note: 'Chaque vote compte une participation, pas une personne.',
+    image: 'Carte',
+    story: 'Story',
+    imageLabel: 'Télécharger la carte de mon vote',
+    storyLabel: 'Télécharger la carte de mon vote au format story',
+    resultsImageLabel: 'Télécharger la carte des résultats',
+    resultsStoryLabel: 'Télécharger les résultats au format story',
+    square: 'Carré',
+    squareLabel: 'Télécharger la carte de mon vote au format carré',
+    resultsSquareLabel: 'Télécharger les résultats au format carré',
+    linkLabel: 'Copier le lien du vote',
+    shareTitle: (title: string) => `Vote : ${title}`,
+    shareText: (choices: readonly string[], title: string, url: string) =>
+      `J'ai voté « ${choices.join(' », « ')} » pour ${title}. Vote aussi : ${url}`,
+    resultsText: (title: string, url: string) => `Résultats du vote ${title} : ${url}`,
+    fileName: (id: number) => `mon-vote-defi-${id}.png`,
+    storyFileName: (id: number) => `mon-vote-defi-${id}-story.png`,
+    resultsFileName: (id: number) => `resultats-defi-${id}.png`,
+    resultsStoryFileName: (id: number) => `resultats-defi-${id}-story.png`,
+    squareFileName: (id: number) => `mon-vote-defi-${id}-carre.png`,
+    resultsSquareFileName: (id: number) => `resultats-defi-${id}-carre.png`,
+    shareHeading: 'Partage ton vote',
+    resultsShareHeading: 'Partage les résultats',
   },
 
   /** RG-PSE-02, 03 et 07 : clés renvoyées par shared/nickname.ts et par le Worker. */

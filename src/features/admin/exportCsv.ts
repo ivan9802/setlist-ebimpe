@@ -2,6 +2,8 @@
 // navigateur. Aucune donnée personnelle autre que le pseudo (CA-NF-06). Une cellule qui commence par
 // =, +, -, @, une tabulation ou un retour chariot est neutralisée (apostrophe en tête) : un tableur
 // l'affiche comme du texte au lieu de l'exécuter. Séparateur « ; » et BOM, pour Excel en français.
+// Une colonne par place possible : les plafonds absolus (DEF-29), pas la limite du moment.
+import { MAX_GUESTS, MAX_TRACKS } from '../../../shared/constants.ts'
 import { adminClient } from './client.ts'
 import { getCatalogNames, run, type AdminResult, type CatalogNames, type Db } from './data.ts'
 
@@ -26,8 +28,6 @@ const stamp = (iso: string) => new Date(iso).toISOString().slice(0, 16).replace(
 
 /** Lots de l'export paginé (maquette A9 : « par lots de 1 000 lignes »). */
 export const EXPORT_BATCH = 1000
-export const MAX_TRACKS = 20
-export const MAX_GUESTS = 5
 
 type ExportRow = {
   id: number

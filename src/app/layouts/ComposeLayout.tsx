@@ -1,5 +1,6 @@
 import { Suspense } from 'react'
 import { Outlet, useLocation } from 'react-router'
+import { ChallengeStrip } from '../../components/layout/ChallengeStrip.tsx'
 import { IndependenceNote } from '../../components/layout/IndependenceNote.tsx'
 import { OfflineBanner } from '../../components/layout/OfflineBanner.tsx'
 import { COMPOSE_STEPS, StepHeader } from '../../components/layout/StepHeader.tsx'
@@ -20,11 +21,13 @@ function stepOf(pathname: string): 1 | 2 | 3 {
 export function ComposeLayout() {
   useRouteFocus()
   const { pathname } = useLocation()
+  const step = stepOf(pathname)
 
   return (
     <div className="flex min-h-dvh flex-col">
       <SkipLink />
-      <StepHeader step={stepOf(pathname)} />
+      <StepHeader step={step} />
+      {step !== 3 && <ChallengeStrip />}
       <OfflineBanner />
       <main id="contenu" className="flex-1">
         <Suspense fallback={<PageFallback />}>
