@@ -1,6 +1,7 @@
 -- Campagne « Les 33 défis d'Ebimpé » (16 → 26/12/2026), calendrier validé le 16/12/2026
 -- (docs/planning/campagne-33-defis.md). Un seul bloc : à lancer en entier dans l'éditeur SQL.
--- Rejouable : un défi déjà présent (même série, même titre, même début) est ignoré.
+-- Rejouable : un défi déjà présent (même série, même titre, même début) est ignoré, de même
+-- qu'un jour déjà terminé. Lancé un autre jour que le 16, il ne crée que les jours restants.
 --
 -- Reproduit les contrôles de admin_publish_challenge (titre, description, dates, options
 -- disponibles, au moins 2 options, max_selections <= nombre d'options). La base garde ses propres
@@ -683,6 +684,7 @@ declare
   v_created integer := 0;
   v_published integer := 0;
   v_skipped integer := 0;
+  v_past integer := 0;
 begin
   for v_d in select * from jsonb_array_elements(v_spec) loop
     v_start := case when (v_d->>'day')::int = 16
@@ -698,10 +700,12 @@ begin
       continue;
     end if;
 
-    perform private.challenge_check_input(v_d->>'title', v_d->>'description', v_start, v_end, true);
+    -- Jour déjà terminé : ignoré, pour que le script puisse être lancé n'importe quel jour.
     if v_end <= now() then
-      raise exception 'Défi % : déjà terminé', v_d->>'code';
+      v_past := v_past + 1;
+      continue;
     end if;
+    perform private.challenge_check_input(v_d->>'title', v_d->>'description', v_start, v_end, true);
 
     insert into public.challenges (title, description, state, starts_at, ends_at, kind, series_key,
                                    answer_source, min_selections, max_selections, focus)
@@ -754,7 +758,8 @@ begin
       v_published := v_published + 1;
     end if;
   end loop;
-  raise notice 'Campagne : % créé(s), % publié(s), % déjà présent(s)', v_created, v_published, v_skipped;
+  raise notice 'Campagne : % créé(s), % publié(s), % déjà présent(s), % jour(s) passé(s) ignoré(s)',
+    v_created, v_published, v_skipped, v_past;
 end;
 $campagne$;
 
