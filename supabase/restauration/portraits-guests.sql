@@ -25,7 +25,14 @@ from (values
 ) as v(artist_name, image_url, image_source)
 where g.artist_name = v.artist_name and g.image_url is null;
 
--- Nouveau guest : Aya Nakamura (catégorie et ordre d'affichage à régler dans l'admin).
+-- Aya Nakamura : déjà présente mais désactivée (ancienne image du stockage) en préproduction ;
+-- on la réactive avec le nouveau portrait, sinon on la crée. Catégorie à régler dans l'admin.
+update public.guests
+set image_url = '/images/guests/aya-nakamura.webp',
+    image_source = 'Fichier fourni par le porteur du projet, 16/12/2026',
+    is_active = true
+where artist_name = 'Aya Nakamura';
+
 insert into public.guests (artist_name, image_url, image_source)
 select 'Aya Nakamura', '/images/guests/aya-nakamura.webp', 'Fichier fourni par le porteur du projet, 16/12/2026'
 where not exists (select 1 from public.guests where artist_name = 'Aya Nakamura');
@@ -40,6 +47,16 @@ where image_url is null
     'Booskap', 'Izi Life', 'Joe Young', 'Liim''s', 'OZAKI & Blitza', 'Zlatan & BabyDaiz',
     'Kwaku DMC, Reggie, O''Kenneth & Beeztrap KOTM'
   );
+
+-- Nom affiché simplifié (fait en préproduction le 16/12/2026), après la pose du portrait.
+update public.guests set artist_name = 'Ninho'
+where artist_name = 'Ninho (avec No Pain No Gain)' and is_active;
+
+-- Portraits validés pour les images partagées (DEF-34), décision du porteur du 16/12/2026.
+-- Journalisé par le déclencheur d'audit. Retirer ce bloc pour ne pas valider.
+update public.guests
+set image_validated_at = now()
+where is_active and image_url like '/images/guests/%' and image_validated_at is null;
 
 -- Contrôle : 14 lignes attendues, puis les guests actifs encore en monogramme (0 attendu).
 select artist_name, image_url from public.guests
