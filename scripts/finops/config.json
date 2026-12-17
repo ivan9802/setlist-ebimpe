@@ -1,0 +1,25 @@
+{
+  "commentaire": "Surveillance des quotas (docs/finops/monitoring-architecture.md). Offre gratuite (DEF-37). Quotas de référence relus le 17/12/2026 sur les pages officielles ; à revérifier si l'offre change.",
+  "pics": [
+    {
+      "debut": "2026-12-17",
+      "fin": "2026-12-28",
+      "motif": "campagne des défis et concert du 26/12"
+    }
+  ],
+  "heureRapportUtc": 7,
+  "seuils": { "attention": 70, "critique": 85, "urgent": 95 },
+  "projectionMinHeures": 3,
+  "releveMaxJours": 8,
+  "quotas": {
+    "workersRequetesJour": 100000,
+    "workersCpuMsParRequete": 10,
+    "workersSousRequetesParRequete": 50,
+    "supabaseEgressGo": 5,
+    "supabaseEgressCacheGo": 5,
+    "supabaseBaseMo": 500,
+    "supabaseStorageMo": 1024,
+    "supabaseMau": 50000
+  },
+  "workers": { "tracklist": "production", "hute-staging": "préproduction" }
+}

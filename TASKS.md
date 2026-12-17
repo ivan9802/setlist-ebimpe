@@ -59,7 +59,7 @@ Branche : `feat/moteur-defis`, depuis `origin/develop` (DEF-23).
 
 - [x] Campagne de tests du 11/12/2026 (`docs/tests/`) ; ANO-01 corrigée : migration `20261214000100_vote_recount_lock.sql`, pgTAP `220_verrou_votes.test.sql` (7)
 - [x] ANO-03 corrigée : `VOTE_LIMITER` à 300 par minute et par IP (DEF-26)
-- [ ] ANO-02 (quota du Worker) : décision du porteur
+- [x] ANO-02 (quota du Worker) : offre gratuite gardée, relecture des votes à 30 s, surveillance des quotas (DEF-37, `docs/finops/`) ; reste à créer le jeton et l'environnement GitHub `finops` (`docs/finops/runbook.md` §1)
 - [x] Carte de vote au pseudo (DEF-27, ADR-020 §6) : `VotePage`, `VoteShare`, `VoteCard`, `useImageShare` (aperçu, rendu périmé ignoré) ; unitaires `vote-page`, `vote-card` ; E2E 4, 17, 18
 - [ ] Recette V13 (carte au pseudo) sur de vrais téléphones
 - [ ] MDQ-22 à MDQ-26 : k6 à 50 votes/s, revue de sécurité, `hute-staging` (migration puis Worker), vrais téléphones, retour arrière ; production seulement avec accord écrit

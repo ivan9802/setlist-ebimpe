@@ -7,7 +7,7 @@ Aucune anomalie bloquante ou critique n'a été trouvée. ANO-01 a été corrig�
 | ID | Titre | Criticité | Statut | Preuve |
 |---|---|---|---|---|
 | ANO-01 | Interblocage ou échec possible entre un vote et le recalcul complet | Moyenne | **Corrigée** (11/12, branche `feat/moteur-defis`), à déployer en préproduction | `220_verrou_votes.test.sql` |
-| ANO-02 | Quota quotidien du Worker exposé à la relecture des résultats toutes les 10 s | Moyenne | Ouverte, à arbitrer | calcul |
+| ANO-02 | Quota quotidien du Worker exposé à la relecture des résultats toutes les 10 s | Moyenne | **Corrigée** (17/12, DEF-37 : relecture à 30 s, alertes de quota), à déployer | calcul |
 | ANO-03 | Limite de 30 votes par minute et par adresse IP face au CGNAT des opérateurs mobiles | Moyenne | **Corrigée** (11/12, DEF-26 : 300 par minute), à déployer | `wrangler deploy --dry-run` |
 | ANO-04 | Messages d'erreur détaillés de PostgREST visibles avec la clé publiable | Faible | Ouverte, à accepter ou durcir | préproduction |
 
@@ -59,6 +59,8 @@ Variante sans interblocage : si B valide entre le `delete` et l'`insert` de A, l
 **Impact.** Utilisateur : panne de toutes les API le jour du concert si le quota est atteint. Technique : aucune alerte automatique documentée en dehors du contrôle manuel de la page Usage.
 
 **Correction recommandée.** Passer Workers en offre payante (5 $/mois, déjà prévu par `COST_ESTIMATE.md`) avant le 26/12, ou porter la relecture à 30 s. Décision du porteur ; aucune modification de code nécessaire dans le premier cas.
+
+**Décision (17/12, DEF-37).** Offre gratuite gardée. Relecture portée à 30 s (`VOTE_STATS_POLL_INTERVAL_MS`) : 1 000 fans pendant 10 minutes font 20 000 requêtes au lieu de 60 000. Quota surveillé chaque heure pendant les pics, alerte à 70 % du quota ou de sa projection en fin de journée (`docs/finops/`).
 
 ---
 

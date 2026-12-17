@@ -32,7 +32,7 @@ Cocher seulement ce qui a été vérifié, avec la date et la preuve. État au 1
 
 - [ ] k6 en préproduction : 50 votes/s, vote p95 < 1 s, lectures p95 < 500 ms, 0 erreur serveur (`docs/procedures/test-de-charge.md`)
 - [ ] `explain analyze select private.refresh_stats();` en préproduction après la charge
-- [ ] Décision sur le quota du Worker (offre payante ou relecture plus lente) : ANO-02
+- [x] Décision sur le quota du Worker : ANO-02, DEF-37 (offre gratuite, relecture des votes à 30 s, alertes de quota)
 - [x] ANO-01 corrigée sur la branche (11/12, `20261214000100_vote_recount_lock.sql`, pgTAP 220 : 7/7 en local)
 - [ ] Migration `20261214000100` appliquée en préproduction et `220_verrou_votes` exécuté sans `# SKIP` en CI
 - [x] Budgets de chargement respectés (100,3 Ko de JS initial)

@@ -13,6 +13,7 @@
     "eslint.config.js",
     "scripts",
     "tests/e2e",
+    "tests/scripts",
     "tests/fixtures",
     "shared"
   ]
