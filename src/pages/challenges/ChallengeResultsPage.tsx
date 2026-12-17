@@ -104,7 +104,7 @@ function ChallengeResults({ id }: { id: number }) {
   const { data: stats, error, fetching, reload, updatedAt } = useChallengeStats(id)
   const summary = useSummary(id)
   const vote = (stats?.kind ?? summary?.kind ?? 'setlist') !== 'setlist'
-  // DEF-14, ADR-019 : un vote se relit toutes les 10 s, onglet visible seulement ; en cas d'échec,
+  // DEF-14, ADR-019 : un vote se relit toutes les 30 s (DEF-37), onglet visible seulement ; en cas d'échec,
   // les derniers résultats restent affichés avec l'heure de leur calcul.
   usePolling(reload, updatedAt, vote ? VOTE_STATS_POLL_INTERVAL_MS : undefined)
   const { campaign } = useCampaign()

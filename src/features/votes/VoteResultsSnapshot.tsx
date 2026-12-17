@@ -1,5 +1,5 @@
 // Résultats d'un vote sous la carte, juste après une participation (mission phase 4B) : nombre de
-// participations, répartition à partir du seuil, heure du calcul. Relus toutes les 10 s, onglet
+// participations, répartition à partir du seuil, heure du calcul. Relus toutes les 30 s, onglet
 // visible seulement (ADR-019) ; un échec garde les derniers chiffres.
 import { VOTE_STATS_POLL_INTERVAL_MS } from '../../../shared/constants.ts'
 import { RankList } from '../../components/results/RankList.tsx'
