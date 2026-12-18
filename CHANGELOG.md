@@ -4,6 +4,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Corrigé (erreurs 500 intermittentes sur `/api/catalog`)
+
+- Worker : une relecture de la base lancée par une requête qui se termine avant sa fin (fan parti, délai du navigateur) est annulée par Cloudflare et sa promesse ne se règle jamais. L'instance répondait alors 500 sur le catalogue (« This promise was created by a request that has since ended ») jusqu'à son recyclage : environ 40 % des requêtes en production deux jours après un déploiement. Une relecture en cours depuis plus de `PENDING_MAX_MS` (10 s) est désormais abandonnée, et une relecture partagée rejetée est refaite par la requête qui l'attendait. Même correctif pour `/api/stats`, `/api/challenges` et les lectures par défi.
+
 ### Ajouté (production alignée sur la préproduction)
 
 - `supabase/restauration/aligner-production.sql` : 51 guests (portraits validés) et réglages de campagne de la préproduction, exécuté en production le 16/12/2026 ; titres, albums et participations inchangés.

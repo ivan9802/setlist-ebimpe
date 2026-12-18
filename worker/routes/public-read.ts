@@ -15,7 +15,7 @@
 // Ouverture et fermeture de la campagne : `isOpen` peut retarder de CATALOG_TTL_MS sur l'heure
 // réglée. La base reste seule juge à la soumission (submit_playlist vérifie la campagne).
 import { CHALLENGE_STATS_TTL_MS, CHALLENGES_TTL_MS } from '../../shared/constants.ts'
-import { rpc } from '../db.ts'
+import { DB_TIMEOUT_MS, rpc } from '../db.ts'
 import type { Env } from '../env.ts'
 import { AppError } from '../errors.ts'
 import { jsonText } from '../http.ts'
@@ -24,6 +24,12 @@ export const CATALOG_TTL_MS = 60_000
 export const STATS_TTL_MS = 30_000
 /** Au-delà, une copie n'est plus servie même si la base est injoignable. */
 export const STALE_MAX_MS = 15 * 60_000
+/**
+ * Au-delà, une relecture en cours est orpheline : la requête qui l'a lancée s'est terminée (fan
+ * parti, délai du navigateur), Cloudflare a annulé son appel et la promesse ne se réglera jamais.
+ * Une vraie relecture s'arrête au plus tard à DB_TIMEOUT_MS.
+ */
+export const PENDING_MAX_MS = 2 * DB_TIMEOUT_MS
 
 export const PUBLIC_READS = {
   catalog: { fn: 'get_catalog', ttlMs: CATALOG_TTL_MS },
@@ -43,6 +49,8 @@ type Slot = {
   /** Instant de la dernière lecture réussie (Date.now()). */
   at: number
   pending: Promise<string> | null
+  /** Instant où la relecture en cours a été lancée. */
+  pendingAt: number
 }
 
 /** Une lecture en mémoire : la fonction SQL, ses arguments et sa durée de validité. */
@@ -66,7 +74,7 @@ function slotFor(key: string): Slot {
   let slot = slots.get(key)
   if (!slot) {
     if (key.startsWith(CHALLENGE_STATS_PREFIX)) evictChallengeStats()
-    slot = { body: null, at: 0, pending: null }
+    slot = { body: null, at: 0, pending: null, pendingAt: 0 }
     slots.set(key, slot)
   }
   return slot
@@ -81,7 +89,8 @@ function evictChallengeStats(): void {
 
 function refresh(source: Source, env: Env, now: () => number): Promise<string> {
   const slot = slotFor(source.key)
-  slot.pending ??= rpc<unknown>(env, source.fn, source.args)
+  if (slot.pending && now() - slot.pendingAt < PENDING_MAX_MS) return slot.pending
+  const pending: Promise<string> = rpc<unknown>(env, source.fn, source.args)
     .then((value) => {
       const body = JSON.stringify(value)
       slot.body = body
@@ -89,9 +98,12 @@ function refresh(source: Source, env: Env, now: () => number): Promise<string> {
       return body
     })
     .finally(() => {
-      slot.pending = null
+      // Une relecture abandonnée qui finirait quand même ne doit pas effacer sa remplaçante.
+      if (slot.pending === pending) slot.pending = null
     })
-  return slot.pending
+  slot.pending = pending
+  slot.pendingAt = now()
+  return pending
 }
 
 const sourceOf = (name: PublicReadName): Source => ({ key: name, args: {}, ...PUBLIC_READS[name] })
@@ -114,12 +126,24 @@ async function cachedRead(
   const age = now() - slot.at
   if (slot.body !== null && age < source.ttlMs) return { body: slot.body, cache: 'hit' }
   // Copie expirée mais relecture déjà en cours : inutile d'attendre, la suivante sera fraîche.
-  if (slot.body !== null && slot.pending && age < STALE_MAX_MS) {
+  const pendingAlive = slot.pending !== null && now() - slot.pendingAt < PENDING_MAX_MS
+  if (slot.body !== null && pendingAlive && age < STALE_MAX_MS) {
     return { body: slot.body, cache: 'stale' }
   }
   try {
     return { body: await refresh(source, env, now), cache: 'miss' }
-  } catch (error) {
+  } catch (caught) {
+    let error = caught
+    // Hors AppError : la relecture partagée a été rejetée par Cloudflare parce que la requête qui
+    // l'avait lancée s'est terminée. Cette requête relit la base elle-même, une fois.
+    if (!(error instanceof AppError)) {
+      slot.pending = null
+      try {
+        return { body: await refresh(source, env, now), cache: 'miss' }
+      } catch (retryError) {
+        error = retryError
+      }
+    }
     const fallback = slotFor(source.key)
     if (fallback.body !== null && now() - fallback.at < STALE_MAX_MS) {
       return { body: fallback.body, cache: 'stale' }
