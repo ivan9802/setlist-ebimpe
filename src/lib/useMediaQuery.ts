@@ -20,5 +20,9 @@ export function useMediaQuery(query: string): boolean {
   )
 }
 
-/** Composition en deux zones à partir de 1024 px (DA §9). */
-export const DESKTOP_QUERY = '(min-width: 64rem)'
+/**
+ * Composition en deux zones à partir de 896 px, comme le point de rupture lg de tokens.css :
+ * les deux valeurs doivent rester identiques, sinon le tiroir mobile s'affiche à côté du
+ * panneau ordinateur (ou aucun des deux).
+ */
+export const DESKTOP_QUERY = '(min-width: 56rem)'
