@@ -1,5 +1,5 @@
 // Étape 1 · Morceaux (maquettes 02, 02b, 03 et 10 ; DA §7.2 ; UC-02 à UC-04).
-// Mobile : catalogue, puis tiroir « Ma set-list » en bas d'écran. Ordinateur (≥ 1024 px) :
+// Mobile : catalogue, puis tiroir « Ma set-list » en bas d'écran. Ordinateur (≥ 896 px) :
 // catalogue à gauche, feuille collante à droite. Une seule des deux versions est affichée.
 // Les limites sont appliquées avant l'action (architecture §4.7) ; le brouillon est gardé.
 // Aides au choix : recherche dans le titre, le featuring et l'album ; « Les plus choisis »

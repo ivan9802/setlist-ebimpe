@@ -63,11 +63,15 @@
   --text-eyebrow--line-height: 1.2;
   --text-eyebrow--letter-spacing: 0.08em;
 
-  /* §9 Points de rupture : 360 (base), 390, 768, 1024, 1280, 1440 */
+  /* §9 Points de rupture : 360 (base), 390, 768, 896, 1280, 1440.
+     lg (composition ordinateur) part de 896 px et non de 1024 px : un PC dont Windows agrandit
+     l'affichage à 125 % ou 150 % (écrans 1366 × 768, 1280 × 800, 1440 × 900) présente au
+     navigateur moins de 1024 px de large et recevait la version téléphone. Garder la même valeur
+     que DESKTOP_QUERY (src/lib/useMediaQuery.ts). */
   --breakpoint-*: initial;
   --breakpoint-xs: 24.375rem;
   --breakpoint-md: 48rem;
-  --breakpoint-lg: 64rem;
+  --breakpoint-lg: 56rem;
   --breakpoint-xl: 80rem;
   --breakpoint-2xl: 90rem;
 

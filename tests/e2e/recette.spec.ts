@@ -177,8 +177,9 @@ test.describe('CA-NF-04 : parcours complet au clavier seul', () => {
 })
 
 test.describe('CA-NF-08 : aucun défilement horizontal, de 360 à 1 440 px', () => {
-  // Les 6 largeurs de CA-NF-08, plus 320 px (petits téléphones encore en circulation).
-  const WIDTHS = [320, 360, 390, 768, 1024, 1280, 1440]
+  // Les 6 largeurs de CA-NF-08, plus 320 px (petits téléphones encore en circulation) et 896 px
+  // (début de la composition ordinateur, PC agrandi à 150 %).
+  const WIDTHS = [320, 360, 390, 768, 896, 1024, 1280, 1440]
   const PAGES = [
     '/',
     '/composer/morceaux',
