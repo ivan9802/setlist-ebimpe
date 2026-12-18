@@ -6,6 +6,7 @@ import worker from '../../worker/index.ts'
 import {
   CATALOG_TTL_MS,
   CHALLENGE_STATS_SLOTS_MAX,
+  PENDING_MAX_MS,
   STALE_MAX_MS,
   STATS_TTL_MS,
   publicRead,
@@ -154,6 +155,40 @@ describe('publicRead', () => {
     expect(JSON.parse(body)).toEqual({ fn: 'get_stats', version: 1 })
     t += 1
     await expect(publicRead('stats', env, now)).rejects.toMatchObject({ code: 'unavailable' })
+  })
+})
+
+// Cloudflare annule les appels d'une requête qui se termine (fan parti, délai du navigateur) : la
+// relecture qu'elle avait lancée ne se règle jamais, et les autres requêtes qui l'attendent sont
+// rejetées. Avant le correctif, l'instance répondait 500 sur le catalogue jusqu'à son recyclage.
+describe('relecture annulée avec la requête qui l’a lancée', () => {
+  it('promesse jamais réglée : abandonnée après PENDING_MAX_MS, la base est relue', async () => {
+    let t = 1_000_000
+    const now = () => t
+    release = () => {}
+    void publicRead('catalog', env, now)
+    await vi.waitFor(() => expect(dbCalls).toHaveLength(1))
+    release = null
+    t += PENDING_MAX_MS + 1
+    const { body, cache } = await publicRead('catalog', env, now)
+    expect(cache).toBe('miss')
+    expect(JSON.parse(body)).toEqual({ fn: 'get_catalog', version: 1 })
+    expect(dbCalls).toHaveLength(2)
+  })
+
+  it('relecture partagée rejetée par Cloudflare : la requête relit elle-même la base (200)', async () => {
+    let first = true
+    vi.stubGlobal('fetch', async () => {
+      dbCalls.push('get_catalog')
+      if (!first) return Response.json({ fn: 'get_catalog', version })
+      first = false
+      const ended = new Error('This promise was created by a request that has since ended')
+      return new Response(new ReadableStream({ start: (c) => c.error(ended) }))
+    })
+    const res = await get('/api/catalog')
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ fn: 'get_catalog', version: 1 })
+    expect(dbCalls).toEqual(['get_catalog', 'get_catalog'])
   })
 })
 
