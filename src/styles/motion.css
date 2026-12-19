@@ -95,6 +95,25 @@
   }
 }
 
+/* Calques du stade : le fond glisse moins que le premier plan, ce qui donne la profondeur. */
+@keyframes layer-back {
+  from {
+    translate: 0 0.75rem;
+  }
+  to {
+    translate: 0 -0.75rem;
+  }
+}
+
+@keyframes layer-front {
+  from {
+    translate: 0 2.5rem;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+
 @keyframes marquee-forward {
   to {
     translate: -25% 0;
@@ -132,6 +151,21 @@
     }
     .casting-timeline {
       view-timeline-name: --casting;
+    }
+    .stadium-timeline {
+      view-timeline-name: --stade;
+    }
+
+    /* Stade : deux calques plats qui glissent à des vitesses différentes. */
+    :root:not(.motion-lite) .layer-back {
+      animation: layer-back linear both;
+      animation-timeline: --stade;
+      animation-range: cover;
+    }
+    :root:not(.motion-lite) .layer-front {
+      animation: layer-front linear both;
+      animation-timeline: --stade;
+      animation-range: cover;
     }
 
     /* Séquence 1 : au défilement, le titre monte et se resserre, le halo s'atténue. */

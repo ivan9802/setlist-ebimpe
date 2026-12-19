@@ -43,6 +43,44 @@ function FlipDigits({ value, unit }: { value: number; unit: string }) {
   )
 }
 
+/*
+ * Calques plats en profondeur (technique des « calques » détourés, sans image : deux SVG de
+ * moins d'1 Ko). Les pylônes, derrière le stade, et le bord du toit, devant, glissent à des
+ * vitesses différentes au défilement (motion.css, animations riches seulement).
+ */
+function FloodlightsLayer() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 400 300"
+      preserveAspectRatio="none"
+      className="layer-back pointer-events-none absolute inset-0 -z-10 h-full w-full"
+    >
+      {[34, 366].map((x) => (
+        <g key={x} className="fill-concrete">
+          <rect x={x - 2} y="40" width="4" height="190" />
+          <rect x={x - 16} y="28" width="32" height="14" rx="1" />
+          <rect x={x - 12} y="31" width="24" height="8" className="fill-paper" opacity="0.85" />
+        </g>
+      ))}
+    </svg>
+  )
+}
+
+function RoofLayer() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 400 300"
+      preserveAspectRatio="none"
+      className="layer-front pointer-events-none absolute inset-0 h-full w-full"
+    >
+      <path d="M0 300 L0 262 Q200 226 400 262 L400 300 Z" className="fill-night" />
+      <path d="M0 262 Q200 226 400 262" className="fill-none stroke-concrete" strokeWidth="3" />
+    </svg>
+  )
+}
+
 function Board({ countdown }: { countdown: Countdown }) {
   if (countdown.phase === 'after') return null
   if (countdown.phase === 'today') {
@@ -102,12 +140,17 @@ export function StadiumSection({ participations }: { participations: number | nu
         <Board countdown={countdown} />
       </div>
       <div className="mt-8 lg:col-span-7 lg:mt-0">
-        <div ref={holder} className="relative aspect-[4/3] w-full">
+        <div
+          ref={holder}
+          className="stadium-timeline relative isolate aspect-[4/3] w-full overflow-hidden"
+        >
+          <FloodlightsLayer />
           {near && participations !== null && (
             <Suspense fallback={null}>
               <StadiumCanvas participations={participations} />
             </Suspense>
           )}
+          <RoofLayer />
         </div>
         <p className="mt-3 max-w-[40ch] text-[0.9375rem] text-muted">
           {lit === null
