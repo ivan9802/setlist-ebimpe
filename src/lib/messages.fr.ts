@@ -137,6 +137,20 @@ export const t = {
       plural(n, 'set-list déposée par les ULTRA', 'set-lists déposées par les ULTRA'),
     counterSr: (count: string, n: number) =>
       `${count} ${plural(n, 'set-list déposée', 'set-lists déposées')} par les ULTRA`,
+    // Ebimpé se remplit : compte à rebours du jour J et stade en points lumineux
+    stadium: {
+      eyebrow: 'Jour J',
+      title: 'EBIMPÉ SE REMPLIT.',
+      days: 'jours',
+      hours: 'heures',
+      minutes: 'min',
+      today: "C'EST AUJOURD'HUI.",
+      countdownSr: (days: number, hours: number, minutes: number) =>
+        `Jour J dans ${days} ${plural(days, 'jour', 'jours')}, ${hours} ${plural(hours, 'heure', 'heures')} et ${minutes} ${plural(minutes, 'minute', 'minutes')}.`,
+      legend: (perPoint: number) => `Un point allumé, c'est ${perPoint} set-lists déposées.`,
+      lit: (lit: string, n: number, total: string, perPoint: number) =>
+        `${lit} ${plural(n, 'point allumé', 'points allumés')} sur ${total}. Un point, c'est ${perPoint} set-lists déposées.`,
+    },
     // Séquence 2 · La feuille
     sheetEyebrow: 'Le principe',
     sheetTitle: ['TA FEUILLE.', 'TON ORDRE.'] as const,
