@@ -18,7 +18,7 @@ export default defineConfig({
         test: {
           name: 'worker',
           environment: 'node',
-          include: ['tests/worker/**/*.test.ts'],
+          include: ['tests/worker/**/*.test.ts', 'tests/scripts/**/*.test.ts'],
         },
       },
     ],

@@ -53,6 +53,15 @@ jobs:
       READ_TARGET: ${{ inputs.read_target }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # DEF-37 : le quota Workers (100 000 requêtes par jour) est commun à la production et à la
+      # préproduction. Refus pendant les pics de scripts/finops/config.json, sauf FINOPS_MODE=normal.
+      - name: Refuser pendant une période de pic
+        env:
+          FINOPS_MODE: ${{ vars.FINOPS_MODE }}
+        run: node scripts/finops/finops.ts --garde-test-de-charge
       - name: Vérifier la configuration et la cible
         run: |
           missing=""

@@ -18,6 +18,7 @@ import {
   pollStatsFull,
 } from '../fixtures/challenges-public.ts'
 import { makeCatalog } from '../fixtures/catalog.ts'
+import { VOTE_STATS_POLL_INTERVAL_MS } from '../../shared/constants.ts'
 
 const read = vi.fn()
 const readStats = vi.fn()
@@ -322,7 +323,7 @@ describe('/defis/:id pour un vote', () => {
 })
 
 describe('résultats rapides (ADR-019)', () => {
-  it('un vote se relit toutes les 10 s ; un échec garde les derniers résultats', async () => {
+  it('un vote se relit toutes les 30 s ; un échec garde les derniers résultats', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       readStats.mockImplementation(() => ok(duelStatsFull()))
@@ -333,7 +334,7 @@ describe('résultats rapides (ADR-019)', () => {
         Promise.resolve({ ok: false, error: { code: 'network', status: null } }),
       )
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(10_000)
+        await vi.advanceTimersByTimeAsync(VOTE_STATS_POLL_INTERVAL_MS)
       })
       expect(readStats.mock.calls.length).toBe(before + 1)
       // Les chiffres restent, avec l'heure de leur dernier calcul.

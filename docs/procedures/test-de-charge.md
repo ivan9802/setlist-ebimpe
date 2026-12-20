@@ -17,7 +17,7 @@
 1. **Secret `SUPABASE_SECRET_KEY`** dans GitHub → Settings → Environments → `staging` : la clé `sb_secret_…` de hute-staging (la même que celle du Worker). Seul un admin du dépôt peut l'ajouter.
 2. **Campagne ouverte** et **catalogue non vide** en préproduction (`campagne.md` §2). Le test s'arrête dès le départ sinon.
 3. **Personne ne fait de recette en même temps** : les classements de la préproduction seront noyés sous les participations de test jusqu'au nettoyage.
-4. **Quota du Worker** (offre gratuite : **100 000 requêtes par jour pour tout le compte**, préproduction et production comprises) : chaque lecture du test compte. 300 lectures/s pendant 1 minute font 18 000 requêtes ; pendant 10 minutes, 180 000, au-delà du quota. Une fois la production ouverte, un test en préproduction consomme le quota des fans : le lancer hors des heures d'affluence, et pas plus d'une fois par jour.
+4. **Quota du Worker** (offre gratuite : **100 000 requêtes par jour pour tout le compte**, préproduction et production comprises) : chaque lecture du test compte. 300 lectures/s pendant 1 minute font 18 000 requêtes ; pendant 10 minutes, 180 000, au-delà du quota. Une fois la production ouverte, un test en préproduction consomme le quota des fans : le lancer hors des heures d'affluence, et pas plus d'une fois par jour. **Le workflow refuse de partir pendant les périodes de pic** de `scripts/finops/config.json` (DEF-37) ; pour passer outre en connaissance de cause, mettre la variable de dépôt `FINOPS_MODE` à `normal` le temps du test, ce qui coupe aussi la surveillance horaire.
 
    | Essai | Requêtes au Worker (environ) |
    |---|---|
