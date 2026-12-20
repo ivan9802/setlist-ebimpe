@@ -11,6 +11,7 @@ import { MySetlistSection } from './MySetlistSection.tsx'
 import { Opening } from './Opening.tsx'
 import { RecallSection } from './RecallSection.tsx'
 import { SheetSection } from './SheetSection.tsx'
+import { StadiumSection } from './StadiumSection.tsx'
 import { StickyCta } from './StickyCta.tsx'
 import { TribuneSection } from './TribuneSection.tsx'
 import { VotesSection } from './VotesSection.tsx'
@@ -36,6 +37,7 @@ export function HomePage() {
       />
       {/* Défi du jour, choix de la communauté, autres défis, ce qui est à partager, puis le détail
           des deux participations et le rappel. */}
+      {!closed && <StadiumSection participations={participations} />}
       <ChallengeSection closed={closed} />
       <TribuneSection stats={stats} />
       <VotesSection />

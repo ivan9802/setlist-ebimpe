@@ -188,7 +188,9 @@ describe('barre d’action collante (maquette 01b)', () => {
     expect(bar?.getAttribute('data-visible')).toBe('false')
     expect(bar?.hasAttribute('inert')).toBe(true)
 
-    const [opening, footer] = observed
+    // D'autres sections observent aussi l'écran (le stade) : on retrouve l'ouverture et le pied.
+    const opening = observed.find((el) => el.getAttribute('aria-labelledby') === 'titre-campagne')
+    const footer = observed.find((el) => el.tagName === 'FOOTER')
     act(() => notify([{ target: opening as Element, isIntersecting: false }]))
     expect(bar?.getAttribute('data-visible')).toBe('true')
     expect(bar?.hasAttribute('inert')).toBe(false)

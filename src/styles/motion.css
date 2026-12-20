@@ -37,15 +37,31 @@
   }
 }
 
+/* La feuille tombe à plat sur la scène : bascule en profondeur (rotateX) en plus de la rotation
+   à plat. `transform` se compose avec `rotate` et `translate`, sans les remplacer. */
 @keyframes sheet-enter {
   from {
     rotate: -4deg;
     translate: 0 24px;
+    transform: perspective(56rem) rotateX(42deg);
     opacity: 0;
   }
   to {
     rotate: -1.5deg;
     translate: 0 0;
+    transform: perspective(56rem) rotateX(0deg);
+    opacity: 1;
+  }
+}
+
+/* Panneau du jour J : un chiffre qui change bascule depuis le haut, comme un afficheur à volets. */
+@keyframes flip-in {
+  from {
+    transform: perspective(12rem) rotateX(-90deg);
+    opacity: 0.4;
+  }
+  to {
+    transform: perspective(12rem) rotateX(0deg);
     opacity: 1;
   }
 }
@@ -79,6 +95,25 @@
   }
 }
 
+/* Calques du stade : le fond glisse moins que le premier plan, ce qui donne la profondeur. */
+@keyframes layer-back {
+  from {
+    translate: 0 0.75rem;
+  }
+  to {
+    translate: 0 -0.75rem;
+  }
+}
+
+@keyframes layer-front {
+  from {
+    translate: 0 2.5rem;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+
 @keyframes marquee-forward {
   to {
     translate: -25% 0;
@@ -102,6 +137,11 @@
     animation-delay: calc(var(--i, 0) * 200ms);
   }
 
+  :root:not(.motion-lite) .flip-digit {
+    transform-origin: 50% 0;
+    animation: flip-in var(--duration-standard) var(--ease-snap) both;
+  }
+
   @supports (animation-timeline: view()) {
     .sheet-enter {
       view-timeline-name: --feuille;
@@ -111,6 +151,21 @@
     }
     .casting-timeline {
       view-timeline-name: --casting;
+    }
+    .stadium-timeline {
+      view-timeline-name: --stade;
+    }
+
+    /* Stade : deux calques plats qui glissent à des vitesses différentes. */
+    :root:not(.motion-lite) .layer-back {
+      animation: layer-back linear both;
+      animation-timeline: --stade;
+      animation-range: cover;
+    }
+    :root:not(.motion-lite) .layer-front {
+      animation: layer-front linear both;
+      animation-timeline: --stade;
+      animation-range: cover;
     }
 
     /* Séquence 1 : au défilement, le titre monte et se resserre, le halo s'atténue. */
